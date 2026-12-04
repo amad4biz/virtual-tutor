@@ -1,0 +1,321 @@
+/* ==========================================================================
+   Professor Owl Elementary Virtual Tutor - Global Design Tokens & Utilities
+   Plain modular CSS (no Tailwind / no Bootstrap)
+   Mobile-first, high-contrast, minimum 48px touch targets throughout
+   ========================================================================== */
+
+:root {
+  --bg-canvas: #fffbf2;
+  --bg-subtle: #f3f6fc;
+  --surface: #ffffff;
+  --surface-warm: #fff7e6;
+
+  --ink: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #475569;
+
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --primary-shadow: #1e3a8a;
+  --primary-soft: #dbeafe;
+
+  --teal: #0f766e;
+  --teal-hover: #115e59;
+  --teal-shadow: #134e4a;
+  --teal-soft: #ccfbf1;
+
+  --gold: #b45309;
+  --gold-bright: #f59e0b;
+  --gold-shadow: #92400e;
+  --gold-soft: #fef3c7;
+
+  --green: #15803d;
+  --green-shadow: #14532d;
+  --green-soft: #dcfce7;
+
+  --coral: #be123c;
+  --coral-shadow: #881337;
+  --coral-soft: #ffe4e6;
+
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-lift: 0 12px 28px rgba(29, 78, 216, 0.14);
+
+  --font-display: 'Fredoka', 'Trebuchet MS', 'Segoe UI', sans-serif;
+  --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --touch-min: 48px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(#fde68a 1px, transparent 1px),
+    radial-gradient(#bfdbfe 1px, transparent 1px);
+  background-size: 36px 36px;
+  background-position: 0 0, 18px 18px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  margin: 0;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Shared Cards */
+.card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.card-warm {
+  background: var(--surface-warm);
+  border-color: #fcd34d;
+}
+
+/* Tactile Kid-Friendly Buttons (minimum 48px height) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: var(--touch-min);
+  padding: 12px 20px;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.btn-lg {
+  min-height: 56px;
+  padding: 14px 24px;
+  font-size: 1.15rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+  border-bottom: 4px solid var(--primary-shadow);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-teal {
+  background: var(--teal);
+  color: #ffffff;
+  border-bottom: 4px solid var(--teal-shadow);
+}
+
+.btn-teal:hover:not(:disabled) {
+  background: var(--teal-hover);
+}
+
+.btn-gold {
+  background: var(--gold-bright);
+  color: #1e293b;
+  border-bottom: 4px solid var(--gold-shadow);
+}
+
+.btn-gold:hover:not(:disabled) {
+  background: #fbbf24;
+}
+
+.btn-success {
+  background: var(--green);
+  color: #ffffff;
+  border-bottom: 4px solid var(--green-shadow);
+}
+
+.btn-danger {
+  background: var(--coral);
+  color: #ffffff;
+  border-bottom: 4px solid var(--coral-shadow);
+}
+
+.btn-outline {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--border-strong);
+  border-bottom-width: 4px;
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Badges & Pills */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.badge-blue {
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+.badge-gold {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.badge-green {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.badge-coral {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+
+.badge-teal {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+/* Form Controls (min 48px touch target) */
+.field-label {
+  display: block;
+  font-weight: 800;
+  font-size: 0.95rem;
+  margin-bottom: 6px;
+  color: var(--ink-secondary);
+}
+
+.input-control {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 10px 14px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.input-control:focus {
+  border-color: var(--primary);
+}
+
+/* Alerts */
+.alert {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 2px solid;
+  font-weight: 700;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.alert-error {
+  background: var(--coral-soft);
+  border-color: #fda4af;
+  color: #881337;
+}
+
+.alert-info {
+  background: var(--primary-soft);
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+
+.alert-success {
+  background: var(--green-soft);
+  border-color: #86efac;
+  color: #14532d;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+@media (min-width: 768px) {
+  .card {
+    padding: 26px;
+  }
+}

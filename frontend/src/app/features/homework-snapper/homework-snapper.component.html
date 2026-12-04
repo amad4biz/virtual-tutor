@@ -1,0 +1,209 @@
+<section class="snapper-page">
+  <!-- Hero Greeting -->
+  <div class="hero-card card">
+    <div class="hero-copy">
+      <span class="badge badge-blue">🧮 Math Homework Helper</span>
+      <h1>Hi {{ activeStudent().name }}! Snap a math problem!</h1>
+      <p class="hero-subtitle">
+        Professor Owl never spoils your answer. Instead, you get a fun
+        <strong>Twin Problem</strong>, step-by-step hints, and a custom whiteboard video!
+      </p>
+      @if (existingSession()) {
+        <div class="resume-bar">
+          <button type="button" class="btn btn-gold" (click)="resumeActiveSession()">
+            🦉 Resume: {{ existingSession()!.conceptTitle }}
+          </button>
+        </div>
+      }
+    </div>
+    <div class="hero-mascot" aria-hidden="true">
+      <div class="mascot-bubble">“Hoo-hoo! Let’s solve it together!”</div>
+      <div class="mascot-emoji">🦉📐</div>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      <span aria-hidden="true">⚠️</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Camera Capture & Preview Card -->
+  <div class="capture-card card">
+    <div class="capture-header">
+      <div>
+        <h2>Step 1: Snap or Upload Your Worksheet</h2>
+        <p class="muted-text">Hold your phone steady over one math problem with good light.</p>
+      </div>
+      <div class="grade-picker">
+        <label class="field-label" for="gradeSelect">Grade Level</label>
+        <select
+          id="gradeSelect"
+          class="input-control"
+          [ngModel]="selectedGrade()"
+          (ngModelChange)="selectedGrade.set(+$event)"
+        >
+          @for (g of grades; track g.value) {
+            <option [value]="g.value">{{ g.label }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <!-- Hidden native camera & gallery inputs -->
+    <input
+      #cameraInput
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="sr-only"
+      (change)="onFileSelected($event)"
+    />
+    <input
+      #galleryInput
+      type="file"
+      accept="image/*"
+      class="sr-only"
+      (change)="onFileSelected($event)"
+    />
+
+    @if (!compressedImage()) {
+      <div class="dropzone">
+        <div class="dropzone-icon" aria-hidden="true">📸</div>
+        <h3>Ready to snap your math homework?</h3>
+        <p class="muted-text">
+          Photos are automatically compressed right on your device for super-fast coaching.
+        </p>
+
+        <div class="capture-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-lg"
+            [disabled]="isCompressing()"
+            (click)="cameraInput.click()"
+          >
+            📷 Take Photo (Camera)
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-lg"
+            [disabled]="isCompressing()"
+            (click)="galleryInput.click()"
+          >
+            🖼️ Choose From Photos
+          </button>
+        </div>
+
+        @if (isCompressing()) {
+          <p class="status-pill">✨ Compressing photo on canvas...</p>
+        }
+      </div>
+    } @else {
+      <div class="preview-box">
+        <div class="preview-image-frame">
+          <img [src]="compressedImage()!.dataUrl" alt="Preview of uploaded math homework" />
+        </div>
+
+        <div class="preview-meta">
+          <span class="badge badge-green">
+            ✅ Ready ({{ compressedImage()!.width }} × {{ compressedImage()!.height }})
+          </span>
+          <span class="badge badge-blue">
+            📦 {{ formatKb(compressedImage()!.originalBytes) }} →
+            {{ formatKb(compressedImage()!.compressedBytes) }}
+          </span>
+        </div>
+
+        <div class="preview-actions">
+          <button
+            type="button"
+            class="btn btn-success btn-lg btn-block"
+            [disabled]="isAnalyzing()"
+            (click)="analyzeHomework()"
+          >
+            @if (isAnalyzing()) {
+              <span>🦉 Professor Owl is reading your problem...</span>
+            } @else {
+              <span>🚀 Ask Professor Owl for Hints!</span>
+            }
+          </button>
+
+          <div class="secondary-row">
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="isAnalyzing()"
+              (click)="cameraInput.click()"
+            >
+              🔄 Retake Photo
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="isAnalyzing()"
+              (click)="clearPhoto()"
+            >
+              ✖️ Clear
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Cached Concepts Quick Practice Shelf -->
+  <div class="concepts-card card">
+    <div class="section-head">
+      <div>
+        <h2>🌟 Instant Practice Library</h2>
+        <p class="muted-text">
+          Try a cached Professor Owl concept right now — Twin Problem + whiteboard storyboard ready!
+        </p>
+      </div>
+    </div>
+
+    @if (cachedConcepts().length === 0) {
+      <p class="muted-text">
+        Run <code>npm run db:init</code> and start the backend API to load Maya’s cached concepts.
+      </p>
+    } @else {
+      <div class="concept-grid">
+        @for (concept of cachedConcepts(); track concept.conceptTag) {
+          <article class="concept-tile">
+            <div class="concept-tile-top">
+              <span class="badge badge-blue">{{ gradeLabel(concept.gradeLevel) }}</span>
+              <span
+                class="badge"
+                [class.badge-green]="concept.videoStatus === 'ready'"
+                [class.badge-gold]="concept.videoStatus !== 'ready'"
+              >
+                @if (concept.videoStatus === 'ready') {
+                  🎬 Video Cached
+                } @else {
+                  ⏳ {{ concept.videoStatus }}
+                }
+              </span>
+            </div>
+
+            <h3>{{ concept.title }}</h3>
+            <p class="concept-summary">{{ concept.summary }}</p>
+
+            <button
+              type="button"
+              class="btn btn-teal btn-block"
+              [disabled]="startingPracticeTag() === concept.conceptTag"
+              (click)="practiceCachedConcept(concept.conceptTag)"
+            >
+              @if (startingPracticeTag() === concept.conceptTag) {
+                <span>Opening Session...</span>
+              } @else {
+                <span>✨ Practice Twin Problem</span>
+              }
+            </button>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</section>

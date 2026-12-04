@@ -1,0 +1,196 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, catchError, map, of, tap } from 'rxjs';
+import {
+  CompleteSessionResponse,
+  CreateStudentPayload,
+  ParentDashboardAnalytics,
+  StudentProfile,
+} from '../models/tutor.models';
+
+const ACTIVE_STUDENT_KEY_PREFIX = 'professor_owl_active_student_';
+
+const PLACEHOLDER_STUDENT: StudentProfile = {
+  id: 0,
+  parentId: 0,
+  name: 'Learner',
+  gradeLevel: 3,
+  avatarEmoji: '🦉',
+  avatarColor: '#2563EB',
+  starsTotal: 0,
+  currentStreakDays: 0,
+};
+
+@Injectable({
+  providedIn: 'root',
+})
+export class DashboardService {
+  private readonly http = inject(HttpClient);
+
+  readonly students = signal<StudentProfile[]>([]);
+  readonly activeStudentId = signal<number>(0);
+  readonly loadingStudents = signal<boolean>(false);
+  readonly apiOfflineNotice = signal<string | null>(null);
+
+  private currentParentId = 0;
+
+  readonly activeStudent = computed<StudentProfile>(() => {
+    const list = this.students();
+    const id = this.activeStudentId();
+    return list.find((s) => s.id === id) || list[0] || PLACEHOLDER_STUDENT;
+  });
+
+  setStudentsFromAuth(list: StudentProfile[], parentId: number): void {
+    this.currentParentId = parentId;
+    this.students.set(list);
+    this.apiOfflineNotice.set(null);
+
+    if (list.length === 0) {
+      this.activeStudentId.set(0);
+      return;
+    }
+
+    const savedId = this.readSavedStudentId(parentId);
+    if (savedId && list.some((s) => s.id === savedId)) {
+      this.activeStudentId.set(savedId);
+    } else if (!list.some((s) => s.id === this.activeStudentId())) {
+      this.activeStudentId.set(list[0].id);
+      this.saveStudentId(parentId, list[0].id);
+    }
+  }
+
+  clearSession(): void {
+    this.currentParentId = 0;
+    this.students.set([]);
+    this.activeStudentId.set(0);
+    this.apiOfflineNotice.set(null);
+  }
+
+  loadStudents(): Observable<StudentProfile[]> {
+    this.loadingStudents.set(true);
+    return this.http.get<{ students: StudentProfile[] }>('/api/dashboard/students').pipe(
+      map((res) => res.students || []),
+      tap((list) => {
+        this.loadingStudents.set(false);
+        this.apiOfflineNotice.set(null);
+        const parentId = list[0]?.parentId || this.currentParentId;
+        this.setStudentsFromAuth(list, parentId);
+      }),
+      catchError((err) => {
+        this.loadingStudents.set(false);
+        if (err?.status !== 401) {
+          this.apiOfflineNotice.set(
+            'Backend API or MySQL is not reachable yet. Start MySQL, run npm run db:init, and run npm run dev.'
+          );
+        }
+        return of(this.students());
+      })
+    );
+  }
+
+  selectStudent(studentId: number): void {
+    this.activeStudentId.set(studentId);
+    const parentId = this.activeStudent().parentId || this.currentParentId;
+    if (parentId) {
+      this.saveStudentId(parentId, studentId);
+    }
+  }
+
+  syncStudentProfile(updated: StudentProfile | null): void {
+    if (!updated) return;
+    this.students.update((list) => {
+      const exists = list.some((s) => s.id === updated.id);
+      if (!exists) return [...list, updated];
+      return list.map((s) => (s.id === updated.id ? { ...s, ...updated } : s));
+    });
+  }
+
+  createStudent(payload: CreateStudentPayload): Observable<StudentProfile> {
+    return this.http
+      .post<{ student: StudentProfile }>('/api/dashboard/students', payload)
+      .pipe(
+        map((res) => res.student),
+        tap((student) => {
+          this.students.update((list) => [...list, student]);
+          this.selectStudent(student.id);
+        })
+      );
+  }
+
+  updateStudent(id: number, payload: Partial<CreateStudentPayload>): Observable<StudentProfile> {
+    return this.http
+      .put<{ student: StudentProfile }>(`/api/dashboard/students/${id}`, payload)
+      .pipe(
+        map((res) => res.student),
+        tap((student) => this.syncStudentProfile(student))
+      );
+  }
+
+  deleteStudent(id: number): Observable<number> {
+    return this.http
+      .delete<{ deletedId: number }>(`/api/dashboard/students/${id}`)
+      .pipe(
+        map((res) => res.deletedId),
+        tap((deletedId) => {
+          this.students.update((list) => list.filter((s) => s.id !== deletedId));
+          const remaining = this.students();
+          if (remaining.length > 0 && this.activeStudentId() === deletedId) {
+            this.selectStudent(remaining[0].id);
+          }
+        })
+      );
+  }
+
+  completeHomeworkSession(
+    sessionId: number,
+    studentAnswer: string,
+    hintsUsed: number
+  ): Observable<CompleteSessionResponse> {
+    return this.http
+      .post<CompleteSessionResponse>(`/api/dashboard/sessions/${sessionId}/complete`, {
+        studentAnswer,
+        hintsUsed,
+      })
+      .pipe(
+        tap((res) => {
+          if (res.student) {
+            this.syncStudentProfile(res.student);
+          }
+        })
+      );
+  }
+
+  getParentAnalytics(studentId: number): Observable<ParentDashboardAnalytics> {
+    return this.http.get<ParentDashboardAnalytics>(`/api/dashboard/parent/${studentId}`);
+  }
+
+  updatePhonicsStatus(
+    gapId: number,
+    status: 'active' | 'improving' | 'mastered'
+  ): Observable<{ id: number; status: string }> {
+    return this.http.patch<{ id: number; status: string }>(
+      `/api/dashboard/phonics/${gapId}`,
+      { status }
+    );
+  }
+
+  private readSavedStudentId(parentId: number): number | null {
+    if (!parentId) return null;
+    try {
+      const raw = localStorage.getItem(`${ACTIVE_STUDENT_KEY_PREFIX}${parentId}`);
+      const parsed = raw ? Number(raw) : NaN;
+      return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private saveStudentId(parentId: number, studentId: number): void {
+    if (!parentId) return;
+    try {
+      localStorage.setItem(`${ACTIVE_STUDENT_KEY_PREFIX}${parentId}`, String(studentId));
+    } catch {
+      // Ignore
+    }
+  }
+}

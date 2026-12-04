@@ -1,0 +1,36 @@
+<section class="picker-page">
+  <div class="card picker-hero">
+    <span class="badge badge-blue">🦉 {{ parent()?.name || 'Family' }}’s Learning Space</span>
+    <h1>Who’s Learning Today?</h1>
+    <p class="hero-sub">
+      Tap your avatar to save all your math stars, streaks, and reading progress to your own profile!
+    </p>
+
+    <div class="profiles-grid">
+      @for (child of students(); track child.id) {
+        <button
+          type="button"
+          class="profile-card"
+          [class.current]="child.id === activeStudent().id"
+          (click)="chooseChild(child)"
+        >
+          <span class="big-avatar" [style.background]="child.avatarColor">
+            {{ child.avatarEmoji }}
+          </span>
+          <strong class="child-name">{{ child.name }}</strong>
+          <span class="badge badge-blue">{{ gradeLabel(child.gradeLevel) }}</span>
+          <div class="mini-stats">
+            <span>⭐ {{ child.starsTotal }}</span>
+            <span>🔥 {{ child.currentStreakDays }}d</span>
+          </div>
+          <span class="tap-cta">Let’s Learn →</span>
+        </button>
+      }
+    </div>
+
+    <div class="picker-footer">
+      <a class="btn btn-outline" routerLink="/parents">👨‍👩‍👧 Manage Children &amp; Parent Dashboard</a>
+      <button type="button" class="btn btn-outline" (click)="signOut()">🚪 Sign Out</button>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,221 @@
+<section class="reading-page">
+  <!-- Hero Header -->
+  <div class="card reading-hero">
+    <div class="hero-left">
+      <span class="badge badge-teal">📖 Interactive Reading Coach</span>
+      <h1>Read Aloud with Professor Owl, {{ activeStudent().name }}!</h1>
+      <p class="hero-sub">
+        Pick a story below or scan any page from your favorite book. Read aloud to see your
+        word-by-word highlights and earn stars!
+      </p>
+    </div>
+
+    <div class="hero-right">
+      <input
+        #bookPageInput
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="sr-only"
+        (change)="onBookPageSelected($event)"
+      />
+      <button
+        type="button"
+        class="btn btn-gold btn-lg"
+        [disabled]="isScanningPage() || isRecording()"
+        (click)="bookPageInput.click()"
+      >
+        @if (isScanningPage()) {
+          <span>✨ Scanning Book Page...</span>
+        } @else {
+          <span>📸 Scan a Book Page</span>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      <span aria-hidden="true">⚠️</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Passage Picker & Storybook Card -->
+  <article class="card storybook-card">
+    <div class="passage-controls">
+      <div class="picker-col">
+        <label class="field-label" for="passageSelect">Choose a Story Passage</label>
+        <select
+          id="passageSelect"
+          class="input-control"
+          [ngModel]="selectedPassageId()"
+          (ngModelChange)="onSelectPassageId($event)"
+        >
+          @if (selectedPassageId() === 'custom-scan') {
+            <option value="custom-scan">📸 Scanned Page: {{ passageTitle() }}</option>
+          }
+          @for (p of passages(); track p.id) {
+            <option [value]="p.id">{{ gradeLabel(p.gradeLevel) }} — {{ p.title }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="helper-buttons">
+        <button
+          type="button"
+          class="btn btn-outline"
+          (click)="largeTextMode.set(!largeTextMode())"
+        >
+          {{ largeTextMode() ? 'Aa Normal Text' : 'Aa Bigger Text' }}
+        </button>
+        <button type="button" class="btn btn-outline" (click)="speakText(passageText())">
+          🔊 Listen First
+        </button>
+      </div>
+    </div>
+
+    <div class="book-page-box" [class.large-text]="largeTextMode()">
+      <h2 class="book-title">{{ passageTitle() }}</h2>
+      @if (passageSummary()) {
+        <p class="book-summary">✨ {{ passageSummary() }}</p>
+      }
+      <p class="book-text">{{ passageText() }}</p>
+    </div>
+
+    <!-- MediaRecorder Read-Aloud Controls -->
+    <div class="recorder-panel">
+      <div class="recorder-main">
+        <button
+          type="button"
+          class="btn btn-lg record-btn"
+          [class.btn-danger]="isRecording()"
+          [class.btn-primary]="!isRecording()"
+          [disabled]="isEvaluating()"
+          (click)="toggleRecording()"
+        >
+          @if (isRecording()) {
+            <span>⏹️ Stop Reading ({{ formatTimer(recordingSeconds()) }})</span>
+          } @else {
+            <span>🎙️ Start Reading Aloud</span>
+          }
+        </button>
+
+        @if (isRecording()) {
+          <div class="live-indicator" aria-live="polite">
+            <span class="pulse-dot"></span>
+            <span>Listening to {{ activeStudent().name }}... read at your own pace!</span>
+          </div>
+        }
+      </div>
+
+      @if (recordedAudioUrl() && !isRecording()) {
+        <div class="playback-bar">
+          <audio [src]="recordedAudioUrl()!" controls></audio>
+
+          <div class="playback-actions">
+            <button
+              type="button"
+              class="btn btn-success btn-lg"
+              [disabled]="isEvaluating()"
+              (click)="submitRecording()"
+            >
+              @if (isEvaluating()) {
+                <span>🦉 Checking your reading...</span>
+              } @else {
+                <span>✨ Check My Reading!</span>
+              }
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="isEvaluating()"
+              (click)="clearRecording()"
+            >
+              🔄 Record Again
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </article>
+
+  <!-- Evaluation Results Panel -->
+  @if (evaluation()) {
+    <article class="card results-card">
+      <div class="results-banner">
+        <div>
+          <span class="badge badge-green">🌟 Reading Check Complete!</span>
+          <h2>{{ evaluation()!.encouragementMessage }}</h2>
+        </div>
+        <div class="score-pills">
+          <div class="score-tile score-accuracy">
+            <strong>{{ evaluation()!.accuracyPct | number: '1.0-0' }}%</strong>
+            <span>Accuracy</span>
+          </div>
+          <div class="score-tile score-wpm">
+            <strong>{{ evaluation()!.wpm }}</strong>
+            <span>Words / Min</span>
+          </div>
+          <div class="score-tile score-stars">
+            <strong>+{{ evaluation()!.starsEarned }} ⭐</strong>
+            <span>Stars Earned</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Word-by-Word Highlights -->
+      <div class="word-map-section">
+        <h3>🖍️ Word-by-Word Highlights</h3>
+        <div class="legend-row">
+          <span class="legend-chip word-correct">Green = Awesome</span>
+          <span class="legend-chip word-mispronounced">Amber = Practice</span>
+          <span class="legend-chip word-skipped">Coral = Skipped</span>
+          <span class="legend-chip word-self_corrected">Blue = Self-Corrected</span>
+        </div>
+
+        <div class="words-flow">
+          @for (item of evaluation()!.wordBreakdown; track $index) {
+            <button
+              type="button"
+              class="word-pill"
+              [ngClass]="'word-' + item.status"
+              [title]="
+                wordStatusLabel(item.status) +
+                (item.spokenWord ? ' (Heard: ' + item.spokenWord + ')' : '')
+              "
+              (click)="speakText(item.expectedWord)"
+            >
+              <span>{{ item.expectedWord }}</span>
+              @if (item.status === 'mispronounced' && item.spokenWord) {
+                <small class="heard-sub">heard “{{ item.spokenWord }}”</small>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Single Focus Phonics Spotlight -->
+      <div class="phonics-spotlight">
+        <div class="phonics-head">
+          <span class="badge badge-gold">🎯 Today’s 1 Focus Phonics Tip</span>
+          <h3>{{ evaluation()!.focusPhonicsRule }}</h3>
+        </div>
+        <p class="phonics-explain">{{ evaluation()!.phonicsExplanation }}</p>
+
+        @if (evaluation()!.practiceWords.length > 0) {
+          <div class="practice-words-wrap">
+            <span class="practice-label">Tap any word to hear it &amp; say it out loud:</span>
+            <div class="practice-buttons">
+              @for (word of evaluation()!.practiceWords; track word) {
+                <button type="button" class="btn btn-outline practice-word-btn" (click)="speakText(word)">
+                  🔊 {{ word }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </article>
+  }
+</section>

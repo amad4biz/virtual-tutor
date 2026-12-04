@@ -1,0 +1,481 @@
+<section class="parent-page">
+  @if (!isUnlocked()) {
+    <!-- 4-Digit Parent PIN Gate -->
+    <div class="card pin-gate-card">
+      <span class="badge badge-blue">🔐 Parent Area Protected</span>
+      <h1>Enter Your 4-Digit Parent PIN</h1>
+      <p class="muted">
+        Signed in as <strong>{{ parent()?.name || 'Parent' }}</strong> ({{ parent()?.email }}).
+        This keeps child profiles and progress controls safe from accidental taps.
+      </p>
+
+      <div class="pin-dots" aria-label="PIN entry progress">
+        @for (slot of [0, 1, 2, 3]; track slot) {
+          <span class="pin-dot" [class.filled]="pinDigits().length > slot"></span>
+        }
+      </div>
+
+      @if (pinError()) {
+        <div class="alert alert-error pin-alert" role="alert">
+          <span aria-hidden="true">⚠️</span>
+          <span>{{ pinError() }}</span>
+        </div>
+      }
+
+      <div class="keypad-grid" role="group" aria-label="Numeric PIN keypad">
+        @for (num of keypadNumbers; track num) {
+          <button
+            type="button"
+            class="keypad-btn"
+            [disabled]="isVerifyingPin()"
+            (click)="pressDigit(num)"
+          >
+            {{ num }}
+          </button>
+        }
+        <button
+          type="button"
+          class="keypad-btn keypad-action"
+          [disabled]="isVerifyingPin()"
+          (click)="clearPin()"
+        >
+          Clear
+        </button>
+        <button
+          type="button"
+          class="keypad-btn"
+          [disabled]="isVerifyingPin()"
+          (click)="pressDigit('0')"
+        >
+          0
+        </button>
+        <button
+          type="button"
+          class="keypad-btn keypad-action"
+          [disabled]="isVerifyingPin()"
+          (click)="backspacePin()"
+        >
+          ⌫
+        </button>
+      </div>
+
+      @if (parent()?.email === 'jordan.rivera@professorowl.app') {
+        <p class="muted demo-pin-hint">Demo family PIN: <code>1234</code></p>
+      }
+
+      <button type="button" class="btn btn-outline" (click)="signOut()">
+        🚪 Switch Family Account / Sign Out
+      </button>
+    </div>
+  } @else {
+    <!-- Account & Security Bar -->
+    <div class="card account-bar">
+      <div class="account-info">
+        <span class="badge badge-green">🔓 Parent Dashboard Unlocked</span>
+        <p class="muted">
+          <strong>{{ parent()?.name }}</strong> • {{ parent()?.email }}
+        </p>
+      </div>
+      <div class="account-actions">
+        <button
+          type="button"
+          class="btn btn-outline"
+          (click)="showChangePinForm.set(!showChangePinForm())"
+        >
+          🔑 {{ showChangePinForm() ? 'Cancel PIN' : 'Change PIN' }}
+        </button>
+        <button type="button" class="btn btn-outline" (click)="lockDashboard()">
+          🔒 Lock
+        </button>
+        <button type="button" class="btn btn-outline" (click)="signOut()">
+          🚪 Sign Out
+        </button>
+      </div>
+    </div>
+
+    @if (pinUpdateMessage()) {
+      <div class="alert alert-success" role="status">
+        <span aria-hidden="true">✅</span>
+        <span>{{ pinUpdateMessage() }}</span>
+      </div>
+    }
+
+    @if (showChangePinForm()) {
+      <form class="card change-pin-card" (ngSubmit)="saveNewPin()">
+        <h3>Update 4-Digit Parent PIN</h3>
+        <div class="form-grid">
+          <div>
+            <label class="field-label" for="currPin">Current 4-Digit PIN</label>
+            <input
+              id="currPin"
+              name="currPin"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              class="input-control"
+              placeholder="••••"
+              [ngModel]="currentPinInput()"
+              (ngModelChange)="currentPinInput.set($event)"
+              required
+            />
+          </div>
+          <div>
+            <label class="field-label" for="nextPin">New 4-Digit PIN</label>
+            <input
+              id="nextPin"
+              name="nextPin"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              class="input-control"
+              placeholder="••••"
+              [ngModel]="newPinInput()"
+              (ngModelChange)="newPinInput.set($event)"
+              required
+            />
+          </div>
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary" [disabled]="isUpdatingPin()">
+            {{ isUpdatingPin() ? 'Updating PIN...' : '💾 Save New PIN' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    <!-- Header & Child Switcher -->
+    <div class="card switcher-card">
+      <div class="switcher-top">
+        <div>
+          <span class="badge badge-blue">👨‍👩‍👧 Family Progress Dashboard</span>
+          <h1>Learning Overview</h1>
+          <p class="muted">
+            Switch between your children to track each learner’s math mastery, reading pace, and phonics goals.
+          </p>
+        </div>
+
+        <div class="switcher-actions">
+          <button
+            type="button"
+            class="btn btn-primary"
+            (click)="showAddChildForm.set(!showAddChildForm())"
+          >
+            {{ showAddChildForm() ? '✖️ Close Form' : '➕ Add Child' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="child-chips" role="tablist" aria-label="Child profiles">
+        @for (child of students(); track child.id) {
+          <button
+            type="button"
+            class="child-chip"
+            [class.active]="child.id === activeStudent().id"
+            (click)="selectChild(child.id)"
+          >
+            <span class="chip-avatar" [style.background]="child.avatarColor">
+              {{ child.avatarEmoji }}
+            </span>
+            <span class="chip-info">
+              <strong>{{ child.name }}</strong>
+              <small>{{ gradeLabel(child.gradeLevel) }} • ⭐ {{ child.starsTotal }}</small>
+            </span>
+          </button>
+        }
+      </div>
+
+      @if (showAddChildForm()) {
+        <form class="add-child-form" (ngSubmit)="addChild()">
+          <h3>Add a New Learner Profile</h3>
+
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="childName">Child’s Name</label>
+              <input
+                id="childName"
+                name="childName"
+                type="text"
+                class="input-control"
+                placeholder="e.g., Leo"
+                [ngModel]="newChildName()"
+                (ngModelChange)="newChildName.set($event)"
+                required
+              />
+            </div>
+
+            <div>
+              <label class="field-label" for="childGrade">Grade Level</label>
+              <select
+                id="childGrade"
+                name="childGrade"
+                class="input-control"
+                [ngModel]="newChildGrade()"
+                (ngModelChange)="newChildGrade.set(+$event)"
+              >
+                @for (g of grades; track g.value) {
+                  <option [value]="g.value">{{ g.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="picker-row">
+            <div>
+              <span class="field-label">Pick Avatar</span>
+              <div class="swatch-list">
+                @for (emoji of avatarChoices; track emoji) {
+                  <button
+                    type="button"
+                    class="emoji-btn"
+                    [class.selected]="newChildEmoji() === emoji"
+                    (click)="newChildEmoji.set(emoji)"
+                  >
+                    {{ emoji }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Pick Badge Color</span>
+              <div class="swatch-list">
+                @for (color of colorChoices; track color) {
+                  <button
+                    type="button"
+                    class="color-btn"
+                    [style.background]="color"
+                    [class.selected]="newChildColor() === color"
+                    [attr.aria-label]="'Color ' + color"
+                    (click)="newChildColor.set(color)"
+                  ></button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <button type="submit" class="btn btn-success" [disabled]="isSavingChild()">
+              {{ isSavingChild() ? 'Saving...' : '✅ Save Child Profile' }}
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">
+        <span aria-hidden="true">⚠️</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    @if (isLoadingAnalytics() && !analytics()) {
+      <div class="card loading-card">Loading {{ activeStudent().name }}’s learning analytics...</div>
+    } @else if (analytics()) {
+      <!-- KPI Row -->
+      <div class="kpi-grid">
+        <div class="card kpi-card kpi-gold">
+          <span class="kpi-label">Total Stars Earned</span>
+          <strong class="kpi-value">⭐ {{ analytics()!.kpis.starsTotal }}</strong>
+          <span class="kpi-sub">Across math &amp; reading</span>
+        </div>
+
+        <div class="card kpi-card kpi-coral">
+          <span class="kpi-label">Learning Streak</span>
+          <strong class="kpi-value">🔥 {{ analytics()!.kpis.currentStreakDays }} days</strong>
+          <span class="kpi-sub">Daily habit momentum</span>
+        </div>
+
+        <div class="card kpi-card kpi-blue">
+          <span class="kpi-label">Avg Math Mastery</span>
+          <strong class="kpi-value">{{ analytics()!.kpis.avgConceptMastery }}%</strong>
+          <span class="kpi-sub">
+            {{ analytics()!.kpis.mathSessionsCompleted }}/{{ analytics()!.kpis.mathSessionsTotal }}
+            sessions completed
+          </span>
+        </div>
+
+        <div class="card kpi-card kpi-teal">
+          <span class="kpi-label">Reading Fluency</span>
+          <strong class="kpi-value">
+            {{ analytics()!.kpis.avgReadingAccuracyPct }}% • {{ analytics()!.kpis.avgReadingWpm }} WPM
+          </strong>
+          <span class="kpi-sub">{{ analytics()!.kpis.readingSessionsTotal }} read-aloud check-ins</span>
+        </div>
+      </div>
+
+      <!-- Concept Mastery & Phonics Gaps -->
+      <div class="analytics-grid">
+        <!-- Math Concept Mastery -->
+        <article class="card">
+          <div class="panel-header">
+            <h2>🧮 Math Concept Mastery</h2>
+            <span class="badge badge-blue">{{ analytics()!.conceptMastery.length }} skills</span>
+          </div>
+
+          @if (analytics()!.conceptMastery.length === 0) {
+            <p class="muted">
+              No math sessions recorded for {{ analytics()!.student.name }} yet. Snap a homework photo
+              to begin!
+            </p>
+          } @else {
+            <div class="mastery-list">
+              @for (skill of analytics()!.conceptMastery; track skill.id) {
+                <div class="mastery-item">
+                  <div class="mastery-top">
+                    <strong>{{ skill.conceptTitle }}</strong>
+                    <span class="mastery-pct" [ngClass]="'band-' + masteryBand(skill.masteryScore)">
+                      {{ skill.masteryScore }}%
+                    </span>
+                  </div>
+                  <div class="progress-track">
+                    <div
+                      class="progress-fill"
+                      [ngClass]="'band-' + masteryBand(skill.masteryScore)"
+                      [style.width.%]="skill.masteryScore"
+                    ></div>
+                  </div>
+                  <small class="muted">
+                    {{ skill.completedCount }} solved / {{ skill.attemptsCount }} attempts • Last
+                    practiced {{ skill.lastPracticedAt | date: 'mediumDate' }}
+                  </small>
+                </div>
+              }
+            </div>
+          }
+        </article>
+
+        <!-- Phonics Gaps & Coaching Plan -->
+        <article class="card">
+          <div class="panel-header">
+            <h2>🔤 Phonics Focus Areas</h2>
+            <span class="badge badge-gold">{{ analytics()!.phonicsGaps.length }} tracked</span>
+          </div>
+
+          @if (analytics()!.phonicsGaps.length === 0) {
+            <p class="muted">
+              Complete a Read-Aloud session to uncover targeted phonics coaching tips for
+              {{ analytics()!.student.name }}.
+            </p>
+          } @else {
+            <div class="phonics-list">
+              @for (gap of analytics()!.phonicsGaps; track gap.id) {
+                <div class="phonics-item">
+                  <div class="phonics-top">
+                    <h3>{{ gap.phonicsRule }}</h3>
+                    <span
+                      class="badge"
+                      [class.badge-coral]="gap.status === 'active'"
+                      [class.badge-gold]="gap.status === 'improving'"
+                      [class.badge-green]="gap.status === 'mastered'"
+                    >
+                      {{ gap.status }}
+                    </span>
+                  </div>
+
+                  @if (gap.explanation) {
+                    <p class="muted">{{ gap.explanation }}</p>
+                  }
+
+                  @if (gap.exampleWords.length > 0) {
+                    <div class="example-words">
+                      @for (w of gap.exampleWords; track w) {
+                        <span class="word-tag">{{ w }}</span>
+                      }
+                    </div>
+                  }
+
+                  <div class="status-controls">
+                    <button
+                      type="button"
+                      class="status-btn"
+                      [class.active]="gap.status === 'active'"
+                      (click)="setPhonicsStatus(gap, 'active')"
+                    >
+                      Focus Now
+                    </button>
+                    <button
+                      type="button"
+                      class="status-btn"
+                      [class.active]="gap.status === 'improving'"
+                      (click)="setPhonicsStatus(gap, 'improving')"
+                    >
+                      Improving
+                    </button>
+                    <button
+                      type="button"
+                      class="status-btn"
+                      [class.active]="gap.status === 'mastered'"
+                      (click)="setPhonicsStatus(gap, 'mastered')"
+                    >
+                      Mastered
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      </div>
+
+      <!-- Recent Activity Feed -->
+      <div class="analytics-grid">
+        <article class="card">
+          <h2>📝 Recent Math Sessions</h2>
+          @if (analytics()!.recentActivity.math.length === 0) {
+            <p class="muted activity-empty">No recent math sessions yet.</p>
+          } @else {
+            <ul class="activity-list">
+              @for (item of analytics()!.recentActivity.math; track item.id) {
+                <li class="activity-row">
+                  <div>
+                    <strong>{{ item.conceptTitle }}</strong>
+                    <p class="muted">{{ item.summary }}</p>
+                    <small class="muted">{{ item.createdAt | date: 'short' }}</small>
+                  </div>
+                  <span
+                    class="badge"
+                    [class.badge-green]="item.isCompleted"
+                    [class.badge-gold]="!item.isCompleted"
+                  >
+                    {{ item.isCompleted ? '⭐ +' + item.starsEarned : 'In Progress' }}
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+
+        <article class="card">
+          <h2>📚 Recent Read-Aloud Sessions</h2>
+          @if (analytics()!.recentActivity.reading.length === 0) {
+            <p class="muted activity-empty">No recent read-aloud check-ins yet.</p>
+          } @else {
+            <ul class="activity-list">
+              @for (item of analytics()!.recentActivity.reading; track item.id) {
+                <li class="activity-row">
+                  <div>
+                    <strong>{{ item.passageTitle }}</strong>
+                    <p class="muted">Focus: {{ item.focusPhonicsRule }}</p>
+                    <small class="muted">{{ item.createdAt | date: 'short' }}</small>
+                  </div>
+                  <span class="badge badge-teal">
+                    {{ item.accuracyPct }}% • {{ item.wpm }} WPM
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+      </div>
+
+      @if (students().length > 1) {
+        <div class="danger-zone">
+          <button type="button" class="btn btn-outline" (click)="removeActiveChild()">
+            🗑️ Remove {{ activeStudent().name }}’s Profile
+          </button>
+        </div>
+      }
+    }
+  }
+</section>

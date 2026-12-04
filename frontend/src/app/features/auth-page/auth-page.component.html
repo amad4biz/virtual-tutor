@@ -1,0 +1,234 @@
+<section class="auth-page">
+  <div class="auth-grid">
+    <!-- Friendly Welcome Column -->
+    <div class="card welcome-panel">
+      <span class="badge badge-gold">🦉 Family Virtual Tutor • Grades K–6</span>
+      <h1>Track every child’s math &amp; reading growth!</h1>
+      <p class="welcome-sub">
+        Parents sign in once on the family device. Kids simply tap their own avatar—no passwords
+        needed for little learners—while your Parent Dashboard stays protected with a 4-digit PIN.
+      </p>
+
+      <ul class="feature-bullets">
+        <li>
+          <span class="bullet-icon" aria-hidden="true">🧮</span>
+          <span><strong>Private per-child math progress:</strong> Twin Problems, stars, streaks, and concept mastery.</span>
+        </li>
+        <li>
+          <span class="bullet-icon" aria-hidden="true">📖</span>
+          <span><strong>Individual reading profiles:</strong> Accuracy %, WPM, and personalized phonics focus rules.</span>
+        </li>
+        <li>
+          <span class="bullet-icon" aria-hidden="true">🔐</span>
+          <span><strong>Kid-safe Parent PIN gate:</strong> Keep profile management and parent controls protected.</span>
+        </li>
+      </ul>
+
+      <div class="demo-callout">
+        <div>
+          <strong>Want to explore immediately?</strong>
+          <p class="small-note">
+            Sign in to Maya’s seeded demo family (<code>jordan.rivera&#64;professorowl.app</code> • PIN: <code>1234</code>).
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-gold btn-block"
+          [disabled]="isSubmitting()"
+          (click)="fillDemoCredentials()"
+        >
+          ✨ Try Demo Family (Maya’s Account)
+        </button>
+      </div>
+    </div>
+
+    <!-- Sign In / Register Form Card -->
+    <div class="card form-panel">
+      <div class="mode-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="mode-tab"
+          [class.active]="mode() === 'login'"
+          [attr.aria-selected]="mode() === 'login'"
+          (click)="setMode('login')"
+        >
+          🔑 Parent Sign In
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="mode-tab"
+          [class.active]="mode() === 'register'"
+          [attr.aria-selected]="mode() === 'register'"
+          (click)="setMode('register')"
+        >
+          ✨ Create Family Account
+        </button>
+      </div>
+
+      @if (errorMessage()) {
+        <div class="alert alert-error" role="alert">
+          <span aria-hidden="true">⚠️</span>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      @if (mode() === 'login') {
+        <form class="auth-form" (ngSubmit)="submitLogin()">
+          <div>
+            <label class="field-label" for="loginEmail">Parent Email</label>
+            <input
+              id="loginEmail"
+              name="loginEmail"
+              type="email"
+              autocomplete="email"
+              class="input-control"
+              placeholder="parent@example.com"
+              [ngModel]="loginEmail()"
+              (ngModelChange)="loginEmail.set($event)"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="field-label" for="loginPassword">Password</label>
+            <input
+              id="loginPassword"
+              name="loginPassword"
+              type="password"
+              autocomplete="current-password"
+              class="input-control"
+              placeholder="Enter your password"
+              [ngModel]="loginPassword()"
+              (ngModelChange)="loginPassword.set($event)"
+              required
+            />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Signing in...' : '🚀 Sign In to Family Account' }}
+          </button>
+        </form>
+      } @else {
+        <form class="auth-form" (ngSubmit)="submitRegister()">
+          <div class="two-col">
+            <div>
+              <label class="field-label" for="regName">Parent Name</label>
+              <input
+                id="regName"
+                name="regName"
+                type="text"
+                class="input-control"
+                placeholder="e.g., Alex Rivera"
+                [ngModel]="regName()"
+                (ngModelChange)="regName.set($event)"
+                required
+              />
+            </div>
+
+            <div>
+              <label class="field-label" for="regPin">4-Digit Parent PIN</label>
+              <input
+                id="regPin"
+                name="regPin"
+                type="text"
+                inputmode="numeric"
+                maxlength="4"
+                class="input-control"
+                placeholder="1234"
+                [ngModel]="regPinCode()"
+                (ngModelChange)="regPinCode.set($event)"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="regEmail">Parent Email</label>
+            <input
+              id="regEmail"
+              name="regEmail"
+              type="email"
+              autocomplete="email"
+              class="input-control"
+              placeholder="you@example.com"
+              [ngModel]="regEmail()"
+              (ngModelChange)="regEmail.set($event)"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="field-label" for="regPassword">Password (6+ characters)</label>
+            <input
+              id="regPassword"
+              name="regPassword"
+              type="password"
+              autocomplete="new-password"
+              class="input-control"
+              placeholder="Create a password"
+              [ngModel]="regPassword()"
+              (ngModelChange)="regPassword.set($event)"
+              required
+            />
+          </div>
+
+          <div class="first-child-box">
+            <h3>👧 First Child Profile (Optional — add more later!)</h3>
+
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="firstChildName">Child’s First Name</label>
+                <input
+                  id="firstChildName"
+                  name="firstChildName"
+                  type="text"
+                  class="input-control"
+                  placeholder="e.g., Sam"
+                  [ngModel]="childName()"
+                  (ngModelChange)="childName.set($event)"
+                />
+              </div>
+
+              <div>
+                <label class="field-label" for="firstChildGrade">Grade Level</label>
+                <select
+                  id="firstChildGrade"
+                  name="firstChildGrade"
+                  class="input-control"
+                  [ngModel]="childGrade()"
+                  (ngModelChange)="childGrade.set(+$event)"
+                >
+                  @for (g of grades; track g.value) {
+                    <option [value]="g.value">{{ g.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Pick Avatar</span>
+              <div class="swatch-row">
+                @for (emoji of avatarChoices; track emoji) {
+                  <button
+                    type="button"
+                    class="emoji-swatch"
+                    [class.selected]="childEmoji() === emoji"
+                    (click)="childEmoji.set(emoji)"
+                  >
+                    {{ emoji }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-success btn-lg btn-block" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Creating Family Account...' : '✅ Create Family Account' }}
+          </button>
+        </form>
+      }
+    </div>
+  </div>
+</section>

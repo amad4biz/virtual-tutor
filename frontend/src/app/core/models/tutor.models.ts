@@ -1,0 +1,232 @@
+export interface ParentAccount {
+  id: number;
+  email: string;
+  name: string;
+  createdAt?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  parent: ParentAccount;
+  students: StudentProfile[];
+}
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  pinCode: string;
+  firstChild?: {
+    name: string;
+    gradeLevel: number;
+    avatarEmoji: string;
+    avatarColor: string;
+  };
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface StudentProfile {
+  id: number;
+  parentId?: number;
+  name: string;
+  gradeLevel: number; // 0 = Kindergarten, 1..6 = Grades 1-6
+  avatarEmoji: string;
+  avatarColor: string;
+  starsTotal: number;
+  currentStreakDays: number;
+  lastActiveDate?: string | null;
+  createdAt?: string;
+}
+
+export interface CreateStudentPayload {
+  name: string;
+  gradeLevel: number;
+  avatarEmoji: string;
+  avatarColor: string;
+}
+
+export interface TwinProblem {
+  question: string;
+  visualModelText: string;
+  choices: string[];
+  correctChoice: string;
+  celebrationExplanation: string;
+}
+
+export interface SocraticHint {
+  stepNumber: number;
+  title: string;
+  hintText: string;
+  guidingQuestion: string;
+}
+
+export interface FlowStoryboardScene {
+  sceneNumber: number;
+  clipKey: string;
+  flowPrompt: string;
+  narration: string;
+  onScreenText: string;
+}
+
+export type VideoStatus = 'ready' | 'queued' | 'processing' | 'failed';
+
+export interface HomeworkAnalysisResponse {
+  sessionId: number;
+  studentId: number;
+  conceptTag: string;
+  conceptTitle: string;
+  subject: string;
+  gradeLevel: number;
+  detectedProblemSummary: string;
+  conceptSummary: string;
+  twinProblem: TwinProblem;
+  socraticHints: SocraticHint[];
+  encouragement: string;
+  videoStatus: VideoStatus;
+  videoUrl: string | null;
+  storyboard: FlowStoryboardScene[];
+}
+
+export interface ConceptVideoResponse {
+  conceptTag: string;
+  title: string;
+  gradeLevel: number;
+  summary: string | null;
+  videoStatus: VideoStatus;
+  videoUrl: string | null;
+  fileExists: boolean;
+  durationSeconds: number | null;
+  storyboard: FlowStoryboardScene[];
+  lastError: string | null;
+  updatedAt: string;
+}
+
+export interface ConceptSummaryItem {
+  conceptTag: string;
+  title: string;
+  gradeLevel: number;
+  subject: string;
+  summary: string | null;
+  videoStatus: VideoStatus;
+  videoUrl: string | null;
+  durationSeconds: number | null;
+  updatedAt: string;
+}
+
+export interface CompressedImageResult {
+  blob: Blob;
+  dataUrl: string;
+  originalBytes: number;
+  compressedBytes: number;
+  width: number;
+  height: number;
+}
+
+export interface ReadingPassage {
+  id: string;
+  gradeLevel: number;
+  title: string;
+  text: string;
+}
+
+export interface StorybookOcrResult {
+  title: string;
+  cleanedText: string;
+  estimatedGradeLevel: number;
+  wordCount: number;
+  illustrativeSummary: string;
+}
+
+export type WordReadStatus = 'correct' | 'mispronounced' | 'skipped' | 'self_corrected';
+
+export interface WordBreakdownItem {
+  expectedWord: string;
+  spokenWord: string;
+  status: WordReadStatus;
+}
+
+export interface ReadingEvaluationResult {
+  readingSessionId: number;
+  passageTitle: string;
+  transcript: string;
+  accuracyPct: number;
+  wpm: number;
+  wordBreakdown: WordBreakdownItem[];
+  focusPhonicsRule: string;
+  phonicsExplanation: string;
+  practiceWords: string[];
+  encouragementMessage: string;
+  starsEarned: number;
+  student: StudentProfile | null;
+}
+
+export interface CompleteSessionResponse {
+  alreadyCompleted: boolean;
+  sessionId: number;
+  starsEarned: number;
+  student: StudentProfile | null;
+}
+
+export interface ConceptMasteryItem {
+  id: number;
+  conceptTag: string;
+  conceptTitle: string;
+  masteryScore: number;
+  attemptsCount: number;
+  completedCount: number;
+  lastPracticedAt: string;
+}
+
+export interface PhonicsGapItem {
+  id: number;
+  phonicsRule: string;
+  explanation: string | null;
+  exampleWords: string[];
+  occurrenceCount: number;
+  status: 'active' | 'improving' | 'mastered';
+  lastSeenAt: string;
+}
+
+export interface ParentDashboardAnalytics {
+  student: StudentProfile;
+  kpis: {
+    starsTotal: number;
+    currentStreakDays: number;
+    mathSessionsTotal: number;
+    mathSessionsCompleted: number;
+    avgConceptMastery: number;
+    readingSessionsTotal: number;
+    avgReadingAccuracyPct: number;
+    avgReadingWpm: number;
+  };
+  conceptMastery: ConceptMasteryItem[];
+  phonicsGaps: PhonicsGapItem[];
+  recentActivity: {
+    math: Array<{
+      id: number;
+      conceptTag: string;
+      conceptTitle: string;
+      summary: string;
+      isCompleted: boolean;
+      starsEarned: number;
+      createdAt: string;
+    }>;
+    reading: Array<{
+      id: number;
+      passageTitle: string;
+      accuracyPct: number;
+      wpm: number;
+      focusPhonicsRule: string;
+      starsEarned: number;
+      createdAt: string;
+    }>;
+  };
+}
+
+export function formatGradeLabel(gradeLevel: number): string {
+  return gradeLevel === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
+}

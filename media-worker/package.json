@@ -1,0 +1,19 @@
+{
+  "name": "professor-owl-media-worker",
+  "version": "1.0.0",
+  "description": "BullMQ + ElevenLabs TTS + FFmpeg video stitching worker for Professor Owl explainer videos",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node videoWorker.js",
+    "dev": "node --watch videoWorker.js"
+  },
+  "dependencies": {
+    "bullmq": "^5.34.0",
+    "dotenv": "^16.4.7",
+    "fluent-ffmpeg": "^2.1.3",
+    "ioredis": "^5.5.0",
+    "mysql2": "^3.12.0",
+    "professor-owl-tutor": "file:.."
+  }
+}
