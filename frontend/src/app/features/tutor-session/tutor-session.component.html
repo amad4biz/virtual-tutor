@@ -35,7 +35,16 @@
       <div class="column-stack">
         <article class="card twin-card">
           <div class="card-heading">
-            <span class="badge badge-gold">✨ Step 1: Solve the Twin Problem</span>
+            <div class="heading-row">
+              <span class="badge badge-gold">✨ Step 1: Solve the Twin Problem</span>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="speakText(session()!.twinProblem.question)"
+              >
+                🔊 Read Problem Aloud
+              </button>
+            </div>
             <p class="small-note">
               Same math skill, brand-new numbers — practice here first, then conquer your worksheet!
             </p>
@@ -91,6 +100,16 @@
                 <div class="earned-pill">Saving your star reward...</div>
               }
 
+              @if (newlyUnlockedBadges().length > 0) {
+                <div class="badge-unlock-strip">
+                  @for (b of newlyUnlockedBadges(); track b.badgeKey) {
+                    <span class="badge badge-blue">
+                      {{ b.iconEmoji }} New Badge: {{ b.title }}!
+                    </span>
+                  }
+                </div>
+              }
+
               @if (completionError()) {
                 <p class="small-note">{{ completionError() }}</p>
               }
@@ -127,7 +146,16 @@
                 <div class="hint-item">
                   <div class="hint-step-num">Step {{ hint.stepNumber }}</div>
                   <div class="hint-body">
-                    <h3>{{ hint.title }}</h3>
+                    <div class="heading-row">
+                      <h3>{{ hint.title }}</h3>
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        (click)="speakText(hint.hintText + ' ' + hint.guidingQuestion)"
+                      >
+                        🔊 Listen
+                      </button>
+                    </div>
                     <p>{{ hint.hintText }}</p>
                     <p class="hint-question">❓ {{ hint.guidingQuestion }}</p>
                   </div>
@@ -136,6 +164,9 @@
             </div>
           }
         </article>
+
+        <!-- Interactive K-6 Math Whiteboard & Manipulatives -->
+        <app-math-workspace [gradeLevel]="session()!.gradeLevel" />
       </div>
 
       <!-- Column 2: Professor Owl Video Explainer (4s Polling) & Flow Storyboard -->

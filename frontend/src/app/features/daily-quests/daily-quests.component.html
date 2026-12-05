@@ -1,0 +1,267 @@
+<section class="quests-page">
+  @if (!activeQuestType()) {
+    <!-- Quest Launcher Hub -->
+    <div class="card hero-card">
+      <span class="badge badge-gold">⚡ Daily 5-Minute Skill Quests</span>
+      <h1>Ready for a Quick Quest, {{ activeStudent().name }}?</h1>
+      <p class="hero-sub">
+        No homework sheet needed! Pick a fun 5-question quest customized for
+        <strong>{{ gradeLabel(activeStudent().gradeLevel) }}</strong> to grow your brain, earn
+        stars, and unlock badges.
+      </p>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">
+        <span aria-hidden="true">⚠️</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <div class="quest-cards-grid">
+      <article class="card quest-tile math-tile">
+        <div class="tile-emoji" aria-hidden="true">🧮⚡</div>
+        <span class="badge badge-blue">{{ gradeLabel(activeStudent().gradeLevel) }} Math</span>
+        <h2>Math Fact Fluency Sprint</h2>
+        <p class="muted">
+          5 calm, zero-stress math facts matched to your grade—from ten-frame counting to
+          multiplication, fractions, and decimals!
+        </p>
+        <button
+          type="button"
+          class="btn btn-primary btn-lg btn-block"
+          [disabled]="loadingQuest()"
+          (click)="startQuest('math_fluency')"
+        >
+          {{ loadingQuest() ? 'Building Quest...' : '🚀 Start Math Quest (+6 ⭐)' }}
+        </button>
+      </article>
+
+      <article class="card quest-tile spelling-tile">
+        <div class="tile-emoji" aria-hidden="true">🐝🔊</div>
+        <span class="badge badge-teal">Phonics &amp; Sight Words</span>
+        <h2>Audio Spelling Bee</h2>
+        <p class="muted">
+          Listen to Professor Owl speak 5 words—starting with your personal phonics focus words! Tap
+          letter tiles or type to spell.
+        </p>
+        <button
+          type="button"
+          class="btn btn-teal btn-lg btn-block"
+          [disabled]="loadingQuest()"
+          (click)="startQuest('spelling_bee')"
+        >
+          {{ loadingQuest() ? 'Building Quest...' : '🐝 Start Spelling Bee (+6 ⭐)' }}
+        </button>
+      </article>
+    </div>
+  } @else if (questFinished()) {
+    <!-- Quest Celebration Summary -->
+    <div class="card finish-card">
+      <div class="finish-emoji" aria-hidden="true">🎉🏆⭐</div>
+      <h1>Quest Complete, {{ activeStudent().name }}!</h1>
+      <p class="finish-score">
+        You scored <strong>{{ scoreCorrect() }} out of {{ totalQuestions() }}</strong>!
+      </p>
+
+      @if (starsEarned() !== null) {
+        <div class="earned-pill">+{{ starsEarned() }} Stars Earned! ⭐</div>
+      } @else if (savingResult()) {
+        <p class="muted">Saving your stars &amp; checking badges...</p>
+      }
+
+      @if (newBadges().length > 0) {
+        <div class="unlocked-badges">
+          @for (b of newBadges(); track b.badgeKey) {
+            <span class="badge badge-blue">{{ b.iconEmoji }} New Badge: {{ b.title }}!</span>
+          }
+        </div>
+      }
+
+      <div class="finish-actions">
+        <button type="button" class="btn btn-primary btn-lg" (click)="startQuest(activeQuestType()!)">
+          🔄 Play Another Round
+        </button>
+        <a class="btn btn-gold btn-lg" routerLink="/rewards">🛍️ Visit Star Shop</a>
+        <button type="button" class="btn btn-outline btn-lg" (click)="exitToMenu()">
+          ⬅️ All Quests
+        </button>
+      </div>
+    </div>
+  } @else {
+    <!-- Active Quest Player -->
+    <div class="card player-card">
+      <div class="player-top">
+        <span class="badge badge-blue">
+          Question {{ currentIndex() + 1 }} of {{ totalQuestions() }}
+        </span>
+        <span class="badge badge-gold">Score: {{ scoreCorrect() }} ⭐</span>
+        <button type="button" class="btn btn-outline btn-sm" (click)="exitToMenu()">✖️ Exit</button>
+      </div>
+
+      <!-- Progress Dots -->
+      <div class="progress-dots">
+        @for (idx of [0, 1, 2, 3, 4]; track idx) {
+          <span
+            class="prog-dot"
+            [class.done]="idx < currentIndex()"
+            [class.current]="idx === currentIndex()"
+          ></span>
+        }
+      </div>
+
+      <!-- MATH FLUENCY QUESTION -->
+      @if (activeQuestType() === 'math_fluency' && currentMath()) {
+        <div class="question-stage">
+          <div class="prompt-row">
+            <h2>{{ currentMath()!.prompt }}</h2>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              (click)="speakText(currentMath()!.prompt)"
+            >
+              🔊 Read Aloud
+            </button>
+          </div>
+
+          <div class="hint-banner">💡 {{ currentMath()!.visualHint }}</div>
+
+          <div class="choices-grid">
+            @for (choice of currentMath()!.choices; track choice) {
+              <button
+                type="button"
+                class="choice-btn"
+                [class.correct]="answeredCurrent() && choice === currentMath()!.correctAnswer"
+                [class.wrong]="
+                  answeredCurrent() &&
+                  selectedMathChoice() === choice &&
+                  choice !== currentMath()!.correctAnswer
+                "
+                [disabled]="answeredCurrent()"
+                (click)="pickMathChoice(choice)"
+              >
+                {{ choice }}
+              </button>
+            }
+          </div>
+
+          @if (answeredCurrent()) {
+            <div
+              class="feedback-box"
+              [class.feedback-good]="currentWasCorrect()"
+              [class.feedback-try]="!currentWasCorrect()"
+            >
+              <strong>{{ currentWasCorrect() ? '🌟 Awesome!' : '🦉 Good try!' }}</strong>
+              <p>{{ currentMath()!.explanation }}</p>
+            </div>
+            <button type="button" class="btn btn-success btn-lg btn-block" (click)="nextQuestion()">
+              {{ currentIndex() + 1 >= totalQuestions() ? '🏆 Finish Quest!' : 'Next Question ➡️' }}
+            </button>
+          }
+        </div>
+      }
+
+      <!-- SPELLING BEE QUESTION -->
+      @if (activeQuestType() === 'spelling_bee' && currentSpelling()) {
+        <div class="question-stage">
+          @if (currentSpelling()!.fromPhonicsGap) {
+            <span class="badge badge-coral">🎯 Personalized from Your Reading Phonics Focus!</span>
+          }
+
+          <div class="audio-controls">
+            <button
+              type="button"
+              class="btn btn-primary btn-lg"
+              (click)="speakText(currentSpelling()!.word)"
+            >
+              🔊 Hear the Word
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline btn-lg"
+              (click)="speakText(currentSpelling()!.sentence)"
+            >
+              💬 Hear in a Sentence
+            </button>
+          </div>
+
+          <div class="hint-banner">💡 {{ currentSpelling()!.hint }}</div>
+
+          <!-- Tappable Letter Tiles (K-2 friendly) -->
+          <div class="tiles-wrap" aria-label="Tap letters to spell">
+            @for (letter of currentSpelling()!.scrambledLetters; track $index; let tIdx = $index) {
+              <button
+                type="button"
+                class="letter-tile"
+                [disabled]="answeredCurrent() || usedTileIndices().includes(tIdx)"
+                (click)="tapLetterTile(letter, tIdx)"
+              >
+                {{ letter.toUpperCase() }}
+              </button>
+            }
+          </div>
+
+          <!-- Synchronized Spelling Input (3-6 keyboard friendly) -->
+          <form class="spelling-form" (ngSubmit)="checkSpelling()">
+            <input
+              type="text"
+              name="spellingAttempt"
+              class="input-control spelling-input"
+              placeholder="Tap tiles above or type here..."
+              autocomplete="off"
+              spellcheck="false"
+              [disabled]="answeredCurrent()"
+              [ngModel]="spellingInput()"
+              (ngModelChange)="onManualSpellingInput($event)"
+            />
+            <div class="spelling-btns">
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="answeredCurrent() || !spellingInput()"
+                (click)="backspaceSpelling()"
+              >
+                ⌫ Undo
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="answeredCurrent() || !spellingInput()"
+                (click)="clearSpelling()"
+              >
+                🗑️ Clear
+              </button>
+              <button
+                type="submit"
+                class="btn btn-success"
+                [disabled]="answeredCurrent() || !spellingInput().trim()"
+              >
+                ✅ Check Word
+              </button>
+            </div>
+          </form>
+
+          @if (answeredCurrent()) {
+            <div
+              class="feedback-box"
+              [class.feedback-good]="currentWasCorrect()"
+              [class.feedback-try]="!currentWasCorrect()"
+            >
+              @if (currentWasCorrect()) {
+                <strong>🌟 Spot on! You spelled “{{ currentSpelling()!.word }}” perfectly!</strong>
+              } @else {
+                <strong>
+                  🦉 Nice effort! The spelling is “{{ currentSpelling()!.word }}”.
+                </strong>
+              }
+              <p>{{ currentSpelling()!.sentence }}</p>
+            </div>
+            <button type="button" class="btn btn-success btn-lg btn-block" (click)="nextQuestion()">
+              {{ currentIndex() + 1 >= totalQuestions() ? '🏆 Finish Spelling Bee!' : 'Next Word ➡️' }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

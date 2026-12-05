@@ -1,11 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, retry, tap } from 'rxjs';
 import {
+  ComprehensionCompleteResponse,
+  ComprehensionQuizResponse,
   ReadingEvaluationResult,
   ReadingPassage,
   StorybookOcrResult,
+  WordDefinitionResult,
 } from '../models/tutor.models';
+import { DashboardService } from './dashboard.service';
 import { HomeworkUploadService } from './homework-upload.service';
 
 @Injectable({
@@ -14,6 +18,7 @@ import { HomeworkUploadService } from './homework-upload.service';
 export class ReadingService {
   private readonly http = inject(HttpClient);
   private readonly imageCompressor = inject(HomeworkUploadService);
+  private readonly dashboardService = inject(DashboardService);
 
   getStarterPassages(): Observable<ReadingPassage[]> {
     return this.http
@@ -51,5 +56,51 @@ export class ReadingService {
     formData.append('gradeLevel', String(params.gradeLevel));
 
     return this.http.post<ReadingEvaluationResult>('/api/reading/evaluate', formData);
+  }
+
+  defineWord(
+    word: string,
+    contextSentence: string,
+    gradeLevel: number
+  ): Observable<WordDefinitionResult> {
+    return this.http
+      .post<WordDefinitionResult>('/api/reading/define-word', {
+        word,
+        contextSentence,
+        gradeLevel,
+      })
+      .pipe(retry({ count: 1, delay: 700 }));
+  }
+
+  getComprehensionQuiz(
+    passageTitle: string,
+    passageText: string,
+    gradeLevel: number
+  ): Observable<ComprehensionQuizResponse> {
+    return this.http
+      .post<ComprehensionQuizResponse>('/api/reading/comprehension', {
+        passageTitle,
+        passageText,
+        gradeLevel,
+      })
+      .pipe(retry({ count: 1, delay: 700 }));
+  }
+
+  completeComprehension(
+    studentId: number,
+    scoreCorrect: number
+  ): Observable<ComprehensionCompleteResponse> {
+    return this.http
+      .post<ComprehensionCompleteResponse>('/api/reading/comprehension/complete', {
+        studentId,
+        scoreCorrect,
+      })
+      .pipe(
+        tap((res) => {
+          if (res.student) {
+            this.dashboardService.syncStudentProfile(res.student);
+          }
+        })
+      );
   }
 }

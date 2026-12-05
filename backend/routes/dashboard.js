@@ -1,6 +1,7 @@
 import express from 'express';
 import pool from '../config/mysql.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
+import { awardStarsAndCheckBadges, mapStudentRow } from '../services/rewardsEngine.js';
 
 const router = express.Router();
 
@@ -12,21 +13,6 @@ function safeJsonParse(value, fallback = []) {
   } catch {
     return fallback;
   }
-}
-
-function mapStudentRow(row) {
-  return {
-    id: row.id,
-    parentId: row.parent_id,
-    name: row.name,
-    gradeLevel: row.grade_level,
-    avatarEmoji: row.avatar_emoji,
-    avatarColor: row.avatar_color,
-    starsTotal: row.stars_total,
-    currentStreakDays: row.current_streak_days,
-    lastActiveDate: row.last_active_date,
-    createdAt: row.created_at,
-  };
 }
 
 /**
@@ -179,19 +165,6 @@ router.post('/sessions/:id/complete', async (req, res, next) => {
       [studentAnswer, hintsUsed, starsEarned, sessionId]
     );
 
-    await pool.query(
-      `UPDATE students
-       SET stars_total = stars_total + ?,
-           current_streak_days = CASE
-             WHEN last_active_date = CURDATE() THEN GREATEST(current_streak_days, 1)
-             WHEN last_active_date = CURDATE() - INTERVAL 1 DAY THEN current_streak_days + 1
-             ELSE 1
-           END,
-           last_active_date = CURDATE()
-       WHERE id = ?`,
-      [starsEarned, session.student_id]
-    );
-
     const [conceptRows] = await pool.query(
       'SELECT title FROM concept_library WHERE concept_tag = ? LIMIT 1',
       [session.concept_tag]
@@ -210,12 +183,13 @@ router.post('/sessions/:id/complete', async (req, res, next) => {
       [session.student_id, session.concept_tag, conceptTitle, masteryGain, masteryGain]
     );
 
-    const [updatedStudents] = await pool.query('SELECT * FROM students WHERE id = ?', [session.student_id]);
+    const rewardResult = await awardStarsAndCheckBadges(session.student_id, starsEarned, ['math_explorer']);
     return res.json({
       alreadyCompleted: false,
       sessionId,
       starsEarned,
-      student: updatedStudents[0] ? mapStudentRow(updatedStudents[0]) : null,
+      student: rewardResult.student,
+      newlyUnlockedBadges: rewardResult.newlyUnlockedBadges,
     });
   } catch (err) {
     return next(err);
@@ -315,6 +289,23 @@ router.get('/parent/:studentId', async (req, res, next) => {
       [studentId]
     );
 
+    const [recentQuests] = await pool.query(
+      `SELECT id, quest_type, grade_level, score_correct, total_questions, stars_earned, created_at
+       FROM skill_quest_runs
+       WHERE student_id = ?
+       ORDER BY created_at DESC
+       LIMIT 6`,
+      [studentId]
+    );
+
+    const [earnedBadges] = await pool.query(
+      `SELECT badge_key, title, icon_emoji, description, earned_at
+       FROM student_badges
+       WHERE student_id = ?
+       ORDER BY earned_at DESC`,
+      [studentId]
+    );
+
     const avgMasteryScore =
       conceptMasteryRows.length > 0
         ? Math.round(
@@ -372,7 +363,23 @@ router.get('/parent/:studentId', async (req, res, next) => {
           starsEarned: Number(row.stars_earned),
           createdAt: row.created_at,
         })),
+        quests: recentQuests.map((row) => ({
+          id: row.id,
+          questType: row.quest_type,
+          gradeLevel: row.grade_level,
+          scoreCorrect: Number(row.score_correct),
+          totalQuestions: Number(row.total_questions),
+          starsEarned: Number(row.stars_earned),
+          createdAt: row.created_at,
+        })),
       },
+      earnedBadges: earnedBadges.map((row) => ({
+        badgeKey: row.badge_key,
+        title: row.title,
+        iconEmoji: row.icon_emoji,
+        description: row.description,
+        earnedAt: row.earned_at,
+      })),
     });
   } catch (err) {
     return next(err);

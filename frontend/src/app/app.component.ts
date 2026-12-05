@@ -4,11 +4,12 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { formatGradeLabel } from './core/models/tutor.models';
 import { AuthService } from './core/services/auth.service';
 import { DashboardService } from './core/services/dashboard.service';
+import { OwlMascotComponent } from './shared/owl-mascot/owl-mascot.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, OwlMascotComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
 })

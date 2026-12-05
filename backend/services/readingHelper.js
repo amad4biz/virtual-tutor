@@ -1,0 +1,390 @@
+import { GoogleGenAI, Type } from '@google/genai';
+
+let cachedClient = null;
+
+function getOptionalAiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'your_gemini_api_key') {
+    return null;
+  }
+  if (!cachedClient) {
+    cachedClient = new GoogleGenAI({ apiKey });
+  }
+  return cachedClient;
+}
+
+const BUILTIN_KID_DICTIONARY = {
+  lantern: {
+    syllables: 'lan-tern',
+    partOfSpeech: 'noun',
+    kidDefinition: 'A lamp with a clear case that you can carry or hang outside to glow in the dark.',
+    exampleSentence: 'We hung a warm paper lantern on the porch.',
+    funEmoji: '🏮',
+  },
+  maple: {
+    syllables: 'ma-ple',
+    partOfSpeech: 'noun',
+    kidDefinition: 'A tall tree with star-shaped leaves that turn red and gold in autumn—and gives us maple syrup!',
+    exampleSentence: 'Red leaves floated down from the tall maple tree.',
+    funEmoji: '🍁',
+  },
+  fireflies: {
+    syllables: 'fire-flies',
+    partOfSpeech: 'noun',
+    kidDefinition: 'Small night-time beetles whose tails blink with a gentle yellow-green light.',
+    exampleSentence: 'Fireflies flickered like tiny stars across the garden.',
+    funEmoji: '✨',
+  },
+  breeze: {
+    syllables: 'breeze',
+    partOfSpeech: 'noun',
+    kidDefinition: 'A light, gentle wind that feels cool on your face.',
+    exampleSentence: 'A cool breeze lifted our kite high in the sky.',
+    funEmoji: '🌬️',
+  },
+  retreat: {
+    syllables: 're-treat',
+    partOfSpeech: 'verb',
+    kidDefinition: 'To pull back or move away slowly.',
+    exampleSentence: 'The ocean waves retreat down the beach at low tide.',
+    funEmoji: '🌊',
+  },
+  scuttle: {
+    syllables: 'scut-tle',
+    partOfSpeech: 'verb',
+    kidDefinition: 'To run quickly with tiny, hurried steps—just like a crab!',
+    exampleSentence: 'Hermit crabs scuttle across the wet sand.',
+    funEmoji: '🦀',
+  },
+  telescope: {
+    syllables: 'tel-e-scope',
+    partOfSpeech: 'noun',
+    kidDefinition: 'A tube with special lenses that makes faraway stars and planets look close up.',
+    exampleSentence: 'Elena peered through the brass telescope to see Saturn.',
+    funEmoji: '🔭',
+  },
+  shimmered: {
+    syllables: 'shim-mered',
+    partOfSpeech: 'verb',
+    kidDefinition: 'Shone with a soft, twinkling, sparkling light.',
+    exampleSentence: 'Moonlight shimmered across the calm lake.',
+    funEmoji: '💫',
+  },
+  prairie: {
+    syllables: 'prai-rie',
+    partOfSpeech: 'noun',
+    kidDefinition: 'A wide, flat area of open grassland with very few trees.',
+    exampleSentence: 'Tall golden grass waved across the open prairie.',
+    funEmoji: '🌾',
+  },
+  turbines: {
+    syllables: 'tur-bines',
+    partOfSpeech: 'noun',
+    kidDefinition: 'Tall spinning machines whose blades turn moving wind or water into electricity.',
+    exampleSentence: 'White wind turbines spun steadily on the hill.',
+    funEmoji: '🌬️',
+  },
+  horizon: {
+    syllables: 'ho-ri-zon',
+    partOfSpeech: 'noun',
+    kidDefinition: 'The faraway line where the earth or ocean appears to meet the sky.',
+    exampleSentence: 'The sunset painted the horizon bright orange.',
+    funEmoji: '🌅',
+  },
+  branch: {
+    syllables: 'branch',
+    partOfSpeech: 'noun',
+    kidDefinition: 'An arm-like wooden part growing out from the trunk of a tree.',
+    exampleSentence: 'An owl perched quietly on a sturdy branch.',
+    funEmoji: '🌿',
+  },
+  shiny: {
+    syllables: 'shi-ny',
+    partOfSpeech: 'adjective',
+    kidDefinition: 'Bright and glowing because it reflects light.',
+    exampleSentence: 'He found a shiny gold coin in the sand.',
+    funEmoji: '🌟',
+  },
+  velvet: {
+    syllables: 'vel-vet',
+    partOfSpeech: 'noun',
+    kidDefinition: 'A super-soft, smooth fabric—often used to describe a dark, rich night sky.',
+    exampleSentence: 'Stars sparkled across the velvet sky.',
+    funEmoji: '🌌',
+  },
+};
+
+const STARTER_COMPREHENSION_QUIZZES = {
+  'Pip the Sunny Pup': [
+    {
+      question: 'What kind of animal is Pip?',
+      choices: ['A little brown pup', 'A green frog', 'A sleepy owl', 'A striped cat'],
+      correctChoice: 'A little brown pup',
+      explanation: 'Right! The very first sentence tells us Pip is a little brown pup.',
+    },
+    {
+      question: 'What does Pip like to do in the soft mud?',
+      choices: ['Dig', 'Swim', 'Fly a kite', 'Take a nap'],
+      correctChoice: 'Dig',
+      explanation: 'Great listening! Pip can run in the sun and dig in the soft mud.',
+    },
+  ],
+  'The Green Frog at the Pond': [
+    {
+      question: 'Where was the green frog sitting before he jumped?',
+      choices: ['On a flat log', 'In a maple tree', 'On a windy hill', 'Inside a shell'],
+      correctChoice: 'On a flat log',
+      explanation: 'Spot on! The frog sat on a flat log by the pond.',
+    },
+    {
+      question: 'Why did the frog jump into the cool water?',
+      choices: ['To catch a shiny bug', 'To chase a kite', 'To find a lantern', 'To hide from rain'],
+      correctChoice: 'To catch a shiny bug',
+      explanation: 'Awesome reading! He splashed into the pond to catch a shiny bug.',
+    },
+  ],
+  'The Striped Kite on Windy Hill': [
+    {
+      question: 'Who ran up the grassy hill together?',
+      choices: ['Sam and Nia', 'Maya and Elena', 'Pip and Sam', 'Leo and Maya'],
+      correctChoice: 'Sam and Nia',
+      explanation: 'Correct! Sam and Nia ran up the hill with their striped kite.',
+    },
+    {
+      question: 'What lifted the kite’s long tail above the pine trees?',
+      choices: ['A gentle breeze', 'A giant bird', 'A long ladder', 'A wind turbine'],
+      correctChoice: 'A gentle breeze',
+      explanation: 'Nice detail! A gentle breeze lifted the kite high above the pine trees.',
+    },
+  ],
+  'The Lantern in the Maple Tree': [
+    {
+      question: 'Where did Maya hang the bright paper lantern?',
+      choices: [
+        'On the tall maple branch',
+        'Inside the kitchen window',
+        'On a rocky tide pool',
+        'On the roof telescope',
+      ],
+      correctChoice: 'On the tall maple branch',
+      explanation: 'You noticed that detail! Maya hung it on the tall maple branch near the garden gate.',
+    },
+    {
+      question: 'What danced around the golden glow when evening arrived?',
+      choices: ['Fireflies', 'Butterflies', 'Hermit crabs', 'Pine cones'],
+      correctChoice: 'Fireflies',
+      explanation: 'Wonderful comprehension! Fireflies danced around the warm golden glow.',
+    },
+  ],
+  'Secret Life in the Tide Pool': [
+    {
+      question: 'When do the rocky tide pools reveal their tiny worlds?',
+      choices: ['At low tide when waves retreat', 'During a winter snowstorm', 'Only at midnight', 'On top of a prairie'],
+      correctChoice: 'At low tide when waves retreat',
+      explanation: 'Great science reading! Low tide lets the rocky pools appear.',
+    },
+    {
+      question: 'Which two sea creatures are described in the tide pool?',
+      choices: [
+        'Sea stars and hermit crabs',
+        'Whales and dolphins',
+        'Frogs and fireflies',
+        'Owls and puppies',
+      ],
+      correctChoice: 'Sea stars and hermit crabs',
+      explanation: 'Spot on! Orange sea stars cling to stones while hermit crabs scuttle under seaweed.',
+    },
+  ],
+  'Stargazing Through the Brass Telescope': [
+    {
+      question: 'Which planet floated into crisp focus for Elena?',
+      choices: ['Saturn', 'Mars', 'Mercury', 'Neptune'],
+      correctChoice: 'Saturn',
+      explanation: 'Awesome! Elena adjusted the brass lens until Saturn floated into focus.',
+    },
+    {
+      question: 'What did Saturn’s icy rings shimmer like?',
+      choices: ['Silver dust', 'Paper lanterns', 'Golden maple leaves', 'Ocean foam'],
+      correctChoice: 'Silver dust',
+      explanation: 'Lovely imagery! The passage compares the icy rings to silver dust.',
+    },
+  ],
+  'Harvesting the Prairie Wind': [
+    {
+      question: 'What do the sleek white wind turbines transform into clean electricity?',
+      choices: ['Invisible air currents', 'Ocean tide pools', 'Maple tree branches', 'Brass lenses'],
+      correctChoice: 'Invisible air currents',
+      explanation: 'Exact match! Each sweeping rotation turns invisible air currents into electricity.',
+    },
+    {
+      question: 'Where are the wind turbines located in this passage?',
+      choices: ['Across the open prairie', 'Inside a rocky cave', 'By a small frog pond', 'In a garden gate'],
+      correctChoice: 'Across the open prairie',
+      explanation: 'Great attention to setting! They stand across the open prairie.',
+    },
+  ],
+};
+
+function roughSyllables(word) {
+  const clean = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (clean.length <= 4) return clean;
+  const parts = clean.match(/[^aeiouy]*[aeiouy]+(?:[^aeiouy](?![aeiouy]))?/g);
+  return parts && parts.length > 1 ? parts.join('-') : clean;
+}
+
+/**
+ * Kid-friendly word definition with instant built-in lookup + Gemini 2.5 Flash fallback.
+ */
+export async function defineWordForChild({ word, contextSentence = '', gradeLevel = 3 }) {
+  const cleanWord = String(word || '')
+    .trim()
+    .replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
+  const lower = cleanWord.toLowerCase();
+
+  if (!lower) {
+    const err = new Error('Please tap a valid word to define.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (BUILTIN_KID_DICTIONARY[lower]) {
+    return {
+      word: cleanWord,
+      ...BUILTIN_KID_DICTIONARY[lower],
+      source: 'built-in',
+    };
+  }
+
+  const ai = getOptionalAiClient();
+  if (ai) {
+    try {
+      const gradeLabel = Number(gradeLevel) === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const response = await ai.models.generateContent({
+        model,
+        contents: `Explain the word "${cleanWord}" for a ${gradeLabel} elementary student. Context sentence: "${contextSentence}".`,
+        config: {
+          systemInstruction:
+            'You are Professor Owl, a joyful K-6 reading tutor. Give a short, crystal-clear, kid-friendly definition in 1 sentence.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              syllables: { type: Type.STRING },
+              partOfSpeech: { type: Type.STRING },
+              kidDefinition: { type: Type.STRING },
+              exampleSentence: { type: Type.STRING },
+              funEmoji: { type: Type.STRING },
+            },
+            required: ['syllables', 'partOfSpeech', 'kidDefinition', 'exampleSentence', 'funEmoji'],
+          },
+          temperature: 0.25,
+        },
+      });
+      const parsed = JSON.parse(response.text);
+      return { word: cleanWord, ...parsed, source: 'gemini' };
+    } catch {
+      // Fall through to clean phonics fallback
+    }
+  }
+
+  return {
+    word: cleanWord,
+    syllables: roughSyllables(lower),
+    partOfSpeech: 'story word',
+    kidDefinition: `Sound out "${cleanWord}" slowly piece by piece (${roughSyllables(lower)}) and look at the nearby words in the story for clues!`,
+    exampleSentence: contextSentence || `Try reading "${cleanWord}" aloud two times with expression.`,
+    funEmoji: '🦉',
+    source: 'phonics-helper',
+  };
+}
+
+/**
+ * Generates 2 kid-friendly reading comprehension questions for a passage.
+ * Uses curated quizzes for starter passages and Gemini 2.5 Flash for scanned book pages.
+ */
+export async function generateComprehensionQuiz({ passageTitle = '', passageText = '', gradeLevel = 3 }) {
+  if (STARTER_COMPREHENSION_QUIZZES[passageTitle]) {
+    return {
+      passageTitle,
+      questions: STARTER_COMPREHENSION_QUIZZES[passageTitle],
+      source: 'curated',
+    };
+  }
+
+  const ai = getOptionalAiClient();
+  if (ai && passageText.trim().length >= 20) {
+    try {
+      const gradeLabel = Number(gradeLevel) === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const response = await ai.models.generateContent({
+        model,
+        contents: `Create 2 fun, encouraging reading comprehension multiple-choice questions for a ${gradeLabel} student based ONLY on this passage titled "${passageTitle}":\n"""\n${passageText}\n"""`,
+        config: {
+          systemInstruction:
+            'You are Professor Owl, an elementary reading specialist. Write 2 short multiple-choice questions with 4 clear choices each.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    question: { type: Type.STRING },
+                    choices: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    correctChoice: { type: Type.STRING },
+                    explanation: { type: Type.STRING },
+                  },
+                  required: ['question', 'choices', 'correctChoice', 'explanation'],
+                },
+              },
+            },
+            required: ['questions'],
+          },
+          temperature: 0.3,
+        },
+      });
+      const parsed = JSON.parse(response.text);
+      if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+        return {
+          passageTitle,
+          questions: parsed.questions.slice(0, 2),
+          source: 'gemini',
+        };
+      }
+    } catch {
+      // Fall through to clean generic reflection quiz
+    }
+  }
+
+  return {
+    passageTitle,
+    questions: [
+      {
+        question: 'What is the best clue for understanding a brand-new word on a book page?',
+        choices: [
+          'Read the whole sentence around it and sound out the syllables',
+          'Skip the entire page',
+          'Close the book right away',
+          'Guess a random word without looking',
+        ],
+        correctChoice: 'Read the whole sentence around it and sound out the syllables',
+        explanation: 'Smart reader move! Context clues + phonics syllables unlock almost any new word.',
+      },
+      {
+        question: 'After finishing a page, how can you check that you understood the story?',
+        choices: [
+          'Retell what happened in your own words',
+          'Read backwards from the last word',
+          'Count how many commas are on the page',
+          'Whisper as fast as possible',
+        ],
+        correctChoice: 'Retell what happened in your own words',
+        explanation: 'Yes! Retelling the main idea in your own words builds strong reading comprehension.',
+      },
+    ],
+    source: 'fallback',
+  };
+}

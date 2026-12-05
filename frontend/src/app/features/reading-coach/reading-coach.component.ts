@@ -1,9 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  BadgeSummary,
+  ComprehensionQuestion,
   ReadingEvaluationResult,
   ReadingPassage,
+  WordDefinitionResult,
   WordReadStatus,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
@@ -39,6 +42,21 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
   readonly passageSummary = signal<string | null>(null);
   readonly largeTextMode = signal<boolean>(false);
 
+  // Reading Ruler state (dyslexia-friendly sentence focus)
+  readonly rulerEnabled = signal<boolean>(false);
+  readonly activeSentenceIndex = signal<number>(0);
+
+  readonly sentences = computed<string[]>(() => {
+    const text = this.passageText().trim();
+    if (!text) return [];
+    const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g);
+    return (parts || [text]).map((s) => s.trim()).filter(Boolean);
+  });
+
+  // Tap-to-Define Word Dictionary state
+  readonly loadingWord = signal<string | null>(null);
+  readonly activeWordDef = signal<WordDefinitionResult | null>(null);
+
   // Book Page OCR state
   readonly isScanningPage = signal<boolean>(false);
 
@@ -48,10 +66,19 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
   readonly recordedBlob = signal<Blob | null>(null);
   readonly recordedAudioUrl = signal<string | null>(null);
 
-  // Evaluation state
+  // Read-Aloud Evaluation state
   readonly isEvaluating = signal<boolean>(false);
   readonly evaluation = signal<ReadingEvaluationResult | null>(null);
   readonly errorMessage = signal<string | null>(null);
+
+  // Story Comprehension Quiz state
+  readonly loadingQuiz = signal<boolean>(false);
+  readonly comprehensionQuestions = signal<ComprehensionQuestion[]>([]);
+  readonly quizAnswers = signal<Record<number, string>>({});
+  readonly quizSubmitted = signal<boolean>(false);
+  readonly quizScore = signal<number>(0);
+  readonly quizStarsEarned = signal<number | null>(null);
+  readonly quizNewBadges = signal<BadgeSummary[]>([]);
 
   private mediaRecorder: MediaRecorder | null = null;
   private mediaStream: MediaStream | null = null;
@@ -94,10 +121,138 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
     this.passageTitle.set(passage.title);
     this.passageText.set(passage.text);
     this.passageSummary.set(null);
+    this.activeSentenceIndex.set(0);
+    this.activeWordDef.set(null);
+    this.errorMessage.set(null);
     this.evaluation.set(null);
+    this.resetQuiz();
     this.clearRecording();
   }
 
+  // --- Reading Ruler Controls ---
+  toggleRuler(): void {
+    this.rulerEnabled.update((v) => !v);
+    this.activeSentenceIndex.set(0);
+  }
+
+  prevSentence(): void {
+    this.activeSentenceIndex.update((i) => Math.max(0, i - 1));
+  }
+
+  nextSentence(): void {
+    const maxIdx = Math.max(0, this.sentences().length - 1);
+    this.activeSentenceIndex.update((i) => Math.min(maxIdx, i + 1));
+  }
+
+  splitWords(sentence: string): string[] {
+    return sentence.split(/\s+/).filter(Boolean);
+  }
+
+  // --- Tap-to-Define Word Helper ---
+  onTapStoryWord(rawWord: string, contextSentence: string): void {
+    const clean = rawWord.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
+    if (!clean) return;
+
+    this.speakText(clean);
+    this.loadingWord.set(clean);
+
+    this.readingService
+      .defineWord(clean, contextSentence, this.activeStudent().gradeLevel)
+      .subscribe({
+        next: (def) => {
+          this.loadingWord.set(null);
+          this.activeWordDef.set(def);
+        },
+        error: () => {
+          this.loadingWord.set(null);
+        },
+      });
+  }
+
+  closeWordDef(): void {
+    this.activeWordDef.set(null);
+  }
+
+  // --- Story Comprehension Quiz ---
+  openComprehensionQuiz(): void {
+    this.resetQuiz();
+    this.loadingQuiz.set(true);
+    this.errorMessage.set(null);
+
+    this.readingService
+      .getComprehensionQuiz(
+        this.passageTitle(),
+        this.passageText(),
+        this.activeStudent().gradeLevel
+      )
+      .subscribe({
+        next: (res) => {
+          this.loadingQuiz.set(false);
+          this.comprehensionQuestions.set(res.questions || []);
+          setTimeout(() => {
+            document
+              .querySelector('.quiz-card')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 60);
+        },
+        error: (err) => {
+          this.loadingQuiz.set(false);
+          this.errorMessage.set(
+            err?.error?.error ||
+              (err?.status ? `Could not load story quiz (HTTP ${err.status}). Please tap Story Quiz again.` : 'Could not load story quiz right now. Please try again.')
+          );
+        },
+      });
+  }
+
+  pickQuizChoice(qIdx: number, choice: string): void {
+    if (this.quizSubmitted()) return;
+    this.quizAnswers.update((curr) => ({ ...curr, [qIdx]: choice }));
+  }
+
+  allQuizAnswered(): boolean {
+    const qs = this.comprehensionQuestions();
+    if (qs.length === 0) return false;
+    const ans = this.quizAnswers();
+    return qs.every((_, idx) => Boolean(ans[idx]));
+  }
+
+  submitComprehensionQuiz(): void {
+    const qs = this.comprehensionQuestions();
+    const ans = this.quizAnswers();
+    if (!this.allQuizAnswered() || this.quizSubmitted()) return;
+
+    let correct = 0;
+    qs.forEach((q, idx) => {
+      if (ans[idx] === q.correctChoice) correct++;
+    });
+
+    this.quizScore.set(correct);
+    this.quizSubmitted.set(true);
+
+    this.readingService
+      .completeComprehension(this.activeStudent().id, correct)
+      .subscribe({
+        next: (res) => {
+          this.quizStarsEarned.set(res.starsEarned);
+          this.quizNewBadges.set(res.newlyUnlockedBadges || []);
+        },
+        error: () => {
+          // Non-blocking
+        },
+      });
+  }
+
+  private resetQuiz(): void {
+    this.comprehensionQuestions.set([]);
+    this.quizAnswers.set({});
+    this.quizSubmitted.set(false);
+    this.quizScore.set(0);
+    this.quizStarsEarned.set(null);
+    this.quizNewBadges.set([]);
+  }
+
+  // --- Book Page OCR ---
   async onBookPageSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -115,7 +270,10 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
           this.passageTitle.set(ocr.title || 'Scanned Book Page');
           this.passageText.set(ocr.cleanedText);
           this.passageSummary.set(ocr.illustrativeSummary || null);
+          this.activeSentenceIndex.set(0);
+          this.activeWordDef.set(null);
           this.evaluation.set(null);
+          this.resetQuiz();
           this.clearRecording();
         },
         error: (err) => {
@@ -134,6 +292,7 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
     }
   }
 
+  // --- MediaRecorder Read-Aloud ---
   async toggleRecording(): Promise<void> {
     if (this.isRecording()) {
       this.stopRecording();

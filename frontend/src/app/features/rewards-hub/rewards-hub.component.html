@@ -1,0 +1,152 @@
+<section class="rewards-page">
+  <!-- Live Professor Owl Stage & Star Wallet -->
+  <div class="card stage-card">
+    <div class="owl-preview-circle">
+      <app-owl-mascot
+        [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+        [size]="108"
+      />
+    </div>
+
+    <div class="stage-info">
+      <span class="badge badge-gold">🛍️ Star Shop &amp; Trophy Shelf</span>
+      <h1>{{ activeStudent().name }}’s Reward Studio</h1>
+      <p class="muted">
+        Spend your stars on Professor Owl outfits and bonus learner avatars—your lifetime total
+        stars never go down!
+      </p>
+
+      <div class="wallet-pills">
+        <div class="wallet-box wallet-spend">
+          <span>Spendable Stars</span>
+          <strong>⭐ {{ activeStudent().starsBalance ?? activeStudent().starsTotal }}</strong>
+        </div>
+        <div class="wallet-box wallet-total">
+          <span>Lifetime Total</span>
+          <strong>🌟 {{ activeStudent().starsTotal }}</strong>
+        </div>
+        <div class="wallet-box wallet-badges">
+          <span>Badges Earned</span>
+          <strong>🏆 {{ earnedBadgeCount() }}/{{ badges().length }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (statusMessage()) {
+    <div class="alert alert-success" role="status">
+      <span aria-hidden="true">🎉</span>
+      <span>{{ statusMessage() }}</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      <span aria-hidden="true">⚠️</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Professor Owl Outfits Shop -->
+  <article class="card">
+    <div class="section-head">
+      <h2>🦉 Professor Owl Outfits</h2>
+      <p class="muted">Equip any outfit to dress up Professor Owl across the whole app!</p>
+    </div>
+
+    <div class="shop-grid">
+      @for (item of owlOutfits(); track item.itemKey) {
+        <div class="shop-item" [class.equipped]="item.equipped">
+          <div class="item-preview">
+            <app-owl-mascot [equippedItem]="item.itemKey" [size]="64" />
+          </div>
+          <h3>{{ item.name }}</h3>
+          <p class="item-desc">{{ item.description }}</p>
+
+          <button
+            type="button"
+            class="btn btn-block"
+            [class.btn-success]="item.equipped"
+            [class.btn-primary]="item.unlocked && !item.equipped"
+            [class.btn-gold]="!item.unlocked"
+            [disabled]="item.equipped || busyItemKey() === item.itemKey || !canAfford(item)"
+            (click)="unlockOrEquip(item)"
+          >
+            @if (item.equipped) {
+              <span>✅ Wearing Now</span>
+            } @else if (busyItemKey() === item.itemKey) {
+              <span>Saving...</span>
+            } @else if (item.unlocked) {
+              <span>✨ Wear Outfit</span>
+            } @else {
+              <span>⭐ Unlock ({{ item.costStars }} Stars)</span>
+            }
+          </button>
+        </div>
+      }
+    </div>
+  </article>
+
+  <!-- Bonus Learner Avatars Shop -->
+  <article class="card">
+    <div class="section-head">
+      <h2>🐾 Bonus Learner Avatars</h2>
+      <p class="muted">Unlock special new avatars for {{ activeStudent().name }}’s profile badge!</p>
+    </div>
+
+    <div class="shop-grid">
+      @for (item of bonusAvatars(); track item.itemKey) {
+        <div class="shop-item" [class.equipped]="item.equipped">
+          <div class="avatar-preview">{{ item.emoji }}</div>
+          <h3>{{ item.name }}</h3>
+          <p class="item-desc">{{ item.description }}</p>
+
+          <button
+            type="button"
+            class="btn btn-block"
+            [class.btn-success]="item.equipped"
+            [class.btn-teal]="item.unlocked && !item.equipped"
+            [class.btn-gold]="!item.unlocked"
+            [disabled]="item.equipped || busyItemKey() === item.itemKey || !canAfford(item)"
+            (click)="unlockOrEquip(item)"
+          >
+            @if (item.equipped) {
+              <span>✅ Active Avatar</span>
+            } @else if (busyItemKey() === item.itemKey) {
+              <span>Saving...</span>
+            } @else if (item.unlocked) {
+              <span>✨ Use Avatar</span>
+            } @else {
+              <span>⭐ Unlock ({{ item.costStars }} Stars)</span>
+            }
+          </button>
+        </div>
+      }
+    </div>
+  </article>
+
+  <!-- Achievement Badges Trophy Shelf -->
+  <article class="card">
+    <div class="section-head">
+      <h2>🏆 Achievement Trophy Shelf</h2>
+      <p class="muted">Earn milestone badges by practicing math, reading aloud, and completing daily quests!</p>
+    </div>
+
+    <div class="badges-grid">
+      @for (badge of badges(); track badge.badgeKey) {
+        <div class="badge-tile" [class.earned]="badge.earned" [class.locked]="!badge.earned">
+          <div class="badge-icon">{{ badge.iconEmoji }}</div>
+          <h3>{{ badge.title }}</h3>
+          <p class="item-desc">
+            {{ badge.earned ? badge.description : badge.goalHint }}
+          </p>
+          @if (badge.earned && badge.earnedAt) {
+            <span class="badge badge-green">Earned {{ badge.earnedAt | date: 'mediumDate' }}</span>
+          } @else {
+            <span class="badge badge-blue">🔒 Keep Exploring</span>
+          }
+        </div>
+      }
+    </div>
+  </article>
+</section>

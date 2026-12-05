@@ -450,6 +450,24 @@
   border: 2px solid var(--border);
 }
 
+.parent-badges-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.parent-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  background: #fffbeb;
+  border: 2px solid #fcd34d;
+  font-weight: 800;
+  color: var(--ink);
+}
+
 .danger-zone {
   display: flex;
   justify-content: flex-end;

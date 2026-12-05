@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS students (
   avatar_emoji VARCHAR(16) NOT NULL DEFAULT '🦉',
   avatar_color VARCHAR(20) NOT NULL DEFAULT '#2563EB',
   stars_total INT UNSIGNED NOT NULL DEFAULT 0,
+  stars_balance INT UNSIGNED NOT NULL DEFAULT 0,
+  equipped_owl_item VARCHAR(64) NOT NULL DEFAULT 'classic_cap',
   current_streak_days INT UNSIGNED NOT NULL DEFAULT 0,
   last_active_date DATE NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -146,6 +148,54 @@ CREATE TABLE IF NOT EXISTS student_phonics_gaps (
   CONSTRAINT fk_phonics_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ----------------------------------------------------------------------------
+-- 8. Skill Quest Runs (Daily 5-Minute Math Fluency & Audio Spelling Bee)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS skill_quest_runs (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_id INT UNSIGNED NOT NULL,
+  quest_type ENUM('math_fluency', 'spelling_bee') NOT NULL,
+  grade_level TINYINT UNSIGNED NOT NULL DEFAULT 3,
+  score_correct TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  total_questions TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  stars_earned TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  details_json JSON NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_quest_student_created (student_id, created_at),
+  CONSTRAINT fk_quest_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 9. Student Achievement Badges (Trophy Shelf)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS student_badges (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_id INT UNSIGNED NOT NULL,
+  badge_key VARCHAR(64) NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  icon_emoji VARCHAR(16) NOT NULL,
+  description VARCHAR(255) NOT NULL,
+  earned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_student_badge (student_id, badge_key),
+  CONSTRAINT fk_badge_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 10. Student Unlocked Shop Items (Owl Outfits & Bonus Learner Avatars)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS student_unlocked_items (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_id INT UNSIGNED NOT NULL,
+  item_key VARCHAR(64) NOT NULL,
+  category ENUM('owl_accessory', 'avatar') NOT NULL,
+  unlocked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_student_item (student_id, item_key),
+  CONSTRAINT fk_item_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- SEED DATA: 1 Parent, 1 Grade 3 Student ("Maya"), 2 Cached Concepts
 -- ============================================================================
@@ -156,11 +206,11 @@ ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 INSERT INTO students (
   id, parent_id, name, grade_level, avatar_emoji, avatar_color,
-  stars_total, current_streak_days, last_active_date
+  stars_total, stars_balance, equipped_owl_item, current_streak_days, last_active_date
 )
 VALUES (
   1, 1, 'Maya', 3, '🦊', '#2563EB',
-  45, 5, CURDATE()
+  45, 45, 'classic_cap', 5, CURDATE()
 )
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),

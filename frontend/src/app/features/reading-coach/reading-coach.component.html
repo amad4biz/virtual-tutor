@@ -5,8 +5,8 @@
       <span class="badge badge-teal">📖 Interactive Reading Coach</span>
       <h1>Read Aloud with Professor Owl, {{ activeStudent().name }}!</h1>
       <p class="hero-sub">
-        Pick a story below or scan any page from your favorite book. Read aloud to see your
-        word-by-word highlights and earn stars!
+        Pick a story or scan any page from your favorite book. Tap any tricky word for its meaning,
+        turn on the Reading Ruler, and take the Story Quiz!
       </p>
     </div>
 
@@ -65,9 +65,17 @@
         <button
           type="button"
           class="btn btn-outline"
+          [class.active-toggle]="rulerEnabled()"
+          (click)="toggleRuler()"
+        >
+          📏 {{ rulerEnabled() ? 'Ruler On' : 'Reading Ruler' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline"
           (click)="largeTextMode.set(!largeTextMode())"
         >
-          {{ largeTextMode() ? 'Aa Normal Text' : 'Aa Bigger Text' }}
+          {{ largeTextMode() ? 'Aa Normal' : 'Aa Bigger' }}
         </button>
         <button type="button" class="btn btn-outline" (click)="speakText(passageText())">
           🔊 Listen First
@@ -76,30 +84,119 @@
     </div>
 
     <div class="book-page-box" [class.large-text]="largeTextMode()">
-      <h2 class="book-title">{{ passageTitle() }}</h2>
+      <div class="book-head">
+        <h2 class="book-title">{{ passageTitle() }}</h2>
+        <span class="tap-hint">👆 Tap any word to hear it &amp; see its meaning!</span>
+      </div>
+
       @if (passageSummary()) {
         <p class="book-summary">✨ {{ passageSummary() }}</p>
       }
-      <p class="book-text">{{ passageText() }}</p>
+
+      @if (rulerEnabled() && sentences().length > 1) {
+        <div class="ruler-controls">
+          <button
+            type="button"
+            class="btn btn-outline btn-ruler"
+            [disabled]="activeSentenceIndex() === 0"
+            (click)="prevSentence()"
+          >
+            ⬅️ Previous Line
+          </button>
+          <span class="badge badge-gold">
+            Line {{ activeSentenceIndex() + 1 }} of {{ sentences().length }}
+          </span>
+          <button
+            type="button"
+            class="btn btn-outline btn-ruler"
+            [disabled]="activeSentenceIndex() >= sentences().length - 1"
+            (click)="nextSentence()"
+          >
+            Next Line ➡️
+          </button>
+        </div>
+      }
+
+      <div class="sentences-stack">
+        @for (sentence of sentences(); track $index; let sIdx = $index) {
+          <p
+            class="book-sentence"
+            [class.ruler-focus]="rulerEnabled() && activeSentenceIndex() === sIdx"
+            [class.ruler-dim]="rulerEnabled() && activeSentenceIndex() !== sIdx"
+            (click)="rulerEnabled() && activeSentenceIndex.set(sIdx)"
+          >
+            @for (word of splitWords(sentence); track $index) {
+              <button
+                type="button"
+                class="story-word-btn"
+                (click)="$event.stopPropagation(); onTapStoryWord(word, sentence)"
+              >
+                {{ word }}
+              </button>
+            }
+          </p>
+        }
+      </div>
+
+      <!-- Tap-to-Define Kid Dictionary Popover Card -->
+      @if (loadingWord()) {
+        <div class="word-helper-card">🦉 Looking up “{{ loadingWord() }}”...</div>
+      } @else if (activeWordDef()) {
+        <div class="word-helper-card" role="region" aria-label="Word Helper Dictionary">
+          <div class="word-helper-top">
+            <div class="word-helper-title">
+              <span class="word-emoji" aria-hidden="true">{{ activeWordDef()!.funEmoji }}</span>
+              <strong>{{ activeWordDef()!.word }}</strong>
+              <span class="badge badge-blue">{{ activeWordDef()!.syllables }}</span>
+              <span class="badge badge-teal">{{ activeWordDef()!.partOfSpeech }}</span>
+            </div>
+            <div class="word-helper-actions">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="speakText(activeWordDef()!.word + '. ' + activeWordDef()!.kidDefinition)"
+              >
+                🔊 Say It
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" (click)="closeWordDef()">
+                ✖️
+              </button>
+            </div>
+          </div>
+          <p class="word-def-text">{{ activeWordDef()!.kidDefinition }}</p>
+          <p class="word-example">💬 <em>“{{ activeWordDef()!.exampleSentence }}”</em></p>
+        </div>
+      }
     </div>
 
-    <!-- MediaRecorder Read-Aloud Controls -->
+    <!-- MediaRecorder Read-Aloud & Comprehension Bar -->
     <div class="recorder-panel">
       <div class="recorder-main">
-        <button
-          type="button"
-          class="btn btn-lg record-btn"
-          [class.btn-danger]="isRecording()"
-          [class.btn-primary]="!isRecording()"
-          [disabled]="isEvaluating()"
-          (click)="toggleRecording()"
-        >
-          @if (isRecording()) {
-            <span>⏹️ Stop Reading ({{ formatTimer(recordingSeconds()) }})</span>
-          } @else {
-            <span>🎙️ Start Reading Aloud</span>
-          }
-        </button>
+        <div class="primary-action-row">
+          <button
+            type="button"
+            class="btn btn-lg record-btn"
+            [class.btn-danger]="isRecording()"
+            [class.btn-primary]="!isRecording()"
+            [disabled]="isEvaluating()"
+            (click)="toggleRecording()"
+          >
+            @if (isRecording()) {
+              <span>⏹️ Stop Reading ({{ formatTimer(recordingSeconds()) }})</span>
+            } @else {
+              <span>🎙️ Start Reading Aloud</span>
+            }
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-teal btn-lg quiz-launch-btn"
+            [disabled]="loadingQuiz() || isRecording()"
+            (click)="openComprehensionQuiz()"
+          >
+            {{ loadingQuiz() ? 'Loading Quiz...' : '🧠 Story Quiz (+3 ⭐)' }}
+          </button>
+        </div>
 
         @if (isRecording()) {
           <div class="live-indicator" aria-live="polite">
@@ -140,7 +237,86 @@
     </div>
   </article>
 
-  <!-- Evaluation Results Panel -->
+  <!-- 2-Question Story Comprehension Check-In -->
+  @if (comprehensionQuestions().length > 0) {
+    <article class="card quiz-card">
+      <div class="quiz-head">
+        <span class="badge badge-gold">🧠 Story Detective Check-In</span>
+        <h2>Did You Understand “{{ passageTitle() }}”?</h2>
+      </div>
+
+      <div class="quiz-questions">
+        @for (q of comprehensionQuestions(); track $index; let qIdx = $index) {
+          <div class="quiz-q-box">
+            <div class="quiz-q-top">
+              <h3>{{ qIdx + 1 }}. {{ q.question }}</h3>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="speakText(q.question)"
+              >
+                🔊 Read Question
+              </button>
+            </div>
+
+            <div class="quiz-choices">
+              @for (choice of q.choices; track choice; let cIdx = $index) {
+                <button
+                  type="button"
+                  class="quiz-choice-btn"
+                  [class.selected]="quizAnswers()[qIdx] === choice"
+                  [class.correct]="quizSubmitted() && choice === q.correctChoice"
+                  [class.wrong]="
+                    quizSubmitted() &&
+                    quizAnswers()[qIdx] === choice &&
+                    choice !== q.correctChoice
+                  "
+                  [disabled]="quizSubmitted()"
+                  (click)="pickQuizChoice(qIdx, choice)"
+                >
+                  <span class="choice-badge">{{ ['A', 'B', 'C', 'D'][cIdx] || cIdx + 1 }}</span>
+                  <span class="choice-text">{{ choice }}</span>
+                </button>
+              }
+            </div>
+
+            @if (quizSubmitted()) {
+              <p class="quiz-explain">🦉 {{ q.explanation }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      @if (!quizSubmitted()) {
+        <button
+          type="button"
+          class="btn btn-success btn-lg btn-block"
+          [disabled]="!allQuizAnswered()"
+          (click)="submitComprehensionQuiz()"
+        >
+          ✅ Check My Story Answers!
+        </button>
+      } @else {
+        <div class="quiz-result-banner">
+          <strong>
+            🎉 You got {{ quizScore() }}/{{ comprehensionQuestions().length }} right!
+            @if (quizStarsEarned()) {
+              +{{ quizStarsEarned() }} Bonus Stars! ⭐
+            }
+          </strong>
+          @if (quizNewBadges().length > 0) {
+            <div class="badge-unlock-strip">
+              @for (b of quizNewBadges(); track b.badgeKey) {
+                <span class="badge badge-blue">{{ b.iconEmoji }} New Badge: {{ b.title }}!</span>
+              }
+            </div>
+          }
+        </div>
+      }
+    </article>
+  }
+
+  <!-- Read-Aloud Evaluation Results Panel -->
   @if (evaluation()) {
     <article class="card results-card">
       <div class="results-banner">

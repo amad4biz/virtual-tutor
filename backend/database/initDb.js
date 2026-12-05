@@ -71,6 +71,35 @@ async function upgradeExistingParentsTable(connection, dbName) {
   }
 }
 
+async function upgradeExistingStudentsTable(connection, dbName) {
+  const [cols] = await connection.query(
+    `SELECT COLUMN_NAME
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'students'`,
+    [dbName]
+  );
+
+  // Table doesn't exist yet on a brand-new install
+  if (cols.length === 0) return;
+
+  const existing = new Set(cols.map((c) => c.COLUMN_NAME));
+
+  if (!existing.has('stars_balance')) {
+    console.log('⭐ Upgrading students table: adding stars_balance column...');
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN stars_balance INT UNSIGNED NOT NULL DEFAULT 0 AFTER stars_total`
+    );
+    await connection.query(`UPDATE \`${dbName}\`.students SET stars_balance = stars_total`);
+  }
+
+  if (!existing.has('equipped_owl_item')) {
+    console.log('🦉 Upgrading students table: adding equipped_owl_item column...');
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN equipped_owl_item VARCHAR(64) NOT NULL DEFAULT 'classic_cap' AFTER stars_balance`
+    );
+  }
+}
+
 async function initDatabase() {
   const schemaPath = path.join(__dirname, 'schema.sql');
   const sql = await fs.readFile(schemaPath, 'utf8');
@@ -86,10 +115,13 @@ async function initDatabase() {
 
   try {
     console.log('🦉 Connecting to MySQL and initializing virtual_tutor_db...');
+    // Upgrade existing tables before running seed INSERTs in schema.sql
+    await upgradeExistingStudentsTable(connection, dbName);
     await connection.query(sql);
     await connection.query(`USE \`${dbName}\``);
     await upgradeExistingParentsTable(connection, dbName);
-    console.log('✅ Database schema, auth columns, and seed data (Maya + 2 cached concepts) initialized successfully!');
+    await upgradeExistingStudentsTable(connection, dbName);
+    console.log('✅ Database schema, auth columns, rewards/quests tables, and seed data initialized successfully!');
   } finally {
     await connection.end();
   }

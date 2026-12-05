@@ -3,21 +3,10 @@
     <div class="header-inner">
       <a class="brand" [routerLink]="isAuthenticated() ? '/math' : '/auth'" aria-label="Professor Owl Home">
         <span class="owl-badge" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
-            <circle cx="32" cy="34" r="24" fill="#1D4ED8" />
-            <ellipse cx="32" cy="41" rx="14" ry="13" fill="#FEF3C7" />
-            <circle cx="22" cy="27" r="9" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5" />
-            <circle cx="42" cy="27" r="9" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5" />
-            <circle cx="23" cy="27" r="4" fill="#0F172A" />
-            <circle cx="41" cy="27" r="4" fill="#0F172A" />
-            <circle cx="24.5" cy="25.5" r="1.4" fill="#FFFFFF" />
-            <circle cx="42.5" cy="25.5" r="1.4" fill="#FFFFFF" />
-            <path d="M28 33L32 39L36 33H28Z" fill="#F59E0B" stroke="#92400E" stroke-width="1.5" />
-            <path d="M12 16L22 20L15 26Z" fill="#1E40AF" />
-            <path d="M52 16L42 20L49 26Z" fill="#1E40AF" />
-            <rect x="17" y="10" width="30" height="5" rx="2.5" fill="#0F172A" />
-            <polygon points="32,4 50,11 32,16 14,11" fill="#1E293B" />
-          </svg>
+          <app-owl-mascot
+            [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+            [size]="38"
+          />
         </span>
         <div class="brand-text">
           <span class="brand-title">Professor Owl</span>
@@ -35,11 +24,19 @@
             [routerLinkActiveOptions]="{ exact: false }"
           >
             <span aria-hidden="true">🧮</span>
-            <span>Math Helper</span>
+            <span>Math</span>
           </a>
           <a class="nav-pill" routerLink="/reading" routerLinkActive="active">
             <span aria-hidden="true">📖</span>
-            <span>Reading Coach</span>
+            <span>Reading</span>
+          </a>
+          <a class="nav-pill" routerLink="/quests" routerLinkActive="active">
+            <span aria-hidden="true">⚡</span>
+            <span>Quests</span>
+          </a>
+          <a class="nav-pill" routerLink="/rewards" routerLinkActive="active">
+            <span aria-hidden="true">🛍️</span>
+            <span>Shop</span>
           </a>
           <a class="nav-pill" routerLink="/parents" routerLinkActive="active">
             <span aria-hidden="true">👨‍👩‍👧</span>
@@ -47,7 +44,7 @@
           </a>
         </nav>
 
-        <!-- Active Student Reward Pills (tapping switches kid via /profiles) -->
+        <!-- Active Student Reward Pills -->
         <div class="student-hud" aria-label="Active Learner Stats">
           <a class="student-chip" routerLink="/profiles" title="Switch who is learning today">
             <span class="student-avatar" [style.background]="activeStudent().avatarColor">
@@ -58,9 +55,9 @@
               <small>{{ gradeLabel(activeStudent().gradeLevel) }} • Switch</small>
             </span>
           </a>
-          <span class="hud-pill hud-stars" title="Total stars earned">
-            ⭐ {{ activeStudent().starsTotal }}
-          </span>
+          <a class="hud-pill hud-stars" routerLink="/rewards" title="Open Star Shop & Trophy Shelf">
+            ⭐ {{ activeStudent().starsBalance ?? activeStudent().starsTotal }}
+          </a>
           <span class="hud-pill hud-streak" title="Daily learning streak">
             🔥 {{ activeStudent().currentStreakDays }}d
           </span>
@@ -85,7 +82,7 @@
   </main>
 
   @if (isAuthenticated()) {
-    <!-- Mobile Bottom Navigation Bar (large >= 54px touch targets) -->
+    <!-- Mobile Bottom Navigation Bar (5 large >= 54px touch targets) -->
     <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
       <a
         class="bottom-tab"
@@ -94,11 +91,19 @@
         [routerLinkActiveOptions]="{ exact: false }"
       >
         <span class="tab-icon" aria-hidden="true">🧮</span>
-        <span class="tab-label">Math Helper</span>
+        <span class="tab-label">Math</span>
       </a>
       <a class="bottom-tab" routerLink="/reading" routerLinkActive="active">
         <span class="tab-icon" aria-hidden="true">📖</span>
-        <span class="tab-label">Reading Coach</span>
+        <span class="tab-label">Reading</span>
+      </a>
+      <a class="bottom-tab" routerLink="/quests" routerLinkActive="active">
+        <span class="tab-icon" aria-hidden="true">⚡</span>
+        <span class="tab-label">Quests</span>
+      </a>
+      <a class="bottom-tab" routerLink="/rewards" routerLinkActive="active">
+        <span class="tab-icon" aria-hidden="true">🛍️</span>
+        <span class="tab-label">Shop</span>
       </a>
       <a class="bottom-tab" routerLink="/parents" routerLinkActive="active">
         <span class="tab-icon" aria-hidden="true">👨‍👩‍👧</span>

@@ -1,47 +1,71 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
-import { AuthPageComponent } from './features/auth-page/auth-page.component';
-import { HomeworkSnapperComponent } from './features/homework-snapper/homework-snapper.component';
-import { ParentDashboardComponent } from './features/parent-dashboard/parent-dashboard.component';
-import { ProfilePickerComponent } from './features/profile-picker/profile-picker.component';
-import { ReadingCoachComponent } from './features/reading-coach/reading-coach.component';
-import { TutorSessionComponent } from './features/tutor-session/tutor-session.component';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'math', pathMatch: 'full' },
   {
     path: 'auth',
-    component: AuthPageComponent,
+    loadComponent: () =>
+      import('./features/auth-page/auth-page.component').then((m) => m.AuthPageComponent),
     canActivate: [guestGuard],
     title: 'Parent Sign In — Professor Owl',
   },
   {
     path: 'profiles',
-    component: ProfilePickerComponent,
+    loadComponent: () =>
+      import('./features/profile-picker/profile-picker.component').then(
+        (m) => m.ProfilePickerComponent
+      ),
     canActivate: [authGuard],
     title: 'Who’s Learning Today? — Professor Owl',
   },
   {
     path: 'math',
-    component: HomeworkSnapperComponent,
+    loadComponent: () =>
+      import('./features/homework-snapper/homework-snapper.component').then(
+        (m) => m.HomeworkSnapperComponent
+      ),
     canActivate: [authGuard],
     title: 'Math Helper — Professor Owl',
   },
   {
     path: 'math/session',
-    component: TutorSessionComponent,
+    loadComponent: () =>
+      import('./features/tutor-session/tutor-session.component').then(
+        (m) => m.TutorSessionComponent
+      ),
     canActivate: [authGuard],
     title: 'Tutor Session — Professor Owl',
   },
   {
     path: 'reading',
-    component: ReadingCoachComponent,
+    loadComponent: () =>
+      import('./features/reading-coach/reading-coach.component').then(
+        (m) => m.ReadingCoachComponent
+      ),
     canActivate: [authGuard],
     title: 'Reading Coach — Professor Owl',
   },
   {
+    path: 'quests',
+    loadComponent: () =>
+      import('./features/daily-quests/daily-quests.component').then((m) => m.DailyQuestsComponent),
+    canActivate: [authGuard],
+    title: 'Daily Quests — Professor Owl',
+  },
+  {
+    path: 'rewards',
+    loadComponent: () =>
+      import('./features/rewards-hub/rewards-hub.component').then((m) => m.RewardsHubComponent),
+    canActivate: [authGuard],
+    title: 'Star Shop & Badges — Professor Owl',
+  },
+  {
     path: 'parents',
-    component: ParentDashboardComponent,
+    loadComponent: () =>
+      import('./features/parent-dashboard/parent-dashboard.component').then(
+        (m) => m.ParentDashboardComponent
+      ),
     canActivate: [authGuard],
     title: 'Parent Dashboard — Professor Owl',
   },

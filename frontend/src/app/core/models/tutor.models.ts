@@ -37,9 +37,105 @@ export interface StudentProfile {
   avatarEmoji: string;
   avatarColor: string;
   starsTotal: number;
+  starsBalance?: number;
+  equippedOwlItem?: string;
   currentStreakDays: number;
   lastActiveDate?: string | null;
   createdAt?: string;
+}
+
+export interface BadgeSummary {
+  badgeKey: string;
+  title: string;
+  iconEmoji: string;
+  description: string;
+  goalHint?: string;
+  earned?: boolean;
+  earnedAt?: string | null;
+}
+
+export interface ShopItem {
+  itemKey: string;
+  category: 'owl_accessory' | 'avatar';
+  name: string;
+  emoji: string;
+  description: string;
+  costStars: number;
+  unlocked: boolean;
+  equipped: boolean;
+  unlockedAt?: string | null;
+}
+
+export interface RewardsSummaryResponse {
+  student: StudentProfile;
+  shopItems: ShopItem[];
+  badges: BadgeSummary[];
+  unlockedItem?: ShopItem;
+}
+
+export interface MathFluencyQuestion {
+  id: string;
+  prompt: string;
+  visualHint: string;
+  choices: string[];
+  correctAnswer: string;
+  explanation: string;
+}
+
+export interface SpellingBeeQuestion {
+  id: string;
+  word: string;
+  sentence: string;
+  hint: string;
+  fromPhonicsGap: boolean;
+  scrambledLetters: string[];
+}
+
+export interface QuestGenerateResponse {
+  questType: 'math_fluency' | 'spelling_bee';
+  title: string;
+  gradeLevel: number;
+  studentId: number;
+  questions: Array<MathFluencyQuestion | SpellingBeeQuestion>;
+}
+
+export interface QuestCompleteResponse {
+  questRunId: number;
+  questType: 'math_fluency' | 'spelling_bee';
+  scoreCorrect: number;
+  totalQuestions: number;
+  starsEarned: number;
+  student: StudentProfile | null;
+  newlyUnlockedBadges: BadgeSummary[];
+}
+
+export interface WordDefinitionResult {
+  word: string;
+  syllables: string;
+  partOfSpeech: string;
+  kidDefinition: string;
+  exampleSentence: string;
+  funEmoji: string;
+  source: string;
+}
+
+export interface ComprehensionQuestion {
+  question: string;
+  choices: string[];
+  correctChoice: string;
+  explanation: string;
+}
+
+export interface ComprehensionQuizResponse {
+  passageTitle: string;
+  questions: ComprehensionQuestion[];
+  source: string;
+}
+
+export interface ComprehensionCompleteResponse {
+  starsEarned: number;
+  student: StudentProfile | null;
+  newlyUnlockedBadges: BadgeSummary[];
 }
 
 export interface CreateStudentPayload {
@@ -162,6 +258,7 @@ export interface ReadingEvaluationResult {
   encouragementMessage: string;
   starsEarned: number;
   student: StudentProfile | null;
+  newlyUnlockedBadges?: BadgeSummary[];
 }
 
 export interface CompleteSessionResponse {
@@ -169,6 +266,7 @@ export interface CompleteSessionResponse {
   sessionId: number;
   starsEarned: number;
   student: StudentProfile | null;
+  newlyUnlockedBadges?: BadgeSummary[];
 }
 
 export interface ConceptMasteryItem {
@@ -224,7 +322,17 @@ export interface ParentDashboardAnalytics {
       starsEarned: number;
       createdAt: string;
     }>;
+    quests?: Array<{
+      id: number;
+      questType: 'math_fluency' | 'spelling_bee';
+      gradeLevel: number;
+      scoreCorrect: number;
+      totalQuestions: number;
+      starsEarned: number;
+      createdAt: string;
+    }>;
   };
+  earnedBadges?: BadgeSummary[];
 }
 
 export function formatGradeLabel(gradeLevel: number): string {

@@ -469,6 +469,51 @@
         </article>
       </div>
 
+      <!-- Earned Badges & Recent Daily Quests -->
+      <div class="analytics-grid">
+        <article class="card">
+          <div class="panel-header">
+            <h2>🏆 Earned Badges</h2>
+            <span class="badge badge-gold">{{ analytics()!.earnedBadges?.length || 0 }} unlocked</span>
+          </div>
+          @if (!analytics()!.earnedBadges || analytics()!.earnedBadges!.length === 0) {
+            <p class="muted">Badges unlock automatically as {{ analytics()!.student.name }} completes math, reading, and daily quests!</p>
+          } @else {
+            <div class="parent-badges-wrap">
+              @for (b of analytics()!.earnedBadges!; track b.badgeKey) {
+                <span class="parent-badge-pill">
+                  <span>{{ b.iconEmoji }}</span>
+                  <span>{{ b.title }}</span>
+                </span>
+              }
+            </div>
+          }
+        </article>
+
+        <article class="card">
+          <div class="panel-header">
+            <h2>⚡ Recent Daily Skill Quests</h2>
+            <span class="badge badge-blue">{{ analytics()!.recentActivity.quests?.length || 0 }} runs</span>
+          </div>
+          @if (!analytics()!.recentActivity.quests || analytics()!.recentActivity.quests!.length === 0) {
+            <p class="muted">No 5-minute Math Fluency or Spelling Bee quests completed yet.</p>
+          } @else {
+            <ul class="activity-list">
+              @for (q of analytics()!.recentActivity.quests!; track q.id) {
+                <li class="activity-row">
+                  <div>
+                    <strong>{{ q.questType === 'math_fluency' ? '🧮 Math Fluency Sprint' : '🐝 Audio Spelling Bee' }}</strong>
+                    <p class="muted">Score: {{ q.scoreCorrect }}/{{ q.totalQuestions }}</p>
+                    <small class="muted">{{ q.createdAt | date: 'short' }}</small>
+                  </div>
+                  <span class="badge badge-gold">⭐ +{{ q.starsEarned }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+      </div>
+
       @if (students().length > 1) {
         <div class="danger-zone">
           <button type="button" class="btn btn-outline" (click)="removeActiveChild()">

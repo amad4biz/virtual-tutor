@@ -6,6 +6,8 @@ import multer from 'multer';
 import pool from '../config/mysql.js';
 import { requireAuth, resolveOwnedStudent } from '../middleware/auth.js';
 import { evaluateReadingAudio } from '../services/readingEvaluator.js';
+import { defineWordForChild, generateComprehensionQuiz } from '../services/readingHelper.js';
+import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
 import { extractBookPageText } from '../services/storybookOcr.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -193,41 +195,16 @@ router.post('/evaluate', requireAuth, audioUpload.single('audio'), async (req, r
       );
     }
 
-    // Award stars and update daily streak on student record
-    await pool.query(
-      `UPDATE students
-       SET stars_total = stars_total + ?,
-           current_streak_days = CASE
-             WHEN last_active_date = CURDATE() THEN GREATEST(current_streak_days, 1)
-             WHEN last_active_date = CURDATE() - INTERVAL 1 DAY THEN current_streak_days + 1
-             ELSE 1
-           END,
-           last_active_date = CURDATE()
-       WHERE id = ?`,
-      [starsEarned, student.id]
-    );
-
-    const [updatedStudents] = await pool.query(
-      'SELECT id, name, grade_level, avatar_emoji, avatar_color, stars_total, current_streak_days FROM students WHERE id = ?',
-      [student.id]
-    );
+    // Award stars (+total & +balance), update daily streak, and check achievement badges
+    const rewardResult = await awardStarsAndCheckBadges(student.id, starsEarned, ['bookworm']);
 
     return res.status(201).json({
       readingSessionId: insertRes.insertId,
       passageTitle,
       ...evaluation,
       starsEarned,
-      student: updatedStudents[0]
-        ? {
-            id: updatedStudents[0].id,
-            name: updatedStudents[0].name,
-            gradeLevel: updatedStudents[0].grade_level,
-            avatarEmoji: updatedStudents[0].avatar_emoji,
-            avatarColor: updatedStudents[0].avatar_color,
-            starsTotal: updatedStudents[0].stars_total,
-            currentStreakDays: updatedStudents[0].current_streak_days,
-          }
-        : null,
+      student: rewardResult.student,
+      newlyUnlockedBadges: rewardResult.newlyUnlockedBadges,
     });
   } catch (err) {
     return next(err);
@@ -235,6 +212,61 @@ router.post('/evaluate', requireAuth, audioUpload.single('audio'), async (req, r
     if (tempFilePath) {
       await fs.unlink(tempFilePath).catch(() => {});
     }
+  }
+});
+
+/**
+ * POST /api/reading/define-word
+ * Kid-friendly dictionary definition & syllable breakdown for any tapped story word.
+ */
+router.post('/define-word', requireAuth, async (req, res, next) => {
+  try {
+    const word = String(req.body.word || '').trim();
+    const contextSentence = String(req.body.contextSentence || '').trim();
+    const gradeLevel = Number(req.body.gradeLevel ?? 3);
+
+    const definition = await defineWordForChild({ word, contextSentence, gradeLevel });
+    return res.json(definition);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/reading/comprehension
+ * Generates 2 kid-friendly comprehension questions for the current reading passage.
+ */
+router.post('/comprehension', requireAuth, async (req, res, next) => {
+  try {
+    const passageTitle = String(req.body.passageTitle || 'Story Passage').trim();
+    const passageText = String(req.body.passageText || '').trim();
+    const gradeLevel = Number(req.body.gradeLevel ?? 3);
+
+    const quiz = await generateComprehensionQuiz({ passageTitle, passageText, gradeLevel });
+    return res.json(quiz);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/reading/comprehension/complete
+ * Awards bonus stars (+3) and checks the Story Detective badge after a comprehension quiz.
+ */
+router.post('/comprehension/complete', requireAuth, async (req, res, next) => {
+  try {
+    const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
+    const scoreCorrect = Math.max(0, Number(req.body.scoreCorrect || 0));
+    const starsEarned = scoreCorrect >= 2 ? 3 : 2;
+
+    const rewardResult = await awardStarsAndCheckBadges(student.id, starsEarned, ['story_detective']);
+    return res.json({
+      starsEarned,
+      student: rewardResult.student,
+      newlyUnlockedBadges: rewardResult.newlyUnlockedBadges,
+    });
+  } catch (err) {
+    return next(err);
   }
 });
 

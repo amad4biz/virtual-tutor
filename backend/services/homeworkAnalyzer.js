@@ -173,8 +173,9 @@ export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel =
 3. Write 3 progressive Socratic hints that guide thinking without spoiling their worksheet answer.
 4. Write a 3-scene Google Flow video storyboard featuring @TutorOwl and @WhiteboardStyle with narration suitable for ElevenLabs TTS.`;
 
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model,
     contents: [
       {
         inlineData: {

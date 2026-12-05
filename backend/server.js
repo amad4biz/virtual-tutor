@@ -10,7 +10,9 @@ import authRouter from './routes/auth.js';
 import conceptsRouter from './routes/concepts.js';
 import dashboardRouter from './routes/dashboard.js';
 import homeworkRouter from './routes/homework.js';
+import questsRouter from './routes/quests.js';
 import readingRouter from './routes/reading.js';
+import rewardsRouter from './routes/rewards.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -73,6 +75,8 @@ app.use('/api/homework', requireAuth, homeworkRouter);
 app.use('/api/concepts', conceptsRouter);
 app.use('/api/reading', readingRouter);
 app.use('/api/dashboard', requireAuth, dashboardRouter);
+app.use('/api/quests', requireAuth, questsRouter);
+app.use('/api/rewards', requireAuth, rewardsRouter);
 
 // 404 for unknown API paths
 app.use('/api', (_req, res) => {

@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Subscription, catchError, interval, of, startWith, switchMap } from 'rxjs';
 import {
+  BadgeSummary,
   ConceptVideoResponse,
   FlowStoryboardScene,
   VideoStatus,
@@ -11,11 +12,12 @@ import {
 } from '../../core/models/tutor.models';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { HomeworkUploadService } from '../../core/services/homework-upload.service';
+import { MathWorkspaceComponent } from '../../shared/math-workspace/math-workspace.component';
 
 @Component({
   selector: 'app-tutor-session',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, MathWorkspaceComponent],
   templateUrl: './tutor-session.component.html',
   styleUrl: './tutor-session.component.css',
 })
@@ -36,6 +38,7 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
   // Star reward state
   readonly savingCompletion = signal<boolean>(false);
   readonly starsEarned = signal<number | null>(null);
+  readonly newlyUnlockedBadges = signal<BadgeSummary[]>([]);
   readonly completionError = signal<string | null>(null);
 
   // 4-second video explainer polling state
@@ -155,12 +158,24 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
         next: (res) => {
           this.savingCompletion.set(false);
           this.starsEarned.set(res.starsEarned);
+          if (res.newlyUnlockedBadges?.length) {
+            this.newlyUnlockedBadges.set(res.newlyUnlockedBadges);
+          }
         },
         error: () => {
           this.savingCompletion.set(false);
           this.completionError.set('Awesome answer! (Could not sync stars to server right now.)');
         },
       });
+  }
+
+  speakText(text: string): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    this.stopSpeech();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.92;
+    utterance.pitch = 1.05;
+    window.speechSynthesis.speak(utterance);
   }
 
   readSceneAloud(scene: FlowStoryboardScene, index: number): void {

@@ -123,8 +123,9 @@ ${cleanExpected}
 
 Transcribe the student's read-aloud audio, align every expected word in order, calculate accuracyPct (0-100) and WPM, identify strictly ONE focusPhonicsRule with 4 practiceWords, and write an encouraging message.`;
 
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model,
     contents: [
       {
         inlineData: {

@@ -58,8 +58,9 @@ export async function extractBookPageText({ imageBuffer, mimeType }) {
     'Fix line-break hyphens into normal words, preserve natural punctuation and quotation marks, and remove page numbers, headers, and barcode text.',
   ].join(' ');
 
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model,
     contents: [
       {
         inlineData: {

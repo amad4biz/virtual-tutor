@@ -1,0 +1,262 @@
+<section class="workspace-card card">
+  <div class="workspace-head">
+    <div>
+      <h2>🧰 Interactive Math Toolbox</h2>
+      <p class="muted">Draw it out or build a model to check your thinking!</p>
+    </div>
+  </div>
+
+  <!-- Adaptive Manipulative Selector -->
+  <div class="tool-tabs" role="tablist" aria-label="Math Manipulative Tools">
+    <button
+      type="button"
+      role="tab"
+      class="tool-tab"
+      [class.active]="activeTab() === 'scratchpad'"
+      (click)="selectTab('scratchpad')"
+    >
+      ✏️ Scratchpad
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tool-tab"
+      [class.active]="activeTab() === 'tenframes'"
+      (click)="selectTab('tenframes')"
+    >
+      🔴 Ten-Frames
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tool-tab"
+      [class.active]="activeTab() === 'array'"
+      (click)="selectTab('array')"
+    >
+      ⭐ Array Grid
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tool-tab"
+      [class.active]="activeTab() === 'fractions'"
+      (click)="selectTab('fractions')"
+    >
+      🍕 Fraction Bars
+    </button>
+  </div>
+
+  <!-- 1. Touch Scratchpad Canvas -->
+  @if (activeTab() === 'scratchpad') {
+    <div class="tool-body">
+      <div class="canvas-toolbar">
+        <div class="color-swatches">
+          @for (c of markerColors; track c.hex) {
+            <button
+              type="button"
+              class="marker-dot"
+              [style.background]="c.hex"
+              [class.selected]="!eraserMode() && selectedColor() === c.hex"
+              [attr.aria-label]="c.name + ' marker'"
+              (click)="pickColor(c.hex)"
+            ></button>
+          }
+        </div>
+        <div class="canvas-actions">
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [class.active-eraser]="eraserMode()"
+            (click)="toggleEraser()"
+          >
+            🧽 Eraser
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [disabled]="strokeCount() === 0"
+            (click)="undoStroke()"
+          >
+            ↩️ Undo
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [disabled]="strokeCount() === 0"
+            (click)="clearCanvas()"
+          >
+            🗑️ Clear
+          </button>
+        </div>
+      </div>
+
+      <canvas
+        #scratchCanvas
+        class="scratch-canvas"
+        width="680"
+        height="300"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp()"
+        (pointercancel)="onPointerUp()"
+      ></canvas>
+    </div>
+  }
+
+  <!-- 2. Interactive Ten-Frames (K-2) -->
+  @if (activeTab() === 'tenframes') {
+    <div class="tool-body">
+      <div class="tenframe-toolbar">
+        <div class="counter-pickers">
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [class.pick-red]="activeCounterColor() === 'red'"
+            (click)="activeCounterColor.set('red')"
+          >
+            🔴 Red Counter
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [class.pick-blue]="activeCounterColor() === 'blue'"
+            (click)="activeCounterColor.set('blue')"
+          >
+            🔵 Blue Counter
+          </button>
+        </div>
+        <button type="button" class="btn btn-outline btn-tool" (click)="clearTenFrames()">
+          🗑️ Clear Frames
+        </button>
+      </div>
+
+      <div class="frames-wrap">
+        <div class="ten-frame" aria-label="First ten-frame">
+          @for (cell of tenFrameCells().slice(0, 10); track $index) {
+            <button type="button" class="frame-cell" (click)="toggleFrameCell($index)">
+              @if (cell === 'red') {
+                <span class="counter-token token-red"></span>
+              } @else if (cell === 'blue') {
+                <span class="counter-token token-blue"></span>
+              }
+            </button>
+          }
+        </div>
+        <div class="ten-frame" aria-label="Second ten-frame">
+          @for (cell of tenFrameCells().slice(10, 20); track $index) {
+            <button type="button" class="frame-cell" (click)="toggleFrameCell($index + 10)">
+              @if (cell === 'red') {
+                <span class="counter-token token-red"></span>
+              } @else if (cell === 'blue') {
+                <span class="counter-token token-blue"></span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="live-equation">
+        🔴 {{ redCount() }} + 🔵 {{ blueCount() }} = <strong>{{ totalCounters() }}</strong>
+      </div>
+    </div>
+  }
+
+  <!-- 3. Multiplication Array Builder (2-4) -->
+  @if (activeTab() === 'array') {
+    <div class="tool-body">
+      <div class="stepper-row">
+        <div class="stepper-group">
+          <span class="stepper-label">Rows: <strong>{{ arrayRows() }}</strong></span>
+          <div class="stepper-btns">
+            <button type="button" class="btn btn-outline btn-step" (click)="changeRows(-1)">−</button>
+            <button type="button" class="btn btn-outline btn-step" (click)="changeRows(1)">+</button>
+          </div>
+        </div>
+
+        <div class="stepper-group">
+          <span class="stepper-label">Columns: <strong>{{ arrayCols() }}</strong></span>
+          <div class="stepper-btns">
+            <button type="button" class="btn btn-outline btn-step" (click)="changeCols(-1)">−</button>
+            <button type="button" class="btn btn-outline btn-step" (click)="changeCols(1)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="array-board">
+        @for (r of rowIndices(); track r) {
+          <div class="array-line">
+            <div class="array-stars">
+              @for (c of colIndices(); track c) {
+                <span class="array-star" aria-hidden="true">⭐</span>
+              }
+            </div>
+            <span class="skip-badge">{{ (r + 1) * arrayCols() }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="live-equation">
+        {{ arrayRows() }} rows × {{ arrayCols() }} columns = <strong>{{ arrayTotal() }}</strong>
+      </div>
+    </div>
+  }
+
+  <!-- 4. Interactive Fraction Bars (3-6) -->
+  @if (activeTab() === 'fractions') {
+    <div class="tool-body">
+      <div class="fraction-row">
+        <div class="fraction-meta">
+          <strong>Top Bar: {{ shadedA() }}/{{ denomA() }}</strong>
+          <div class="stepper-btns">
+            <button type="button" class="btn btn-outline btn-step" (click)="changeDenomA(-1)">−</button>
+            <span class="denom-label">{{ denomA() }} parts</span>
+            <button type="button" class="btn btn-outline btn-step" (click)="changeDenomA(1)">+</button>
+          </div>
+        </div>
+        <div class="fraction-bar" [style.gridTemplateColumns]="'repeat(' + denomA() + ', 1fr)'">
+          @for (seg of segmentsA(); track seg) {
+            <button
+              type="button"
+              class="fraction-seg"
+              [class.shaded-teal]="seg < shadedA()"
+              (click)="tapSegmentA(seg)"
+            >
+              1/{{ denomA() }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="fraction-row">
+        <div class="fraction-meta">
+          <strong>Bottom Bar: {{ shadedB() }}/{{ denomB() }}</strong>
+          <div class="stepper-btns">
+            <button type="button" class="btn btn-outline btn-step" (click)="changeDenomB(-1)">−</button>
+            <span class="denom-label">{{ denomB() }} parts</span>
+            <button type="button" class="btn btn-outline btn-step" (click)="changeDenomB(1)">+</button>
+          </div>
+        </div>
+        <div class="fraction-bar" [style.gridTemplateColumns]="'repeat(' + denomB() + ', 1fr)'">
+          @for (seg of segmentsB(); track seg) {
+            <button
+              type="button"
+              class="fraction-seg"
+              [class.shaded-gold]="seg < shadedB()"
+              (click)="tapSegmentB(seg)"
+            >
+              1/{{ denomB() }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (fractionsAreEquivalent()) {
+        <div class="equiv-banner">
+          🎉 Equivalent Fractions! <strong>{{ shadedA() }}/{{ denomA() }} = {{ shadedB() }}/{{ denomB() }}</strong>
+        </div>
+      } @else {
+        <p class="muted tip-line">Tap pieces on each bar to compare their sizes side-by-side!</p>
+      }
+    </div>
+  }
+</section>

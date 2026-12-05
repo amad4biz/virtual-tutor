@@ -1,6 +1,7 @@
 import express from 'express';
 import pool from '../config/mysql.js';
 import { requireAuth, signParentToken } from '../middleware/auth.js';
+import { mapStudentRow } from '../services/rewardsEngine.js';
 import { hashSecret, isHashedSecret, verifySecret } from '../utils/password.js';
 
 const router = express.Router();
@@ -15,18 +16,7 @@ function mapParent(row) {
 }
 
 function mapStudent(row) {
-  return {
-    id: row.id,
-    parentId: row.parent_id,
-    name: row.name,
-    gradeLevel: row.grade_level,
-    avatarEmoji: row.avatar_emoji,
-    avatarColor: row.avatar_color,
-    starsTotal: row.stars_total,
-    currentStreakDays: row.current_streak_days,
-    lastActiveDate: row.last_active_date,
-    createdAt: row.created_at,
-  };
+  return mapStudentRow(row);
 }
 
 /**
