@@ -37,13 +37,22 @@
           <div class="card-heading">
             <div class="heading-row">
               <span class="badge badge-gold">✨ Step 1: Solve the Twin Problem</span>
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                (click)="speakText(session()!.twinProblem.question)"
-              >
-                🔊 Read Problem Aloud
-              </button>
+              <div class="heading-actions">
+                <button
+                  type="button"
+                  class="btn btn-gold btn-sm"
+                  (click)="openTeacherLesson()"
+                >
+                  🎓 Teach Me First!
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  (click)="speakText(session()!.twinProblem.question)"
+                >
+                  🔊 Read Problem
+                </button>
+              </div>
             </div>
             <p class="small-note">
               Same math skill, brand-new numbers — practice here first, then conquer your worksheet!

@@ -1,0 +1,103 @@
+.celebration-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 76px 16px 0;
+  overflow: hidden;
+}
+
+.cheer-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 520px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef3c7 0%, #dcfce7 100%);
+  border: 3px solid #f59e0b;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+  color: #0f172a;
+  animation: popBounce 0.38s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+.cheer-toast.big-toast {
+  border-color: #16a34a;
+  background: linear-gradient(135deg, #fef08a 0%, #bbf7d0 55%, #bfdbfe 100%);
+  padding: 16px 26px;
+}
+
+.cheer-emoji,
+.cheer-owl {
+  font-size: 2rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.cheer-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.cheer-copy strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: #0f172a;
+}
+
+.cheer-copy span {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.confetti-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -24px;
+  font-size: 1.8rem;
+  animation: confettiDrop 2.4s ease-out forwards;
+}
+
+@keyframes popBounce {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes confettiDrop {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(0.9);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(72vh) rotate(320deg) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cheer-toast {
+    animation: none;
+  }
+  .confetti-stage {
+    display: none;
+  }
+}

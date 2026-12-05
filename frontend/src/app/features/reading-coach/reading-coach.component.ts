@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   BadgeSummary,
@@ -10,8 +10,11 @@ import {
   WordReadStatus,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
+import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { ReadingService } from '../../core/services/reading.service';
+import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
+import { VoiceService } from '../../core/services/voice.service';
 
 const LOCAL_FALLBACK_PASSAGES: ReadingPassage[] = [
   {
@@ -29,9 +32,12 @@ const LOCAL_FALLBACK_PASSAGES: ReadingPassage[] = [
   templateUrl: './reading-coach.component.html',
   styleUrl: './reading-coach.component.css',
 })
-export class ReadingCoachComponent implements OnInit, OnDestroy {
+export class ReadingCoachComponent implements OnDestroy {
   private readonly readingService = inject(ReadingService);
   private readonly dashboardService = inject(DashboardService);
+  private readonly voiceService = inject(VoiceService);
+  private readonly celebrationService = inject(CelebrationService);
+  private readonly teacherExplainer = inject(TeacherExplainerService);
 
   readonly activeStudent = this.dashboardService.activeStudent;
 
@@ -41,6 +47,18 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
   readonly passageText = signal<string>(LOCAL_FALLBACK_PASSAGES[0].text);
   readonly passageSummary = signal<string | null>(null);
   readonly largeTextMode = signal<boolean>(false);
+
+  // AI Story Maker state
+  readonly storyTopics = [
+    { label: 'Dinosaurs', emoji: '🦕' },
+    { label: 'Space', emoji: '🚀' },
+    { label: 'Animals', emoji: '🐾' },
+    { label: 'Sports', emoji: '⚽' },
+    { label: 'Nature', emoji: '🌲' },
+    { label: 'Robots', emoji: '🤖' },
+  ];
+  readonly generatingTopic = signal<string | null>(null);
+  readonly storyCreatorNote = signal<string | null>(null);
 
   // Reading Ruler state (dyslexia-friendly sentence focus)
   readonly rulerEnabled = signal<boolean>(false);
@@ -86,14 +104,25 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
   private timerHandle: ReturnType<typeof setInterval> | null = null;
   private recordingStartedAt = 0;
 
-  ngOnInit(): void {
-    this.readingService.getStarterPassages().subscribe({
+  private lastLoadedKey = '';
+
+  constructor() {
+    effect(() => {
+      const student = this.activeStudent();
+      if (!student || student.id <= 0) return;
+      const key = `${student.id}:${student.gradeLevel}`;
+      if (key === this.lastLoadedKey) return;
+      this.lastLoadedKey = key;
+      this.loadPassagesForGrade(student.gradeLevel);
+    });
+  }
+
+  private loadPassagesForGrade(gradeLevel: number): void {
+    this.readingService.getStarterPassages(gradeLevel).subscribe({
       next: (list) => {
         if (list.length === 0) return;
         this.passages.set(list);
-        const gradeMatch =
-          list.find((p) => p.gradeLevel === this.activeStudent().gradeLevel) || list[0];
-        this.selectPassage(gradeMatch);
+        this.selectPassage(list[0]);
       },
       error: () => {
         // Keep local fallback passage
@@ -101,12 +130,41 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
     });
   }
 
+  createAiStory(topic: string): void {
+    const student = this.activeStudent();
+    if (!student?.id || this.generatingTopic()) return;
+
+    this.errorMessage.set(null);
+    this.storyCreatorNote.set(null);
+    this.generatingTopic.set(topic);
+
+    this.readingService.generateStory(student.id, topic).subscribe({
+      next: (res) => {
+        this.generatingTopic.set(null);
+        this.passages.update((curr) => [
+          res.passage,
+          ...curr.filter((p) => p.id !== res.passage.id),
+        ]);
+        this.selectPassage(res.passage);
+        this.storyCreatorNote.set(
+          res.focusPhonicsRule
+            ? `✨ Brand-new ${this.gradeLabel(student.gradeLevel)} story ready (with "${res.focusPhonicsRule}" practice woven in)!`
+            : `✨ Brand-new ${this.gradeLabel(student.gradeLevel)} story ready for ${student.name}!`
+        );
+      },
+      error: (err) => {
+        this.generatingTopic.set(null);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not create a new story right now. Check your GEMINI_API_KEY.'
+        );
+      },
+    });
+  }
+
   ngOnDestroy(): void {
     this.cleanupRecorder();
     this.revokeAudioUrl();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    this.voiceService.stop();
   }
 
   onSelectPassageId(passageId: string): void {
@@ -127,6 +185,18 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
     this.evaluation.set(null);
     this.resetQuiz();
     this.clearRecording();
+  }
+
+  openReadingWarmup(): void {
+    const student = this.activeStudent();
+    if (!student?.id) return;
+    this.teacherExplainer.openLesson({
+      studentId: student.id,
+      mode: 'reading_warmup',
+      topicTitle: this.passageTitle(),
+      contextText: this.passageText(),
+      gradeLevel: student.gradeLevel,
+    });
   }
 
   // --- Reading Ruler Controls ---
@@ -229,6 +299,21 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
 
     this.quizScore.set(correct);
     this.quizSubmitted.set(true);
+
+    const learnerName = this.activeStudent().name;
+    if (correct === qs.length) {
+      this.celebrationService.celebrateBigWin({
+        title: `Great Job, ${learnerName}!`,
+        subtitle: `Perfect ${correct}/${qs.length} on the Story Quiz!`,
+        spokenPhrase: `Hoo-hoo! Great job, ${learnerName}! You got every story question right!`,
+        emoji: '🏆',
+      });
+    } else if (correct >= 1) {
+      this.celebrationService.celebrateQuickWin(
+        `Awesome Story Detective work, ${learnerName}!`,
+        `Great job, ${learnerName}! You are a super story detective!`
+      );
+    }
 
     this.readingService
       .completeComprehension(this.activeStudent().id, correct)
@@ -399,6 +484,13 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
           if (result.student) {
             this.dashboardService.syncStudentProfile(result.student);
           }
+          const learnerName = this.activeStudent().name;
+          this.celebrationService.celebrateBigWin({
+            title: `Great Job Reading, ${learnerName}!`,
+            subtitle: `${Math.round(result.accuracyPct)}% accuracy • +${result.starsEarned} ⭐`,
+            spokenPhrase: `Great job reading aloud, ${learnerName}! ${result.encouragementMessage}`,
+            emoji: '📖',
+          });
         },
         error: (err) => {
           this.isEvaluating.set(false);
@@ -417,12 +509,7 @@ export class ReadingCoachComponent implements OnInit, OnDestroy {
   }
 
   speakText(text: string): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.88;
-    utterance.pitch = 1.05;
-    window.speechSynthesis.speak(utterance);
+    this.voiceService.speak(text);
   }
 
   formatTimer(totalSeconds: number): string {

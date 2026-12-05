@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { hashSecret, isHashedSecret } from '../utils/password.js';
+import { seedK6Content } from './seedContent.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -121,7 +122,8 @@ async function initDatabase() {
     await connection.query(`USE \`${dbName}\``);
     await upgradeExistingParentsTable(connection, dbName);
     await upgradeExistingStudentsTable(connection, dbName);
-    console.log('✅ Database schema, auth columns, rewards/quests tables, and seed data initialized successfully!');
+    await seedK6Content(connection);
+    console.log('✅ Database schema, auth columns, rewards/quests tables, and K–6 library initialized successfully!');
   } finally {
     await connection.end();
   }

@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 
 const PUBLIC_AUTH_401_ENDPOINTS = [
@@ -14,14 +15,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const token = authService.token();
 
-  const authReq =
-    token && req.url.startsWith('/api')
-      ? req.clone({
-          setHeaders: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-      : req;
+  const isRelativeApi = req.url.startsWith('/api');
+  const resolvedUrl =
+    isRelativeApi && environment.apiBaseUrl
+      ? `${environment.apiBaseUrl.replace(/\/+$/, '')}${req.url}`
+      : req.url;
+
+  const authReq = isRelativeApi
+    ? req.clone({
+        url: resolvedUrl,
+        ...(token ? { setHeaders: { Authorization: `Bearer ${token}` } } : {}),
+      })
+    : req;
 
   return next(authReq).pipe(
     catchError((err: unknown) => {

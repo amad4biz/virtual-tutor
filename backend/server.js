@@ -13,6 +13,8 @@ import homeworkRouter from './routes/homework.js';
 import questsRouter from './routes/quests.js';
 import readingRouter from './routes/reading.js';
 import rewardsRouter from './routes/rewards.js';
+import ttsRouter from './routes/tts.js';
+import tutorRouter from './routes/tutor.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,9 +35,24 @@ fs.mkdirSync(uploadsDir, { recursive: true });
 
 const app = express();
 
+const allowedOrigins = new Set(
+  (
+    process.env.CORS_ORIGIN ||
+    'http://localhost:4200,capacitor://localhost,http://localhost,https://localhost'
+  )
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+);
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:4200',
+    origin(origin, cb) {
+      if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
+        return cb(null, true);
+      }
+      return cb(new Error(`CORS blocked for origin: ${origin}`));
+    },
     credentials: true,
   })
 );
@@ -77,6 +94,8 @@ app.use('/api/reading', readingRouter);
 app.use('/api/dashboard', requireAuth, dashboardRouter);
 app.use('/api/quests', requireAuth, questsRouter);
 app.use('/api/rewards', requireAuth, rewardsRouter);
+app.use('/api/tts', requireAuth, ttsRouter);
+app.use('/api/tutor', requireAuth, tutorRouter);
 
 // 404 for unknown API paths
 app.use('/api', (_req, res) => {

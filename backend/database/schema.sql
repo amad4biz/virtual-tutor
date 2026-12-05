@@ -196,6 +196,25 @@ CREATE TABLE IF NOT EXISTS student_unlocked_items (
   CONSTRAINT fk_item_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ----------------------------------------------------------------------------
+-- 11. Reading Passages Library (Global K-6 Curated + Family AI Stories)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS reading_passages (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  slug VARCHAR(120) NOT NULL,
+  parent_id INT UNSIGNED NULL COMMENT 'NULL = global curated library; set = private family AI story',
+  grade_level TINYINT UNSIGNED NOT NULL DEFAULT 3,
+  theme VARCHAR(60) NOT NULL DEFAULT 'Adventure',
+  title VARCHAR(180) NOT NULL,
+  passage_text TEXT NOT NULL,
+  comprehension_json JSON NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_reading_passages_slug (slug),
+  KEY idx_reading_passages_grade_parent (grade_level, parent_id),
+  CONSTRAINT fk_passage_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- SEED DATA: 1 Parent, 1 Grade 3 Student ("Maya"), 2 Cached Concepts
 -- ============================================================================

@@ -5,6 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import pool from '../config/mysql.js';
 import { enqueueExplainerVideoJob } from '../config/queue.js';
+import { CONCEPT_PRACTICE_PRESETS } from '../database/seedContent.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
 import { analyzeHomeworkImage } from '../services/homeworkAnalyzer.js';
 
@@ -296,7 +297,7 @@ router.post('/practice-concept', async (req, res, next) => {
       encouragement: 'Hoo-hoo! Let us practice this skill together!',
     };
 
-    const chosen = presets[concept.concept_tag] || fallbackPreset;
+    const chosen = CONCEPT_PRACTICE_PRESETS[concept.concept_tag] || fallbackPreset;
 
     const [sessionResult] = await pool.query(
       `INSERT INTO homework_sessions (

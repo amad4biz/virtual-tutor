@@ -48,10 +48,19 @@ export class HomeworkSnapperComponent implements OnInit {
       const student = this.activeStudent();
       this.selectedGrade.set(student.gradeLevel);
     });
+
+    effect(() => {
+      const grade = this.selectedGrade();
+      this.loadConceptsForGrade(grade);
+    });
   }
 
   ngOnInit(): void {
-    this.homeworkService.getCachedConcepts().subscribe({
+    this.loadConceptsForGrade(this.selectedGrade());
+  }
+
+  private loadConceptsForGrade(gradeLevel: number): void {
+    this.homeworkService.getCachedConcepts(gradeLevel).subscribe({
       next: (concepts) => this.cachedConcepts.set(concepts),
       error: () => {
         // Non-blocking if backend is starting up

@@ -225,8 +225,46 @@ export interface CompressedImageResult {
 export interface ReadingPassage {
   id: string;
   gradeLevel: number;
+  theme?: string;
   title: string;
   text: string;
+  isCustomAi?: boolean;
+}
+
+export interface GeneratedStoryResponse {
+  passage: ReadingPassage;
+  focusPhonicsRule: string | null;
+}
+
+export type TeacherExplainMode =
+  | 'math_concept'
+  | 'reading_warmup'
+  | 'quest_math'
+  | 'quest_spelling';
+
+export interface TeacherMiniLessonRequest {
+  studentId: number;
+  mode: TeacherExplainMode;
+  topicTitle: string;
+  contextText: string;
+  gradeLevel?: number;
+  simpler?: boolean;
+}
+
+export interface TeacherMiniLessonStep {
+  stepNumber: number;
+  heading: string;
+  detail: string;
+}
+
+export interface TeacherMiniLesson {
+  lessonTitle: string;
+  teacherVoiceScript: string;
+  everydayAnalogy: string;
+  visualSteps: TeacherMiniLessonStep[];
+  readyCheckLine: string;
+  simpler: boolean;
+  source: string;
 }
 
 export interface StorybookOcrResult {

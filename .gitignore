@@ -15,6 +15,7 @@ frontend/.angular/
 # Temporary uploads & generated media
 backend/uploads/
 backend/public/videos/*.mp4
+backend/public/tts-cache/
 media-worker/tmp/
 
 # OS & Editor

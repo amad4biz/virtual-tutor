@@ -6,9 +6,11 @@ import {
   ViewChild,
   computed,
   effect,
+  inject,
   input,
   signal,
 } from '@angular/core';
+import { CelebrationService } from '../../core/services/celebration.service';
 
 type ToolTab = 'scratchpad' | 'tenframes' | 'array' | 'fractions';
 type CounterState = 'empty' | 'red' | 'blue';
@@ -27,6 +29,7 @@ interface Stroke {
   styleUrl: './math-workspace.component.css',
 })
 export class MathWorkspaceComponent implements AfterViewInit {
+  private readonly celebrationService = inject(CelebrationService);
   readonly gradeLevel = input<number>(3);
 
   @ViewChild('scratchCanvas') canvasRef?: ElementRef<HTMLCanvasElement>;
@@ -250,12 +253,24 @@ export class MathWorkspaceComponent implements AfterViewInit {
   }
 
   tapSegmentA(index: number): void {
+    const wasEquiv = this.fractionsAreEquivalent();
     const clickedCount = index + 1;
     this.shadedA.set(this.shadedA() === clickedCount ? index : clickedCount);
+    if (!wasEquiv && this.fractionsAreEquivalent()) {
+      this.celebrationService.celebrateQuickWin(
+        `${this.shadedA()}/${this.denomA()} = ${this.shadedB()}/${this.denomB()}!`
+      );
+    }
   }
 
   tapSegmentB(index: number): void {
+    const wasEquiv = this.fractionsAreEquivalent();
     const clickedCount = index + 1;
     this.shadedB.set(this.shadedB() === clickedCount ? index : clickedCount);
+    if (!wasEquiv && this.fractionsAreEquivalent()) {
+      this.celebrationService.celebrateQuickWin(
+        `${this.shadedA()}/${this.denomA()} = ${this.shadedB()}/${this.denomB()}!`
+      );
+    }
   }
 }

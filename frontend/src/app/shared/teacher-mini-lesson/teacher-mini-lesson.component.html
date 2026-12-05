@@ -1,0 +1,128 @@
+@if (isOpen()) {
+  <div
+    class="lesson-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Professor Owl Voice Mini-Lesson"
+    (click)="onBackdropClick($event)"
+  >
+    <div class="lesson-modal card">
+      <!-- Top Classroom Header -->
+      <div class="lesson-header">
+        <div class="teacher-avatar-wrap" [class.speaking]="isSpeaking()">
+          <app-owl-mascot
+            [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+            [size]="62"
+          />
+        </div>
+        <div class="lesson-head-copy">
+          <span class="badge badge-gold">🎓 Professor Owl Mini-Lesson</span>
+          @if (lesson()) {
+            <h2>{{ lesson()!.lessonTitle }}</h2>
+          } @else {
+            <h2>Getting Your Mini-Lesson Ready...</h2>
+          }
+        </div>
+        <button
+          type="button"
+          class="btn btn-outline close-x"
+          aria-label="Close mini-lesson"
+          (click)="explainer.close()"
+        >
+          ✖️
+        </button>
+      </div>
+
+      @if (isLoading()) {
+        <div class="loading-stage">
+          <div class="loading-owl" aria-hidden="true">🦉✨</div>
+          <p>Professor Owl is preparing a clear, friendly explanation just for {{ activeStudent().name }}...</p>
+        </div>
+      } @else if (errorMessage()) {
+        <div class="alert alert-error" role="alert">
+          <span aria-hidden="true">⚠️</span>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg btn-block" (click)="explainer.close()">
+          ⬅️ Back to Task
+        </button>
+      } @else if (lesson()) {
+        <!-- Live Voice Status & Controls -->
+        <div class="voice-bar">
+          <div class="voice-status">
+            @if (isLoadingAudio()) {
+              <span class="badge badge-blue">🔊 Warming up Professor Owl’s voice...</span>
+            } @else if (isSpeaking()) {
+              <span class="badge badge-green">
+                <span class="sound-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+                Professor Owl is explaining...
+              </span>
+            } @else {
+              <span class="badge badge-teal">🎧 Tap Listen Again anytime!</span>
+            }
+          </div>
+
+          <div class="voice-actions">
+            @if (isSpeaking()) {
+              <button type="button" class="btn btn-outline" (click)="explainer.stopSpeaking()">
+                ⏹️ Pause Voice
+              </button>
+            } @else {
+              <button type="button" class="btn btn-primary" (click)="explainer.replayLesson()">
+                🔊 Listen Again
+              </button>
+            }
+
+            <button
+              type="button"
+              class="btn btn-outline"
+              [class.slow-active]="slowMode()"
+              (click)="explainer.toggleSlowMode()"
+            >
+              🐢 {{ slowMode() ? 'Slower On' : 'Slower Voice' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Everyday Kid Analogy -->
+        <div class="analogy-box">
+          <strong>🌟 Picture It Like This:</strong>
+          <p>{{ lesson()!.everydayAnalogy }}</p>
+        </div>
+
+        <!-- 3 Easy-to-Read Visual Steps -->
+        <div class="steps-stack">
+          @for (step of lesson()!.visualSteps; track step.stepNumber) {
+            <div class="step-row">
+              <span class="step-num">{{ step.stepNumber }}</span>
+              <div class="step-copy">
+                <h3>{{ step.heading }}</h3>
+                <p>{{ step.detail }}</p>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Spoken Script Read-Along (Helpful for Deaf/Visual Learners) -->
+        <details class="script-toggle">
+          <summary>📝 Read Professor Owl’s full explanation</summary>
+          <p class="script-text">“{{ lesson()!.teacherVoiceScript }}”</p>
+        </details>
+
+        <p class="ready-line">🦉 {{ lesson()!.readyCheckLine }}</p>
+
+        <!-- Action Footer -->
+        <div class="lesson-footer">
+          @if (!lesson()!.simpler) {
+            <button type="button" class="btn btn-gold btn-lg" (click)="explainer.explainSimpler()">
+              💡 Explain Even Simpler
+            </button>
+          }
+          <button type="button" class="btn btn-success btn-lg" (click)="explainer.close()">
+            ✅ I’m Ready to Try!
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}

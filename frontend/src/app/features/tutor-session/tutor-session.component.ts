@@ -10,8 +10,11 @@ import {
   VideoStatus,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
+import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { HomeworkUploadService } from '../../core/services/homework-upload.service';
+import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
+import { VoiceService } from '../../core/services/voice.service';
 import { MathWorkspaceComponent } from '../../shared/math-workspace/math-workspace.component';
 
 @Component({
@@ -25,6 +28,9 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly homeworkService = inject(HomeworkUploadService);
   private readonly dashboardService = inject(DashboardService);
+  private readonly voiceService = inject(VoiceService);
+  private readonly celebrationService = inject(CelebrationService);
+  private readonly teacherExplainer = inject(TeacherExplainerService);
 
   readonly session = this.homeworkService.activeSession;
   readonly activeStudent = this.dashboardService.activeStudent;
@@ -129,6 +135,13 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     if (choice === current.twinProblem.correctChoice) {
       this.isCorrect.set(true);
       this.wrongAttemptMessage.set(null);
+      const learnerName = this.activeStudent().name;
+      this.celebrationService.celebrateBigWin({
+        title: `Great Job, ${learnerName}!`,
+        subtitle: 'You solved the Twin Problem!',
+        spokenPhrase: `Hoo-hoo! Great job, ${learnerName}! You solved the twin problem!`,
+        emoji: '🎉',
+      });
       this.claimSessionStars(current.sessionId, choice);
     } else {
       this.wrongAttemptMessage.set(
@@ -169,33 +182,34 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
       });
   }
 
+  openTeacherLesson(): void {
+    const current = this.session();
+    if (!current) return;
+    this.teacherExplainer.openLesson({
+      studentId: this.activeStudent().id,
+      mode: 'math_concept',
+      topicTitle: current.conceptTitle,
+      contextText: `${current.conceptSummary} | Sample task: ${current.twinProblem.question}`,
+      gradeLevel: current.gradeLevel,
+    });
+  }
+
   speakText(text: string): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    this.stopSpeech();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.92;
-    utterance.pitch = 1.05;
-    window.speechSynthesis.speak(utterance);
+    this.speakingSceneIndex.set(null);
+    this.voiceService.speak(text);
   }
 
   readSceneAloud(scene: FlowStoryboardScene, index: number): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    this.stopSpeech();
-
-    const utterance = new SpeechSynthesisUtterance(scene.narration);
-    utterance.rate = 0.95;
-    utterance.pitch = 1.05;
-    utterance.onend = () => this.speakingSceneIndex.set(null);
-    utterance.onerror = () => this.speakingSceneIndex.set(null);
-
     this.speakingSceneIndex.set(index);
-    window.speechSynthesis.speak(utterance);
+    this.voiceService.speak(scene.narration, () => {
+      if (this.speakingSceneIndex() === index) {
+        this.speakingSceneIndex.set(null);
+      }
+    });
   }
 
   stopSpeech(): void {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    this.voiceService.stop();
     this.speakingSceneIndex.set(null);
   }
 

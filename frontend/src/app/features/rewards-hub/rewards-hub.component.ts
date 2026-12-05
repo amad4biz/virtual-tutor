@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { BadgeSummary, ShopItem } from '../../core/models/tutor.models';
+import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { RewardsService } from '../../core/services/rewards.service';
 import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component';
@@ -15,6 +16,7 @@ import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component
 export class RewardsHubComponent implements OnInit {
   private readonly rewardsService = inject(RewardsService);
   private readonly dashboardService = inject(DashboardService);
+  private readonly celebrationService = inject(CelebrationService);
 
   readonly activeStudent = this.dashboardService.activeStudent;
 
@@ -89,6 +91,14 @@ export class RewardsHubComponent implements OnInit {
             ? `Equipped ${item.name}! Looking awesome!`
             : `🎉 Unlocked & equipped ${item.name}!`
         );
+        if (!item.unlocked) {
+          this.celebrationService.celebrateBigWin({
+            title: `New Reward Unlocked!`,
+            subtitle: `You unlocked ${item.name}!`,
+            spokenPhrase: `Hoo-hoo! Great job earning your ${item.name}!`,
+            emoji: item.emoji,
+          });
+        }
       },
       error: (err) => {
         this.busyItemKey.set(null);

@@ -126,9 +126,13 @@ export class HomeworkUploadService {
       .pipe(tap((session) => this.setActiveSession(session)));
   }
 
-  getCachedConcepts(): Observable<ConceptSummaryItem[]> {
+  getCachedConcepts(gradeLevel?: number): Observable<ConceptSummaryItem[]> {
+    const query =
+      gradeLevel !== undefined && gradeLevel !== null
+        ? `?gradeLevel=${encodeURIComponent(String(gradeLevel))}`
+        : '';
     return this.http
-      .get<{ concepts: ConceptSummaryItem[] }>('/api/concepts')
+      .get<{ concepts: ConceptSummaryItem[] }>(`/api/concepts${query}`)
       .pipe(map((res) => res.concepts || []));
   }
 

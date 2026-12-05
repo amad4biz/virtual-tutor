@@ -1,0 +1,27 @@
+@if (celebration(); as active) {
+  <div class="celebration-layer" aria-live="polite" role="status">
+    @if (active.bigBurst) {
+      <div class="confetti-stage" aria-hidden="true">
+        @for (piece of confettiPieces; track $index) {
+          <span
+            class="confetti-piece"
+            [style.left]="piece.left"
+            [style.animationDelay]="piece.delay"
+            [style.color]="piece.color"
+          >
+            {{ piece.emoji }}
+          </span>
+        }
+      </div>
+    }
+
+    <div class="cheer-toast" [class.big-toast]="active.bigBurst">
+      <span class="cheer-emoji" aria-hidden="true">{{ active.emoji }}</span>
+      <div class="cheer-copy">
+        <strong>{{ active.title }}</strong>
+        <span>{{ active.subtitle }}</span>
+      </div>
+      <span class="cheer-owl" aria-hidden="true">🦉</span>
+    </div>
+  </div>
+}

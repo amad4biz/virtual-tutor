@@ -1,0 +1,34 @@
+import { CommonModule } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { DashboardService } from '../../core/services/dashboard.service';
+import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
+import { VoiceService } from '../../core/services/voice.service';
+import { OwlMascotComponent } from '../owl-mascot/owl-mascot.component';
+
+@Component({
+  selector: 'app-teacher-mini-lesson',
+  standalone: true,
+  imports: [CommonModule, OwlMascotComponent],
+  templateUrl: './teacher-mini-lesson.component.html',
+  styleUrl: './teacher-mini-lesson.component.css',
+})
+export class TeacherMiniLessonComponent {
+  readonly explainer = inject(TeacherExplainerService);
+  readonly voiceService = inject(VoiceService);
+  readonly dashboardService = inject(DashboardService);
+
+  readonly isOpen = this.explainer.isOpen;
+  readonly isLoading = this.explainer.isLoading;
+  readonly lesson = this.explainer.lesson;
+  readonly errorMessage = this.explainer.errorMessage;
+  readonly slowMode = this.explainer.slowMode;
+  readonly isSpeaking = this.voiceService.isSpeaking;
+  readonly isLoadingAudio = this.voiceService.isLoadingAudio;
+  readonly activeStudent = this.dashboardService.activeStudent;
+
+  onBackdropClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.explainer.close();
+    }
+  }
+}

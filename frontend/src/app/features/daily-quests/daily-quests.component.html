@@ -115,13 +115,22 @@
         <div class="question-stage">
           <div class="prompt-row">
             <h2>{{ currentMath()!.prompt }}</h2>
-            <button
-              type="button"
-              class="btn btn-outline btn-sm"
-              (click)="speakText(currentMath()!.prompt)"
-            >
-              🔊 Read Aloud
-            </button>
+            <div class="prompt-actions">
+              <button
+                type="button"
+                class="btn btn-gold btn-sm"
+                (click)="openMathStrategyLesson()"
+              >
+                🎓 Teach Me How!
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="speakText(currentMath()!.prompt)"
+              >
+                🔊 Read Aloud
+              </button>
+            </div>
           </div>
 
           <div class="hint-banner">💡 {{ currentMath()!.visualHint }}</div>
@@ -182,6 +191,13 @@
               (click)="speakText(currentSpelling()!.sentence)"
             >
               💬 Hear in a Sentence
+            </button>
+            <button
+              type="button"
+              class="btn btn-gold btn-lg"
+              (click)="openSpellingPatternLesson()"
+            >
+              🎓 Teach Me This Rule
             </button>
           </div>
 

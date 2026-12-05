@@ -28,18 +28,34 @@ function safeJsonParse(value, fallback = []) {
 }
 
 /**
- * GET /api/concepts
- * Lists cached concepts in concept_library for quick browsing/practice.
+ * GET /api/concepts?gradeLevel=3
+ * Lists cached concepts in concept_library, optionally filtered to a specific grade level (0..6).
  */
-router.get('/', async (_req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT concept_tag, title, grade_level, subject, summary,
-              video_status, video_url, duration_seconds, updated_at
-       FROM concept_library
-       ORDER BY updated_at DESC
-       LIMIT 30`
-    );
+    const hasGrade = req.query.gradeLevel !== undefined && req.query.gradeLevel !== '';
+    const gradeLevel = hasGrade ? Number(req.query.gradeLevel) : null;
+
+    let rows;
+    if (gradeLevel !== null && !Number.isNaN(gradeLevel) && gradeLevel >= 0 && gradeLevel <= 6) {
+      [rows] = await pool.query(
+        `SELECT concept_tag, title, grade_level, subject, summary,
+                video_status, video_url, duration_seconds, updated_at
+         FROM concept_library
+         WHERE grade_level = ?
+         ORDER BY updated_at DESC
+         LIMIT 30`,
+        [gradeLevel]
+      );
+    } else {
+      [rows] = await pool.query(
+        `SELECT concept_tag, title, grade_level, subject, summary,
+                video_status, video_url, duration_seconds, updated_at
+         FROM concept_library
+         ORDER BY grade_level ASC, updated_at DESC
+         LIMIT 40`
+      );
+    }
 
     res.json({
       concepts: rows.map((row) => ({

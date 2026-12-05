@@ -45,7 +45,9 @@
   <article class="card storybook-card">
     <div class="passage-controls">
       <div class="picker-col">
-        <label class="field-label" for="passageSelect">Choose a Story Passage</label>
+        <label class="field-label" for="passageSelect">
+          Choose a {{ gradeLabel(activeStudent().gradeLevel) }} Story ({{ passages().length }} at your level)
+        </label>
         <select
           id="passageSelect"
           class="input-control"
@@ -56,12 +58,22 @@
             <option value="custom-scan">📸 Scanned Page: {{ passageTitle() }}</option>
           }
           @for (p of passages(); track p.id) {
-            <option [value]="p.id">{{ gradeLabel(p.gradeLevel) }} — {{ p.title }}</option>
+            <option [value]="p.id">
+              {{ p.isCustomAi ? '✨ My Story' : (p.theme || 'Story') }} — {{ p.title }}
+            </option>
           }
         </select>
       </div>
 
       <div class="helper-buttons">
+        <button
+          type="button"
+          class="btn btn-gold"
+          [disabled]="isRecording()"
+          (click)="openReadingWarmup()"
+        >
+          🎓 Teach Me Hard Words
+        </button>
         <button
           type="button"
           class="btn btn-outline"
@@ -81,6 +93,32 @@
           🔊 Listen First
         </button>
       </div>
+    </div>
+
+    <!-- Infinite AI Story Maker Bar -->
+    <div class="story-maker-bar">
+      <div class="story-maker-head">
+        <span class="maker-title">✨ Want a brand-new {{ gradeLabel(activeStudent().gradeLevel) }} story? Tap a topic:</span>
+      </div>
+      <div class="topic-chips">
+        @for (t of storyTopics; track t.label) {
+          <button
+            type="button"
+            class="topic-chip"
+            [disabled]="generatingTopic() !== null || isRecording()"
+            (click)="createAiStory(t.label)"
+          >
+            @if (generatingTopic() === t.label) {
+              <span>⏳ Writing...</span>
+            } @else {
+              <span>{{ t.emoji }} {{ t.label }}</span>
+            }
+          </button>
+        }
+      </div>
+      @if (storyCreatorNote()) {
+        <p class="story-creator-note">{{ storyCreatorNote() }}</p>
+      }
     </div>
 
     <div class="book-page-box" [class.large-text]="largeTextMode()">

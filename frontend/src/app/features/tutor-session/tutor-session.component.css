@@ -90,6 +90,12 @@
   flex-wrap: wrap;
 }
 
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .badge-unlock-strip {
   display: flex;
   flex-wrap: wrap;

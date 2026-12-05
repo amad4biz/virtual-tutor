@@ -8,8 +8,11 @@ import {
   SpellingBeeQuestion,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
+import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { QuestsService } from '../../core/services/quests.service';
+import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
+import { VoiceService } from '../../core/services/voice.service';
 
 @Component({
   selector: 'app-daily-quests',
@@ -21,6 +24,9 @@ import { QuestsService } from '../../core/services/quests.service';
 export class DailyQuestsComponent implements OnDestroy {
   private readonly questsService = inject(QuestsService);
   private readonly dashboardService = inject(DashboardService);
+  private readonly voiceService = inject(VoiceService);
+  private readonly celebrationService = inject(CelebrationService);
+  private readonly teacherExplainer = inject(TeacherExplainerService);
 
   readonly activeStudent = this.dashboardService.activeStudent;
 
@@ -56,9 +62,7 @@ export class DailyQuestsComponent implements OnDestroy {
   readonly currentSpelling = computed(() => this.spellingQuestions()[this.currentIndex()] || null);
 
   ngOnDestroy(): void {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    this.voiceService.stop();
   }
 
   startQuest(type: 'math_fluency' | 'spelling_bee'): void {
@@ -101,6 +105,7 @@ export class DailyQuestsComponent implements OnDestroy {
     this.currentWasCorrect.set(correct);
     if (correct) {
       this.scoreCorrect.update((s) => s + 1);
+      this.celebrationService.celebrateQuickWin('Awesome math thinking!');
     }
   }
 
@@ -140,6 +145,7 @@ export class DailyQuestsComponent implements OnDestroy {
     this.currentWasCorrect.set(correct);
     if (correct) {
       this.scoreCorrect.update((s) => s + 1);
+      this.celebrationService.celebrateQuickWin(`You spelled "${q.word}" right!`);
     }
   }
 
@@ -172,6 +178,14 @@ export class DailyQuestsComponent implements OnDestroy {
     this.questFinished.set(true);
     this.savingResult.set(true);
 
+    const learnerName = this.activeStudent().name;
+    this.celebrationService.celebrateBigWin({
+      title: `Quest Complete, ${learnerName}!`,
+      subtitle: `You scored ${this.scoreCorrect()} out of ${this.totalQuestions()}!`,
+      spokenPhrase: `Hoo-hoo! Great job, ${learnerName}! You finished your quest!`,
+      emoji: '🏆',
+    });
+
     this.questsService
       .completeQuest({
         studentId: this.activeStudent().id,
@@ -196,13 +210,32 @@ export class DailyQuestsComponent implements OnDestroy {
     this.activeQuestType.set(null);
   }
 
+  openMathStrategyLesson(): void {
+    const q = this.currentMath();
+    if (!q) return;
+    this.teacherExplainer.openLesson({
+      studentId: this.activeStudent().id,
+      mode: 'quest_math',
+      topicTitle: 'Math Fluency Strategy',
+      contextText: `${q.prompt} | Hint: ${q.visualHint}`,
+      gradeLevel: this.activeStudent().gradeLevel,
+    });
+  }
+
+  openSpellingPatternLesson(): void {
+    const q = this.currentSpelling();
+    if (!q) return;
+    this.teacherExplainer.openLesson({
+      studentId: this.activeStudent().id,
+      mode: 'quest_spelling',
+      topicTitle: 'Spelling & Phonics Trick',
+      contextText: `Phonics clue: ${q.hint} (Do NOT say or spell the target word "${q.word}"!)`,
+      gradeLevel: this.activeStudent().gradeLevel,
+    });
+  }
+
   speakText(text: string): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.86;
-    utterance.pitch = 1.04;
-    window.speechSynthesis.speak(utterance);
+    this.voiceService.speak(text);
   }
 
   gradeLabel(level: number): string {

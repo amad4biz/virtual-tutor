@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import pool from '../config/mysql.js';
 
 let cachedClient = null;
 
@@ -301,9 +302,32 @@ export async function defineWordForChild({ word, contextSentence = '', gradeLeve
 
 /**
  * Generates 2 kid-friendly reading comprehension questions for a passage.
- * Uses curated quizzes for starter passages and Gemini 2.5 Flash for scanned book pages.
+ * Checks MySQL reading_passages first (covers all 28 curated + family AI stories),
+ * then uses curated map or Gemini 3.5 Flash Lite for scanned book pages.
  */
 export async function generateComprehensionQuiz({ passageTitle = '', passageText = '', gradeLevel = 3 }) {
+  try {
+    const [rows] = await pool.query(
+      'SELECT comprehension_json FROM reading_passages WHERE title = ? AND comprehension_json IS NOT NULL LIMIT 1',
+      [passageTitle]
+    );
+    if (rows.length > 0 && rows[0].comprehension_json) {
+      const stored =
+        typeof rows[0].comprehension_json === 'string'
+          ? JSON.parse(rows[0].comprehension_json)
+          : rows[0].comprehension_json;
+      if (Array.isArray(stored) && stored.length > 0) {
+        return {
+          passageTitle,
+          questions: stored.slice(0, 2),
+          source: 'database',
+        };
+      }
+    }
+  } catch {
+    // Fall through to in-memory curated map or Gemini
+  }
+
   if (STARTER_COMPREHENSION_QUIZZES[passageTitle]) {
     return {
       passageTitle,
@@ -386,5 +410,92 @@ export async function generateComprehensionQuiz({ passageTitle = '', passageText
       },
     ],
     source: 'fallback',
+  };
+}
+
+const GRADE_WORD_TARGETS = {
+  0: '25 to 38 words using very short, simple decodable sentences',
+  1: '38 to 55 words using friendly Grade 1 sentences',
+  2: '50 to 72 words using clear Grade 2 sentences',
+  3: '65 to 90 words using engaging Grade 3 vocabulary',
+  4: '80 to 105 words with vivid Grade 4 details',
+  5: '95 to 120 words with rich Grade 5 vocabulary',
+  6: '110 to 135 words with thoughtful Grade 6 vocabulary',
+};
+
+/**
+ * Generates a brand-new, age-safe, grade-calibrated reading passage + 2 comprehension questions
+ * using Gemini 3.5 Flash Lite, optionally weaving in the child's active phonics focus.
+ */
+export async function generateGradeStory({
+  topic = 'Adventure',
+  gradeLevel = 3,
+  studentName = 'friend',
+  focusPhonicsRule = null,
+}) {
+  const ai = getOptionalAiClient();
+  if (!ai) {
+    const err = new Error('GEMINI_API_KEY is required to create custom AI stories.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const safeGrade = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
+  const gradeLabel = safeGrade === 0 ? 'Kindergarten' : `Grade ${safeGrade}`;
+  const lengthGuide = GRADE_WORD_TARGETS[safeGrade] || GRADE_WORD_TARGETS[3];
+  const phonicsNote = focusPhonicsRule
+    ? `Naturally include 2 or 3 words that practice the phonics pattern "${focusPhonicsRule}".`
+    : 'Include clear, joyful elementary vocabulary.';
+
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const response = await ai.models.generateContent({
+    model,
+    contents: `Write a brand-new, cheerful, kid-safe short reading passage about "${topic}" for a ${gradeLabel} student named ${studentName}.
+Length: ${lengthGuide}.
+${phonicsNote}
+Also write 2 fun multiple-choice reading comprehension questions (4 choices each) directly grounded in the story.`,
+    config: {
+      systemInstruction:
+        'You are Professor Owl, an award-winning children’s author and elementary reading teacher. Write warm, imaginative, 100% kid-safe stories calibrated strictly to the requested grade level.',
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          theme: { type: Type.STRING },
+          passageText: { type: Type.STRING },
+          questions: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                question: { type: Type.STRING },
+                choices: { type: Type.ARRAY, items: { type: Type.STRING } },
+                correctChoice: { type: Type.STRING },
+                explanation: { type: Type.STRING },
+              },
+              required: ['question', 'choices', 'correctChoice', 'explanation'],
+            },
+          },
+        },
+        required: ['title', 'theme', 'passageText', 'questions'],
+      },
+      temperature: 0.75,
+    },
+  });
+
+  const parsed = JSON.parse(response.text);
+  const questions = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 2) : [];
+  for (const q of questions) {
+    if (Array.isArray(q.choices) && !q.choices.includes(q.correctChoice)) {
+      q.choices[0] = q.correctChoice;
+    }
+  }
+
+  return {
+    title: String(parsed.title || `${topic} Adventure`).slice(0, 180),
+    theme: String(parsed.theme || topic).slice(0, 60),
+    passageText: String(parsed.passageText || '').trim(),
+    questions,
   };
 }

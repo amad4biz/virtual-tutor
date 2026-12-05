@@ -4,6 +4,7 @@ import { Observable, map, retry, tap } from 'rxjs';
 import {
   ComprehensionCompleteResponse,
   ComprehensionQuizResponse,
+  GeneratedStoryResponse,
   ReadingEvaluationResult,
   ReadingPassage,
   StorybookOcrResult,
@@ -20,10 +21,21 @@ export class ReadingService {
   private readonly imageCompressor = inject(HomeworkUploadService);
   private readonly dashboardService = inject(DashboardService);
 
-  getStarterPassages(): Observable<ReadingPassage[]> {
+  getStarterPassages(gradeLevel?: number): Observable<ReadingPassage[]> {
+    const query =
+      gradeLevel !== undefined && gradeLevel !== null
+        ? `?gradeLevel=${encodeURIComponent(String(gradeLevel))}`
+        : '';
     return this.http
-      .get<{ passages: ReadingPassage[] }>('/api/reading/passages')
+      .get<{ passages: ReadingPassage[] }>(`/api/reading/passages${query}`)
       .pipe(map((res) => res.passages || []));
+  }
+
+  generateStory(studentId: number, topic: string): Observable<GeneratedStoryResponse> {
+    return this.http.post<GeneratedStoryResponse>('/api/reading/generate-story', {
+      studentId,
+      topic,
+    });
   }
 
   async scanBookPage(imageFile: File): Promise<Observable<StorybookOcrResult>> {

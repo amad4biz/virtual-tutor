@@ -6,7 +6,11 @@ import multer from 'multer';
 import pool from '../config/mysql.js';
 import { requireAuth, resolveOwnedStudent } from '../middleware/auth.js';
 import { evaluateReadingAudio } from '../services/readingEvaluator.js';
-import { defineWordForChild, generateComprehensionQuiz } from '../services/readingHelper.js';
+import {
+  defineWordForChild,
+  generateComprehensionQuiz,
+  generateGradeStory,
+} from '../services/readingHelper.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
 import { extractBookPageText } from '../services/storybookOcr.js';
 
@@ -79,11 +83,115 @@ const STARTER_PASSAGES = [
 const router = express.Router();
 
 /**
- * GET /api/reading/passages
- * Returns curated Grades K-6 reading passages so kids can practice immediately or scan their own book page.
+ * GET /api/reading/passages?gradeLevel=3
+ * Returns reading passages from MySQL filtered strictly to the student's grade level
+ * (including curated global K-6 passages + private AI stories created by this family).
  */
-router.get('/passages', (_req, res) => {
-  res.json({ passages: STARTER_PASSAGES });
+router.get('/passages', requireAuth, async (req, res, next) => {
+  try {
+    const hasGrade = req.query.gradeLevel !== undefined && req.query.gradeLevel !== '';
+    const gradeLevel = hasGrade ? Number(req.query.gradeLevel) : null;
+
+    let rows;
+    if (gradeLevel !== null && !Number.isNaN(gradeLevel) && gradeLevel >= 0 && gradeLevel <= 6) {
+      [rows] = await pool.query(
+        `SELECT slug, parent_id, grade_level, theme, title, passage_text, created_at
+         FROM reading_passages
+         WHERE (parent_id IS NULL OR parent_id = ?) AND grade_level = ?
+         ORDER BY (parent_id IS NOT NULL) DESC, id ASC`,
+        [req.parent.id, gradeLevel]
+      );
+    } else {
+      [rows] = await pool.query(
+        `SELECT slug, parent_id, grade_level, theme, title, passage_text, created_at
+         FROM reading_passages
+         WHERE parent_id IS NULL OR parent_id = ?
+         ORDER BY grade_level ASC, (parent_id IS NOT NULL) DESC, id ASC`,
+        [req.parent.id]
+      );
+    }
+
+    const passages =
+      rows.length > 0
+        ? rows.map((r) => ({
+            id: r.slug,
+            gradeLevel: Number(r.grade_level),
+            theme: r.theme || 'Story',
+            title: r.title,
+            text: r.passage_text,
+            isCustomAi: r.parent_id !== null,
+          }))
+        : STARTER_PASSAGES.filter((p) => gradeLevel === null || p.gradeLevel === gradeLevel).map(
+            (p) => ({
+              ...p,
+              theme: 'Story',
+              isCustomAi: false,
+            })
+          );
+
+    return res.json({ passages });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/reading/generate-story
+ * Creates a brand-new grade-calibrated AI story for the active student and saves it
+ * to reading_passages scoped strictly to this family.
+ */
+router.post('/generate-story', requireAuth, async (req, res, next) => {
+  try {
+    const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
+    const topic = String(req.body.topic || 'Adventure').trim().slice(0, 60);
+
+    // Pull 1 active phonics gap so Professor Owl weaves practice words into the new story!
+    const [gaps] = await pool.query(
+      `SELECT phonics_rule FROM student_phonics_gaps
+       WHERE student_id = ? AND status IN ('active', 'improving')
+       ORDER BY FIELD(status, 'active', 'improving'), last_seen_at DESC
+       LIMIT 1`,
+      [student.id]
+    );
+    const focusPhonicsRule = gaps[0]?.phonics_rule || null;
+
+    const generated = await generateGradeStory({
+      topic,
+      gradeLevel: student.grade_level,
+      studentName: student.name,
+      focusPhonicsRule,
+    });
+
+    const slug = `ai-p${req.parent.id}-g${student.grade_level}-${Date.now()}`;
+    await pool.query(
+      `INSERT INTO reading_passages (
+        slug, parent_id, grade_level, theme, title, passage_text, comprehension_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        slug,
+        req.parent.id,
+        student.grade_level,
+        generated.theme || topic,
+        generated.title,
+        generated.passageText,
+        JSON.stringify(generated.questions || []),
+      ]
+    );
+
+    return res.status(201).json({
+      passage: {
+        id: slug,
+        gradeLevel: student.grade_level,
+        theme: generated.theme || topic,
+        title: generated.title,
+        text: generated.passageText,
+        isCustomAi: true,
+      },
+      focusPhonicsRule,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 /**

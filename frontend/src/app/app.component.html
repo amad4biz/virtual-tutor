@@ -61,10 +61,22 @@
           <span class="hud-pill hud-streak" title="Daily learning streak">
             🔥 {{ activeStudent().currentStreakDays }}d
           </span>
+          <button
+            type="button"
+            class="sound-toggle-btn"
+            [attr.aria-label]="soundMuted() ? 'Unmute praise voices and chimes' : 'Mute praise voices and chimes'"
+            [title]="soundMuted() ? 'Unmute cheers & chimes' : 'Mute cheers & chimes'"
+            (click)="voiceService.toggleMute()"
+          >
+            {{ soundMuted() ? '🔇' : '🔊' }}
+          </button>
         </div>
       }
     </div>
   </header>
+
+  <app-celebration-overlay />
+  <app-teacher-mini-lesson />
 
   @if (isAuthenticated() && apiOfflineNotice()) {
     <div class="offline-banner">
