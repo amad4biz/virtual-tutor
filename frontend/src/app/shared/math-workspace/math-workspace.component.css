@@ -6,10 +6,19 @@
   background: #f8fbff;
 }
 
+.workspace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .muted {
   color: var(--ink-muted);
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 0.96rem;
+  margin-top: 2px;
 }
 
 .tool-tabs {

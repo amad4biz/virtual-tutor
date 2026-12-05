@@ -1,5 +1,7 @@
 <section class="quests-page">
   @if (!activeQuestType()) {
+    <app-prize-tracker-banner [compact]="true" />
+
     <!-- Quest Launcher Hub -->
     <div class="card hero-card">
       <span class="badge badge-gold">⚡ Daily 5-Minute Skill Quests</span>

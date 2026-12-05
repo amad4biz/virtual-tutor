@@ -13,11 +13,12 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { QuestsService } from '../../core/services/quests.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
+import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/prize-tracker-banner.component';
 
 @Component({
   selector: 'app-daily-quests',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PrizeTrackerBannerComponent],
   templateUrl: './daily-quests.component.html',
   styleUrl: './daily-quests.component.css',
 })

@@ -92,7 +92,7 @@ const homeworkResponseSchema = {
     storyboard: {
       type: Type.ARRAY,
       description:
-        'A 3-scene Google Flow video storyboard (each scene maps to an 8-second @WhiteboardStyle & @TutorOwl clip) teaching the underlying concept.',
+        'A 3-slide interactive audio chalkboard lesson teaching the underlying math concept step by step.',
       items: {
         type: Type.OBJECT,
         properties: {
@@ -100,19 +100,20 @@ const homeworkResponseSchema = {
           clipKey: {
             type: Type.STRING,
             description:
-              'Base 8-second Flow clip identifier: owl_intro_whiteboard, whiteboard_step_demo, or owl_celebrate_recap.',
+              'Visual slide icon key: owl_intro_whiteboard, whiteboard_step_demo, or owl_celebrate_recap.',
           },
           flowPrompt: {
             type: Type.STRING,
-            description: 'Google Flow visual prompt explicitly referencing @WhiteboardStyle and @TutorOwl.',
+            description: 'Short kid-friendly visual description of what to picture on the chalkboard.',
           },
           narration: {
             type: Type.STRING,
-            description: 'Warm, energetic Professor Owl voiceover script (~18-26 words, ~7-9 seconds spoken).',
+            description:
+              'Warm, clear teacher-style spoken script (~18-28 words) written for ElevenLabs TTS. Spell out math symbols as words ("times", "divided by", "one half", "equals").',
           },
           onScreenText: {
             type: Type.STRING,
-            description: 'Short bold whiteboard equation or takeaway shown on screen (max 40 characters).',
+            description: 'Short bold chalkboard equation or takeaway shown on the slide (max 40 characters).',
           },
         },
         required: ['sceneNumber', 'clipKey', 'flowPrompt', 'narration', 'onScreenText'],

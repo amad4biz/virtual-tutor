@@ -1,12 +1,14 @@
 <section class="snapper-page">
+  <app-prize-tracker-banner [compact]="true" />
+
   <!-- Hero Greeting -->
   <div class="hero-card card">
     <div class="hero-copy">
       <span class="badge badge-blue">🧮 Math Homework Helper</span>
       <h1>Hi {{ activeStudent().name }}! Snap a math problem!</h1>
       <p class="hero-subtitle">
-        Professor Owl never spoils your answer. Instead, you get a fun
-        <strong>Twin Problem</strong>, step-by-step hints, and a custom whiteboard video!
+        Professor Owl never spoils your answer. Instead, you get a calm
+        <strong>Audio Lesson</strong>, a fun <strong>Twin Problem</strong>, and gentle hints!
       </p>
       @if (existingSession()) {
         <div class="resume-bar">
@@ -158,7 +160,7 @@
       <div>
         <h2>🌟 {{ gradeLabel(selectedGrade()) }} Practice Library</h2>
         <p class="muted-text">
-          Practice {{ gradeLabel(selectedGrade()) }} math skills right now — Twin Problem, interactive toolbox &amp; whiteboard storyboard ready!
+          Practice {{ gradeLabel(selectedGrade()) }} math skills right now — instant voice lesson, Twin Problem &amp; helper tool ready!
         </p>
       </div>
     </div>
@@ -173,17 +175,7 @@
           <article class="concept-tile">
             <div class="concept-tile-top">
               <span class="badge badge-blue">{{ gradeLabel(concept.gradeLevel) }}</span>
-              <span
-                class="badge"
-                [class.badge-green]="concept.videoStatus === 'ready'"
-                [class.badge-gold]="concept.videoStatus !== 'ready'"
-              >
-                @if (concept.videoStatus === 'ready') {
-                  🎬 Video Cached
-                } @else {
-                  ⏳ {{ concept.videoStatus }}
-                }
-              </span>
+              <span class="badge badge-green">🎧 Voice Lesson Ready</span>
             </div>
 
             <h3>{{ concept.title }}</h3>

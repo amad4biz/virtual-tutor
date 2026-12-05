@@ -9,11 +9,12 @@ import {
 } from '../../core/models/tutor.models';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { HomeworkUploadService } from '../../core/services/homework-upload.service';
+import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/prize-tracker-banner.component';
 
 @Component({
   selector: 'app-homework-snapper',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PrizeTrackerBannerComponent],
   templateUrl: './homework-snapper.component.html',
   styleUrl: './homework-snapper.component.css',
 })

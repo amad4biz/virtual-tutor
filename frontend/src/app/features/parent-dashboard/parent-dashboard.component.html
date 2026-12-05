@@ -304,6 +304,257 @@
         </div>
       </div>
 
+      <!-- Family Prize Challenges Builder & Tracker -->
+      <article class="card challenges-card">
+        <div class="panel-header">
+          <div>
+            <h2>🎁 Family Prize Challenges for {{ activeStudent().name }}</h2>
+            <p class="muted">
+              Set a real-world goal &amp; approved prizes (Movie Night, Pizza, Waterpark) — {{ activeStudent().name }} picks their favorite prize and tracks how many points or days are left!
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-gold"
+            (click)="showChallengeForm.set(!showChallengeForm())"
+          >
+            {{ showChallengeForm() ? '✖️ Close Builder' : '➕ New Prize Challenge' }}
+          </button>
+        </div>
+
+        @if (challengeNotice()) {
+          <div class="alert alert-success" role="status">
+            <span aria-hidden="true">🎉</span>
+            <span>{{ challengeNotice() }}</span>
+          </div>
+        }
+
+        @if (showChallengeForm()) {
+          <form class="challenge-form" (ngSubmit)="createChallenge()">
+            <div class="template-row">
+              <span class="field-label">Quick 1-Tap Challenge Templates:</span>
+              <div class="template-chips">
+                <button type="button" class="template-chip" (click)="applyChallengeTemplate('reading_3d')">
+                  📖 3 Straight Reading Days (90%+)
+                </button>
+                <button type="button" class="template-chip" (click)="applyChallengeTemplate('stars_30')">
+                  ⭐ Earn 30 Points
+                </button>
+                <button type="button" class="template-chip" (click)="applyChallengeTemplate('math_5')">
+                  🧮 Solve 5 Math Problems
+                </button>
+                <button type="button" class="template-chip" (click)="applyChallengeTemplate('quests_4')">
+                  ⚡ Finish 4 Daily Quests
+                </button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div>
+                <label class="field-label" for="chTitle">Challenge Name</label>
+                <input
+                  id="chTitle"
+                  name="chTitle"
+                  type="text"
+                  class="input-control"
+                  [ngModel]="challengeTitle()"
+                  (ngModelChange)="challengeTitle.set($event)"
+                  required
+                />
+              </div>
+
+              <div>
+                <label class="field-label" for="chType">Challenge Type</label>
+                <select
+                  id="chType"
+                  name="chType"
+                  class="input-control"
+                  [ngModel]="challengeGoalType()"
+                  (ngModelChange)="challengeGoalType.set($event)"
+                >
+                  <option value="reading_streak_accuracy">📖 Straight Reading Days at Minimum Accuracy %</option>
+                  <option value="stars_target">⭐ Earn X New Points (Stars)</option>
+                  <option value="math_sessions">🧮 Solve X Math Twin Problems</option>
+                  <option value="quests_completed">⚡ Complete X Daily Skill Quests</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div>
+                <label class="field-label" for="chTarget">
+                  @if (challengeGoalType() === 'reading_streak_accuracy') {
+                    How Many Straight Days?
+                  } @else if (challengeGoalType() === 'stars_target') {
+                    How Many Points (Stars) Needed?
+                  } @else if (challengeGoalType() === 'math_sessions') {
+                    How Many Math Problems?
+                  } @else {
+                    How Many Daily Quests?
+                  }
+                </label>
+                <input
+                  id="chTarget"
+                  name="chTarget"
+                  type="number"
+                  min="1"
+                  max="500"
+                  class="input-control"
+                  [ngModel]="challengeTargetCount()"
+                  (ngModelChange)="challengeTargetCount.set(+$event)"
+                  required
+                />
+              </div>
+
+              @if (challengeGoalType() === 'reading_streak_accuracy') {
+                <div>
+                  <label class="field-label" for="chAcc">Minimum Reading Accuracy (%)</label>
+                  <input
+                    id="chAcc"
+                    name="chAcc"
+                    type="number"
+                    min="50"
+                    max="100"
+                    class="input-control"
+                    [ngModel]="challengeMinAccuracy()"
+                    (ngModelChange)="challengeMinAccuracy.set(+$event)"
+                    required
+                  />
+                </div>
+              }
+            </div>
+
+            <div class="prizes-picker-box">
+              <span class="field-label">
+                Approved Prizes {{ activeStudent().name }} Can Choose From ({{ selectedPrizeOptions().length }} selected):
+              </span>
+              <div class="prize-chips-wrap">
+                @for (opt of presetPrizes; track opt.id) {
+                  <button
+                    type="button"
+                    class="prize-toggle-chip"
+                    [class.selected]="isPrizeOptionSelected(opt.label)"
+                    (click)="togglePrizeOption(opt)"
+                  >
+                    {{ opt.emoji }} {{ opt.label }}
+                  </button>
+                }
+                @for (opt of selectedPrizeOptions(); track opt.id) {
+                  @if (opt.id.startsWith('custom-')) {
+                    <button
+                      type="button"
+                      class="prize-toggle-chip selected"
+                      (click)="togglePrizeOption(opt)"
+                    >
+                      {{ opt.emoji }} {{ opt.label }} ✖
+                    </button>
+                  }
+                }
+              </div>
+
+              <div class="custom-prize-row">
+                <input
+                  type="text"
+                  name="customPrize"
+                  class="input-control"
+                  placeholder="Add your own family prize (e.g., Bowling Night, Sleepover)..."
+                  [ngModel]="customPrizeInput()"
+                  (ngModelChange)="customPrizeInput.set($event)"
+                />
+                <button type="button" class="btn btn-outline" (click)="addCustomPrizeOption()">
+                  ➕ Add Prize
+                </button>
+              </div>
+            </div>
+
+            <div class="form-footer">
+              <button type="submit" class="btn btn-success btn-lg" [disabled]="isSavingChallenge()">
+                {{ isSavingChallenge() ? 'Saving Challenge...' : '🚀 Launch Challenge for ' + activeStudent().name }}
+              </button>
+            </div>
+          </form>
+        }
+
+        @if (challenges().length === 0) {
+          <p class="muted">
+            No family prize challenges set yet for {{ activeStudent().name }}. Tap <strong>New Prize Challenge</strong> above to create one!
+          </p>
+        } @else {
+          <div class="challenge-list">
+            @for (ch of challenges(); track ch.id) {
+              <div class="challenge-row" [class.claimed-highlight]="ch.status === 'claimed'">
+                <div class="challenge-row-top">
+                  <div>
+                    <strong>{{ ch.title }}</strong>
+                    <p class="muted">
+                      @if (ch.selectedPrizeLabel) {
+                        {{ activeStudent().name }} picked: <strong>{{ ch.selectedPrizeEmoji }} {{ ch.selectedPrizeLabel }}</strong>
+                      } @else {
+                        Waiting for {{ activeStudent().name }} to pick from {{ ch.prizeOptions.length }} approved prizes
+                      }
+                    </p>
+                  </div>
+
+                  <div class="challenge-row-actions">
+                    <span
+                      class="badge"
+                      [class.badge-blue]="ch.status === 'active'"
+                      [class.badge-gold]="ch.status === 'ready_to_claim'"
+                      [class.badge-coral]="ch.status === 'claimed'"
+                      [class.badge-green]="ch.status === 'delivered'"
+                    >
+                      @if (ch.status === 'active') {
+                        In Progress
+                      } @else if (ch.status === 'ready_to_claim') {
+                        Ready to Claim!
+                      } @else if (ch.status === 'claimed') {
+                        🎁 Prize Earned!
+                      } @else {
+                        ✅ Delivered
+                      }
+                    </span>
+
+                    @if (ch.status === 'claimed') {
+                      <button
+                        type="button"
+                        class="btn btn-success btn-sm"
+                        (click)="markChallengeDelivered(ch)"
+                      >
+                        ✅ Mark Delivered
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      aria-label="Delete challenge"
+                      (click)="deleteChallenge(ch)"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </div>
+
+                <div class="progress-track">
+                  <div
+                    class="progress-fill"
+                    [class.band-high]="ch.progressPct >= 80"
+                    [class.band-mid]="ch.progressPct >= 40 && ch.progressPct < 80"
+                    [class.band-low]="ch.progressPct < 40"
+                    [style.width.%]="ch.progressPct"
+                  ></div>
+                </div>
+                <small class="muted">
+                  {{ ch.progressLabel }} ({{ ch.progressPct }}%)
+                  @if (ch.remainingValue > 0) {
+                    • {{ ch.remainingValue }} more {{ ch.unitLabel }} needed
+                  }
+                </small>
+              </div>
+            }
+          </div>
+        }
+      </article>
+
       <!-- Concept Mastery & Phonics Gaps -->
       <div class="analytics-grid">
         <!-- Math Concept Mastery -->

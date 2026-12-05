@@ -6,7 +6,8 @@
   "scripts": {
     "install:all": "npm install && npm --prefix backend install && npm --prefix media-worker install && npm --prefix frontend install",
     "db:init": "node backend/database/initDb.js",
-    "dev": "concurrently -n \"API,WORKER,WEB\" -c \"cyan,magenta,yellow\" \"npm --prefix backend run dev\" \"npm --prefix media-worker run dev\" \"npm --prefix frontend run start\"",
+    "dev": "concurrently -n \"API,WEB\" -c \"cyan,yellow\" \"npm --prefix backend run dev\" \"npm --prefix frontend run start\"",
+    "dev:all": "concurrently -n \"API,WORKER,WEB\" -c \"cyan,magenta,yellow\" \"npm --prefix backend run dev\" \"npm --prefix media-worker run dev\" \"npm --prefix frontend run start\"",
     "dev:api": "npm --prefix backend run dev",
     "dev:worker": "npm --prefix media-worker run dev",
     "dev:web": "npm --prefix frontend run start",

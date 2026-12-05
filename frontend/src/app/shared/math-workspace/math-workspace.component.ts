@@ -31,10 +31,37 @@ interface Stroke {
 export class MathWorkspaceComponent implements AfterViewInit {
   private readonly celebrationService = inject(CelebrationService);
   readonly gradeLevel = input<number>(3);
+  readonly conceptHint = input<string>('');
 
   @ViewChild('scratchCanvas') canvasRef?: ElementRef<HTMLCanvasElement>;
 
-  readonly activeTab = signal<ToolTab>('array');
+  readonly activeTab = signal<ToolTab>('scratchpad');
+  readonly showToolSwitcher = signal<boolean>(false);
+
+  readonly activeToolMeta = computed(() => {
+    switch (this.activeTab()) {
+      case 'fractions':
+        return {
+          title: '🍕 Fraction Bars Helper',
+          guide: 'Tap pieces on both bars to compare sizes and see which fractions match!',
+        };
+      case 'array':
+        return {
+          title: '⭐ Array Grid Helper',
+          guide: 'Tap + or − to build equal rows of stars and read the skip-count numbers on the right!',
+        };
+      case 'tenframes':
+        return {
+          title: '🔴 Ten-Frames Counter',
+          guide: 'Tap any empty box to drop a counter and watch the total add up below!',
+        };
+      default:
+        return {
+          title: '✏️ Draw & Work It Out',
+          guide: 'Sketch dots, tally marks, or write numbers with your finger or mouse!',
+        };
+    }
+  });
 
   // Scratchpad Canvas state
   readonly markerColors = [
@@ -94,23 +121,36 @@ export class MathWorkspaceComponent implements AfterViewInit {
 
   constructor() {
     effect(() => {
+      const hint = this.conceptHint().toLowerCase();
       const g = this.gradeLevel();
-      if (g <= 1) {
-        this.activeTab.set('tenframes');
-      } else if (g <= 3) {
-        this.activeTab.set('array');
-      } else {
+
+      if (hint.includes('fraction') || hint.includes('half') || hint.includes('equiv')) {
         this.activeTab.set('fractions');
+      } else if (
+        hint.includes('multipl') ||
+        hint.includes('array') ||
+        hint.includes('area') ||
+        hint.includes('product')
+      ) {
+        this.activeTab.set('array');
+      } else if (hint.includes('ten_frame') || hint.includes('within_20') || g <= 1) {
+        this.activeTab.set('tenframes');
+      } else {
+        this.activeTab.set('scratchpad');
       }
+      this.showToolSwitcher.set(false);
     });
   }
 
   ngAfterViewInit(): void {
-    this.redrawCanvas();
+    if (this.activeTab() === 'scratchpad') {
+      setTimeout(() => this.redrawCanvas(), 0);
+    }
   }
 
   selectTab(tab: ToolTab): void {
     this.activeTab.set(tab);
+    this.showToolSwitcher.set(false);
     if (tab === 'scratchpad') {
       setTimeout(() => this.redrawCanvas(), 0);
     }

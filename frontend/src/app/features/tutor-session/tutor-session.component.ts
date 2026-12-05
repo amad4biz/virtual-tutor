@@ -1,13 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Subscription, catchError, interval, of, startWith, switchMap } from 'rxjs';
 import {
   BadgeSummary,
-  ConceptVideoResponse,
   FlowStoryboardScene,
-  VideoStatus,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
 import { CelebrationService } from '../../core/services/celebration.service';
@@ -16,48 +12,50 @@ import { HomeworkUploadService } from '../../core/services/homework-upload.servi
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
 import { MathWorkspaceComponent } from '../../shared/math-workspace/math-workspace.component';
+import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component';
 
 @Component({
   selector: 'app-tutor-session',
   standalone: true,
-  imports: [CommonModule, RouterLink, MathWorkspaceComponent],
+  imports: [CommonModule, RouterLink, MathWorkspaceComponent, OwlMascotComponent],
   templateUrl: './tutor-session.component.html',
   styleUrl: './tutor-session.component.css',
 })
 export class TutorSessionComponent implements OnInit, OnDestroy {
-  private readonly destroyRef = inject(DestroyRef);
   private readonly homeworkService = inject(HomeworkUploadService);
   private readonly dashboardService = inject(DashboardService);
-  private readonly voiceService = inject(VoiceService);
+  readonly voiceService = inject(VoiceService);
   private readonly celebrationService = inject(CelebrationService);
   private readonly teacherExplainer = inject(TeacherExplainerService);
 
   readonly session = this.homeworkService.activeSession;
   readonly activeStudent = this.dashboardService.activeStudent;
 
-  // Twin Problem interactive quiz state
+  // Calm 2-step view switcher: 'learn' (Audio Chalkboard) or 'practice' (Twin Problem)
+  readonly activeStage = signal<'learn' | 'practice'>('practice');
+
+  // Animated Audio Chalkboard state (1 slide at a time, auto-advances with ElevenLabs voice)
+  readonly slides = signal<FlowStoryboardScene[]>([]);
+  readonly currentSlideIndex = signal<number>(0);
+  readonly isPlayingLesson = signal<boolean>(false);
+  readonly slowLessonVoice = signal<boolean>(false);
+
+  readonly currentSlide = computed<FlowStoryboardScene | null>(
+    () => this.slides()[this.currentSlideIndex()] || null
+  );
+
+  // Practice Twin Problem state
   readonly selectedChoice = signal<string | null>(null);
   readonly isCorrect = signal<boolean>(false);
   readonly wrongAttemptMessage = signal<string | null>(null);
   readonly revealedHintCount = signal<number>(0);
+  readonly showHelperTool = signal<boolean>(false);
 
   // Star reward state
   readonly savingCompletion = signal<boolean>(false);
   readonly starsEarned = signal<number | null>(null);
   readonly newlyUnlockedBadges = signal<BadgeSummary[]>([]);
   readonly completionError = signal<string | null>(null);
-
-  // 4-second video explainer polling state
-  readonly videoStatus = signal<VideoStatus>('queued');
-  readonly videoUrl = signal<string | null>(null);
-  readonly videoFileExists = signal<boolean>(false);
-  readonly videoDuration = signal<number | null>(null);
-  readonly videoError = signal<string | null>(null);
-  readonly storyboard = signal<FlowStoryboardScene[]>([]);
-  readonly pollCount = signal<number>(0);
-  readonly speakingSceneIndex = signal<number | null>(null);
-
-  private pollingSub: Subscription | null = null;
 
   readonly visibleHints = computed(() => {
     const current = this.session();
@@ -71,61 +69,96 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     return this.revealedHintCount() < current.socraticHints.length;
   });
 
+  readonly conceptHintKey = computed(() => {
+    const current = this.session();
+    return current ? `${current.conceptTag} ${current.conceptTitle}` : '';
+  });
+
   ngOnInit(): void {
     const current = this.session();
     if (!current) return;
-
-    this.videoStatus.set(current.videoStatus);
-    this.videoUrl.set(current.videoUrl);
-    this.storyboard.set(current.storyboard || []);
-
-    this.startVideoPolling(current.conceptTag);
+    this.slides.set(current.storyboard || []);
+    // Start cleanly on Step 1 (Listen & Learn) if storyboard exists, or Step 2 otherwise
+    this.activeStage.set((current.storyboard || []).length > 0 ? 'learn' : 'practice');
   }
 
   ngOnDestroy(): void {
-    this.stopVideoPolling();
-    this.stopSpeech();
+    this.stopLessonAudio();
   }
 
-  private startVideoPolling(conceptTag: string): void {
-    this.stopVideoPolling();
-
-    // Poll GET /api/concepts/:conceptTag/video immediately and then every 4 seconds
-    this.pollingSub = interval(4000)
-      .pipe(
-        startWith(0),
-        switchMap(() =>
-          this.homeworkService.pollConceptVideo(conceptTag).pipe(
-            catchError(() => of(null))
-          )
-        ),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((res: ConceptVideoResponse | null) => {
-        if (!res) return;
-        this.pollCount.update((c) => c + 1);
-        this.videoStatus.set(res.videoStatus);
-        this.videoUrl.set(res.videoUrl);
-        this.videoFileExists.set(Boolean(res.fileExists));
-        this.videoDuration.set(res.durationSeconds);
-        this.videoError.set(res.lastError);
-        if (Array.isArray(res.storyboard) && res.storyboard.length > 0) {
-          this.storyboard.set(res.storyboard);
-        }
-
-        if (res.videoStatus === 'ready' || res.videoStatus === 'failed') {
-          this.stopVideoPolling();
-        }
-      });
+  setStage(stage: 'learn' | 'practice'): void {
+    if (stage !== 'learn') {
+      this.stopLessonAudio();
+    }
+    this.activeStage.set(stage);
   }
 
-  private stopVideoPolling(): void {
-    if (this.pollingSub) {
-      this.pollingSub.unsubscribe();
-      this.pollingSub = null;
+  // --- Animated Audio Chalkboard Controls ---
+  playFullLessonFrom(startIndex = this.currentSlideIndex()): void {
+    const list = this.slides();
+    if (list.length === 0) return;
+
+    const safeIndex = Math.max(0, Math.min(list.length - 1, startIndex));
+    this.currentSlideIndex.set(safeIndex);
+    this.isPlayingLesson.set(true);
+    this.playSlideAt(safeIndex);
+  }
+
+  private playSlideAt(index: number): void {
+    const list = this.slides();
+    const slide = list[index];
+    if (!slide || !this.isPlayingLesson()) {
+      this.isPlayingLesson.set(false);
+      return;
+    }
+
+    this.currentSlideIndex.set(index);
+    const rate = this.slowLessonVoice() ? 0.84 : 0.95;
+
+    this.voiceService.speak(
+      slide.narration,
+      () => {
+        if (!this.isPlayingLesson()) return;
+        const nextIdx = index + 1;
+        if (nextIdx < list.length) {
+          setTimeout(() => {
+            if (this.isPlayingLesson()) {
+              this.playSlideAt(nextIdx);
+            }
+          }, 450);
+        } else {
+          this.isPlayingLesson.set(false);
+        }
+      },
+      { style: 'teacher', playbackRate: rate }
+    );
+  }
+
+  stopLessonAudio(): void {
+    this.isPlayingLesson.set(false);
+    this.voiceService.stop();
+  }
+
+  goToSlide(index: number): void {
+    const list = this.slides();
+    if (index < 0 || index >= list.length) return;
+    const wasPlaying = this.isPlayingLesson();
+    this.stopLessonAudio();
+    this.currentSlideIndex.set(index);
+    if (wasPlaying) {
+      this.playFullLessonFrom(index);
     }
   }
 
+  toggleSlowLessonVoice(): void {
+    const next = !this.slowLessonVoice();
+    this.slowLessonVoice.set(next);
+    if (this.voiceService.isSpeaking()) {
+      this.voiceService.setPlaybackRate(next ? 0.84 : 0.95);
+    }
+  }
+
+  // --- Twin Problem Practice Handlers ---
   chooseAnswer(choice: string): void {
     const current = this.session();
     if (!current || this.isCorrect()) return;
@@ -145,7 +178,7 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
       this.claimSessionStars(current.sessionId, choice);
     } else {
       this.wrongAttemptMessage.set(
-        `Nice try! "${choice}" is not quite right yet. Peek at a Socratic hint below and try another choice!`
+        `Nice try! "${choice}" is not quite right yet. Tap "Need a Hint?" or "Open Helper Tool" below and try another choice!`
       );
       if (this.revealedHintCount() === 0 && current.socraticHints.length > 0) {
         this.revealedHintCount.set(1);
@@ -159,6 +192,28 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     if (this.revealedHintCount() < current.socraticHints.length) {
       this.revealedHintCount.update((n) => n + 1);
     }
+  }
+
+  toggleHelperTool(): void {
+    this.showHelperTool.update((v) => !v);
+  }
+
+  openTeacherLesson(): void {
+    const current = this.session();
+    if (!current) return;
+    this.stopLessonAudio();
+    this.teacherExplainer.openLesson({
+      studentId: this.activeStudent().id,
+      mode: 'math_concept',
+      topicTitle: current.conceptTitle,
+      contextText: `${current.conceptSummary} | Sample task: ${current.twinProblem.question}`,
+      gradeLevel: current.gradeLevel,
+    });
+  }
+
+  speakText(text: string): void {
+    this.isPlayingLesson.set(false);
+    this.voiceService.speak(text, undefined, { style: 'teacher' });
   }
 
   private claimSessionStars(sessionId: number, answer: string): void {
@@ -180,37 +235,6 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
           this.completionError.set('Awesome answer! (Could not sync stars to server right now.)');
         },
       });
-  }
-
-  openTeacherLesson(): void {
-    const current = this.session();
-    if (!current) return;
-    this.teacherExplainer.openLesson({
-      studentId: this.activeStudent().id,
-      mode: 'math_concept',
-      topicTitle: current.conceptTitle,
-      contextText: `${current.conceptSummary} | Sample task: ${current.twinProblem.question}`,
-      gradeLevel: current.gradeLevel,
-    });
-  }
-
-  speakText(text: string): void {
-    this.speakingSceneIndex.set(null);
-    this.voiceService.speak(text);
-  }
-
-  readSceneAloud(scene: FlowStoryboardScene, index: number): void {
-    this.speakingSceneIndex.set(index);
-    this.voiceService.speak(scene.narration, () => {
-      if (this.speakingSceneIndex() === index) {
-        this.speakingSceneIndex.set(null);
-      }
-    });
-  }
-
-  stopSpeech(): void {
-    this.voiceService.stop();
-    this.speakingSceneIndex.set(null);
   }
 
   gradeLabel(level: number): string {

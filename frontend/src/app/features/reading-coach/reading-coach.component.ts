@@ -15,6 +15,7 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { ReadingService } from '../../core/services/reading.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
+import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/prize-tracker-banner.component';
 
 const LOCAL_FALLBACK_PASSAGES: ReadingPassage[] = [
   {
@@ -28,7 +29,7 @@ const LOCAL_FALLBACK_PASSAGES: ReadingPassage[] = [
 @Component({
   selector: 'app-reading-coach',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PrizeTrackerBannerComponent],
   templateUrl: './reading-coach.component.html',
   styleUrl: './reading-coach.component.css',
 })

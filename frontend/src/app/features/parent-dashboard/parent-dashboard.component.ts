@@ -2,11 +2,15 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  ChallengeGoalType,
+  ChallengePrizeOption,
+  FamilyChallenge,
   ParentDashboardAnalytics,
   PhonicsGapItem,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
 import { AuthService } from '../../core/services/auth.service';
+import { ChallengesService } from '../../core/services/challenges.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 
 @Component({
@@ -19,11 +23,13 @@ import { DashboardService } from '../../core/services/dashboard.service';
 export class ParentDashboardComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly dashboardService = inject(DashboardService);
+  readonly challengesService = inject(ChallengesService);
 
   readonly parent = this.authService.parent;
   readonly isUnlocked = this.authService.parentPinUnlocked;
   readonly students = this.dashboardService.students;
   readonly activeStudent = this.dashboardService.activeStudent;
+  readonly challenges = this.challengesService.challenges;
 
   // 4-Digit PIN Gate state
   readonly pinDigits = signal<string>('');
@@ -51,6 +57,32 @@ export class ParentDashboardComponent implements OnInit {
   readonly newChildColor = signal<string>('#0F766E');
   readonly isSavingChild = signal<boolean>(false);
 
+  // Family Prize Challenge Builder state
+  readonly showChallengeForm = signal<boolean>(false);
+  readonly challengeTitle = signal<string>('3-Day Super Reader Challenge');
+  readonly challengeGoalType = signal<ChallengeGoalType>('reading_streak_accuracy');
+  readonly challengeTargetCount = signal<number>(3);
+  readonly challengeMinAccuracy = signal<number>(90);
+  readonly customPrizeInput = signal<string>('');
+  readonly isSavingChallenge = signal<boolean>(false);
+  readonly challengeNotice = signal<string | null>(null);
+
+  readonly presetPrizes: ChallengePrizeOption[] = [
+    { id: 'movie', label: 'Movie Night', emoji: '🎬' },
+    { id: 'pizza', label: 'Pizza Night', emoji: '🍕' },
+    { id: 'waterpark', label: 'Waterpark Trip', emoji: '🏊' },
+    { id: 'icecream', label: 'Ice Cream Outing', emoji: '🍦' },
+    { id: 'games', label: 'Extra Game Time', emoji: '🎮' },
+    { id: 'park', label: 'Park Adventure', emoji: '🎢' },
+    { id: 'book', label: 'Pick a New Book', emoji: '📚' },
+  ];
+
+  readonly selectedPrizeOptions = signal<ChallengePrizeOption[]>([
+    { id: 'movie', label: 'Movie Night', emoji: '🎬' },
+    { id: 'pizza', label: 'Pizza Night', emoji: '🍕' },
+    { id: 'waterpark', label: 'Waterpark Trip', emoji: '🏊' },
+  ]);
+
   readonly avatarChoices = ['🦊', '🦉', '🐻', '🐼', '🦁', '🦄', '🐸', '🚀'];
   readonly colorChoices = ['#2563EB', '#0F766E', '#D97706', '#BE123C', '#7C3AED', '#15803D'];
   readonly grades = [
@@ -69,6 +101,7 @@ export class ParentDashboardComponent implements OnInit {
       const current = this.activeStudent();
       if (unlocked && current?.id > 0) {
         this.loadAnalytics(current.id);
+        this.challengesService.loadChallenges(current.id).subscribe();
       }
     });
   }
@@ -237,6 +270,124 @@ export class ParentDashboardComponent implements OnInit {
       },
       error: () => {
         this.errorMessage.set('Could not update phonics status right now.');
+      },
+    });
+  }
+
+  // --- Family Prize Challenges Handlers ---
+  applyChallengeTemplate(
+    template: 'reading_3d' | 'stars_30' | 'math_5' | 'quests_4'
+  ): void {
+    this.showChallengeForm.set(true);
+    this.challengeNotice.set(null);
+    if (template === 'reading_3d') {
+      this.challengeTitle.set('3-Day Super Reader Challenge');
+      this.challengeGoalType.set('reading_streak_accuracy');
+      this.challengeTargetCount.set(3);
+      this.challengeMinAccuracy.set(90);
+    } else if (template === 'stars_30') {
+      this.challengeTitle.set('Earn 30 Points for Your Dream Prize!');
+      this.challengeGoalType.set('stars_target');
+      this.challengeTargetCount.set(30);
+    } else if (template === 'math_5') {
+      this.challengeTitle.set('Solve 5 Math Twin Problems');
+      this.challengeGoalType.set('math_sessions');
+      this.challengeTargetCount.set(5);
+    } else {
+      this.challengeTitle.set('Complete 4 Daily Skill Quests');
+      this.challengeGoalType.set('quests_completed');
+      this.challengeTargetCount.set(4);
+    }
+  }
+
+  isPrizeOptionSelected(label: string): boolean {
+    return this.selectedPrizeOptions().some(
+      (p) => p.label.toLowerCase() === label.toLowerCase()
+    );
+  }
+
+  togglePrizeOption(option: ChallengePrizeOption): void {
+    if (this.isPrizeOptionSelected(option.label)) {
+      this.selectedPrizeOptions.update((list) =>
+        list.filter((p) => p.label.toLowerCase() !== option.label.toLowerCase())
+      );
+    } else {
+      this.selectedPrizeOptions.update((list) => [...list, option]);
+    }
+  }
+
+  addCustomPrizeOption(): void {
+    const label = this.customPrizeInput().trim();
+    if (!label) return;
+    if (!this.isPrizeOptionSelected(label)) {
+      this.selectedPrizeOptions.update((list) => [
+        ...list,
+        { id: `custom-${Date.now()}`, label, emoji: '🎁' },
+      ]);
+    }
+    this.customPrizeInput.set('');
+  }
+
+  createChallenge(): void {
+    const student = this.activeStudent();
+    const title = this.challengeTitle().trim();
+    const options = this.selectedPrizeOptions();
+
+    this.errorMessage.set(null);
+    this.challengeNotice.set(null);
+
+    if (!student?.id) return;
+    if (!title) {
+      this.errorMessage.set('Please enter a title for the challenge.');
+      return;
+    }
+    if (options.length === 0) {
+      this.errorMessage.set('Please pick or add at least 1 prize option for your child.');
+      return;
+    }
+
+    this.isSavingChallenge.set(true);
+    this.challengesService
+      .createChallenge(student.id, {
+        title,
+        goalType: this.challengeGoalType(),
+        targetCount: Math.max(1, Number(this.challengeTargetCount() || 1)),
+        minAccuracyPct:
+          this.challengeGoalType() === 'reading_streak_accuracy'
+            ? Math.max(50, Math.min(100, Number(this.challengeMinAccuracy() || 90)))
+            : null,
+        prizeOptions: options,
+      })
+      .subscribe({
+        next: () => {
+          this.isSavingChallenge.set(false);
+          this.showChallengeForm.set(false);
+          this.challengeNotice.set(
+            `🎯 Challenge created for ${student.name}! They can now pick their favorite prize and track progress!`
+          );
+        },
+        error: (err) => {
+          this.isSavingChallenge.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not create challenge right now.');
+        },
+      });
+  }
+
+  markChallengeDelivered(ch: FamilyChallenge): void {
+    this.challengesService.deliverPrize(ch.id).subscribe({
+      next: () => {
+        this.challengeNotice.set(`✅ Marked "${ch.selectedPrizeLabel || ch.title}" as delivered!`);
+      },
+      error: () => {
+        this.errorMessage.set('Could not mark prize as delivered.');
+      },
+    });
+  }
+
+  deleteChallenge(ch: FamilyChallenge): void {
+    this.challengesService.deleteChallenge(ch.id).subscribe({
+      error: () => {
+        this.errorMessage.set('Could not delete challenge.');
       },
     });
   }

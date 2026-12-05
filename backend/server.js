@@ -7,6 +7,7 @@ import express from 'express';
 import { testDbConnection } from './config/mysql.js';
 import { requireAuth } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
+import challengesRouter from './routes/challenges.js';
 import conceptsRouter from './routes/concepts.js';
 import dashboardRouter from './routes/dashboard.js';
 import homeworkRouter from './routes/homework.js';
@@ -94,6 +95,7 @@ app.use('/api/reading', readingRouter);
 app.use('/api/dashboard', requireAuth, dashboardRouter);
 app.use('/api/quests', requireAuth, questsRouter);
 app.use('/api/rewards', requireAuth, rewardsRouter);
+app.use('/api/challenges', requireAuth, challengesRouter);
 app.use('/api/tts', requireAuth, ttsRouter);
 app.use('/api/tutor', requireAuth, tutorRouter);
 

@@ -1,0 +1,165 @@
+.prize-banner {
+  background: linear-gradient(135deg, #fffbeb 0%, #eff6ff 100%);
+  border: 3px solid #fcd34d;
+  padding: 18px 20px;
+}
+
+.prize-banner.compact-mode {
+  padding: 14px 18px;
+}
+
+.prize-banner.ready-state {
+  background: linear-gradient(135deg, #fef08a 0%, #dcfce7 100%);
+  border-color: #22c55e;
+}
+
+.prize-banner.claimed-state {
+  background: linear-gradient(135deg, #dcfce7 0%, #f0fdfa 100%);
+  border-color: #16a34a;
+}
+
+.pick-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pick-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.muted {
+  color: var(--ink-secondary);
+  font-weight: 700;
+}
+
+.prize-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.prize-option-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  border: 2px solid #93c5fd;
+  border-bottom-width: 4px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.prize-option-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.prize-option-btn.selected {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: #14532d;
+}
+
+.prize-opt-emoji {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.tracker-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.prize-badge-box {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 3px solid #fcd34d;
+  display: grid;
+  place-items: center;
+  font-size: 2.1rem;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.16);
+}
+
+.tracker-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tracker-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tracker-top h3 {
+  margin-top: 4px;
+}
+
+.btn-sm {
+  min-height: 48px;
+  padding: 8px 14px;
+  font-size: 0.92rem;
+}
+
+.bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.prize-track {
+  flex: 1;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.85);
+  border: 2px solid #cbd5e1;
+  overflow: hidden;
+}
+
+.prize-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #2563eb 0%, #16a34a 100%);
+  transition: width 0.35s ease;
+}
+
+.pct-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--primary-hover);
+  min-width: 44px;
+  text-align: right;
+}
+
+.countdown-line {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 560px) {
+  .tracker-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

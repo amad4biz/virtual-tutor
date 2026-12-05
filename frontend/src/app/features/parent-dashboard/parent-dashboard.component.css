@@ -450,6 +450,117 @@
   border: 2px solid var(--border);
 }
 
+.challenges-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-color: #fcd34d;
+  background: linear-gradient(180deg, #fffdf7 0%, #ffffff 100%);
+}
+
+.challenge-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  border: 2px solid #93c5fd;
+}
+
+.template-row,
+.prizes-picker-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.template-chips,
+.prize-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.template-chip,
+.prize-toggle-chip {
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.template-chip:hover,
+.prize-toggle-chip:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.prize-toggle-chip.selected {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: #14532d;
+}
+
+.custom-prize-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.custom-prize-row input {
+  flex: 1 1 240px;
+}
+
+.challenge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.challenge-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 2px solid var(--border);
+}
+
+.challenge-row.claimed-highlight {
+  background: #fefce8;
+  border-color: #f59e0b;
+}
+
+.challenge-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.challenge-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-sm {
+  min-height: 48px;
+  padding: 8px 14px;
+  font-size: 0.92rem;
+}
+
 .parent-badges-wrap {
   display: flex;
   flex-wrap: wrap;

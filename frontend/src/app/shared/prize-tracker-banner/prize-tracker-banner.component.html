@@ -1,0 +1,96 @@
+@if (challenge(); as ch) {
+  <section
+    class="prize-banner card"
+    [class.compact-mode]="compact()"
+    [class.ready-state]="ch.status === 'ready_to_claim'"
+    [class.claimed-state]="ch.status === 'claimed'"
+  >
+    <!-- Case 1: Child needs to pick their favorite approved prize (or clicked Change Prize) -->
+    @if ((!ch.selectedPrizeLabel || changingPrize()) && ch.status !== 'claimed') {
+      <div class="pick-stage">
+        <div class="pick-head">
+          <span class="badge badge-gold">🎁 Parent Challenge: {{ ch.title }}</span>
+          <h3>{{ activeStudent().name }}, pick the prize you want to win!</h3>
+          <p class="muted">
+            Goal: <strong>{{ ch.progressLabel }}</strong> — tap your favorite reward below:
+          </p>
+        </div>
+
+        <div class="prize-options-grid">
+          @for (opt of ch.prizeOptions; track opt.id) {
+            <button
+              type="button"
+              class="prize-option-btn"
+              [class.selected]="ch.selectedPrizeLabel === opt.label"
+              [disabled]="busy()"
+              (click)="pickPrize(ch, opt)"
+            >
+              <span class="prize-opt-emoji">{{ opt.emoji }}</span>
+              <span>{{ opt.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+      <!-- Case 2: Prize Selected -> Live Progress Countdown -->
+      <div class="tracker-row">
+        <div class="prize-badge-box" aria-hidden="true">
+          {{ ch.selectedPrizeEmoji || '🎁' }}
+        </div>
+
+        <div class="tracker-body">
+          <div class="tracker-top">
+            <div>
+              <span class="badge badge-gold">🎯 {{ ch.title }}</span>
+              <h3>
+                Prize: {{ ch.selectedPrizeEmoji }} {{ ch.selectedPrizeLabel }}
+              </h3>
+            </div>
+
+            <div class="tracker-actions">
+              @if (ch.status === 'ready_to_claim') {
+                <button
+                  type="button"
+                  class="btn btn-success btn-lg"
+                  [disabled]="busy()"
+                  (click)="claimPrize(ch)"
+                >
+                  🎉 Claim My Prize!
+                </button>
+              } @else if (ch.status === 'claimed') {
+                <span class="badge badge-green">🏆 Prize Won! Ask a parent to celebrate!</span>
+              } @else if (ch.prizeOptions.length > 1) {
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  (click)="changingPrize.set(true)"
+                >
+                  🔄 Change Prize
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="bar-wrap">
+            <div class="prize-track">
+              <div class="prize-fill" [style.width.%]="ch.progressPct"></div>
+            </div>
+            <span class="pct-label">{{ ch.progressPct }}%</span>
+          </div>
+
+          <p class="countdown-line">
+            @if (ch.status === 'ready_to_claim') {
+              🎉 <strong>Goal reached ({{ ch.progressLabel }})!</strong> Tap Claim My Prize!
+            } @else if (ch.status === 'claimed') {
+              ⭐ You finished <strong>{{ ch.progressLabel }}</strong> — waiting for your parent high-five!
+            } @else {
+              <strong>{{ ch.progressLabel }}</strong> — only
+              <strong>{{ ch.remainingValue }} more {{ ch.unitLabel }}</strong> to earn
+              {{ ch.selectedPrizeEmoji }} {{ ch.selectedPrizeLabel }}!
+            }
+          </p>
+        </div>
+      </div>
+    }
+  </section>
+}

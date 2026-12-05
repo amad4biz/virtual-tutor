@@ -1,50 +1,59 @@
 <section class="workspace-card card">
   <div class="workspace-head">
     <div>
-      <h2>🧰 Interactive Math Toolbox</h2>
-      <p class="muted">Draw it out or build a model to check your thinking!</p>
+      <h3>{{ activeToolMeta().title }}</h3>
+      <p class="muted">{{ activeToolMeta().guide }}</p>
     </div>
+    <button
+      type="button"
+      class="btn btn-outline btn-tool"
+      (click)="showToolSwitcher.set(!showToolSwitcher())"
+    >
+      🔄 {{ showToolSwitcher() ? 'Hide Tools' : 'Switch Tool' }}
+    </button>
   </div>
 
-  <!-- Adaptive Manipulative Selector -->
-  <div class="tool-tabs" role="tablist" aria-label="Math Manipulative Tools">
-    <button
-      type="button"
-      role="tab"
-      class="tool-tab"
-      [class.active]="activeTab() === 'scratchpad'"
-      (click)="selectTab('scratchpad')"
-    >
-      ✏️ Scratchpad
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class="tool-tab"
-      [class.active]="activeTab() === 'tenframes'"
-      (click)="selectTab('tenframes')"
-    >
-      🔴 Ten-Frames
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class="tool-tab"
-      [class.active]="activeTab() === 'array'"
-      (click)="selectTab('array')"
-    >
-      ⭐ Array Grid
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class="tool-tab"
-      [class.active]="activeTab() === 'fractions'"
-      (click)="selectTab('fractions')"
-    >
-      🍕 Fraction Bars
-    </button>
-  </div>
+  <!-- Optional Tool Switcher (Hidden by default to reduce cognitive load) -->
+  @if (showToolSwitcher()) {
+    <div class="tool-tabs" role="tablist" aria-label="Switch Math Helper Tool">
+      <button
+        type="button"
+        role="tab"
+        class="tool-tab"
+        [class.active]="activeTab() === 'scratchpad'"
+        (click)="selectTab('scratchpad')"
+      >
+        ✏️ Draw Pad
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tool-tab"
+        [class.active]="activeTab() === 'tenframes'"
+        (click)="selectTab('tenframes')"
+      >
+        🔴 Ten-Frames
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tool-tab"
+        [class.active]="activeTab() === 'array'"
+        (click)="selectTab('array')"
+      >
+        ⭐ Array Grid
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tool-tab"
+        [class.active]="activeTab() === 'fractions'"
+        (click)="selectTab('fractions')"
+      >
+        🍕 Fraction Bars
+      </button>
+    </div>
+  }
 
   <!-- 1. Touch Scratchpad Canvas -->
   @if (activeTab() === 'scratchpad') {

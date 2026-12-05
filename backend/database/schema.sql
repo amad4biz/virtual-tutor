@@ -215,6 +215,31 @@ CREATE TABLE IF NOT EXISTS reading_passages (
   CONSTRAINT fk_passage_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ----------------------------------------------------------------------------
+-- 12. Family Prize Challenges (Parent-Set Goals + Kid-Picked Real-World Prizes)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS family_challenges (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  parent_id INT UNSIGNED NOT NULL,
+  student_id INT UNSIGNED NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  goal_type ENUM('stars_target', 'reading_streak_accuracy', 'math_sessions', 'quests_completed') NOT NULL,
+  target_count INT UNSIGNED NOT NULL DEFAULT 3,
+  min_accuracy_pct TINYINT UNSIGNED NULL COMMENT 'Optional reading accuracy threshold e.g. 90',
+  baseline_stars INT UNSIGNED NOT NULL DEFAULT 0,
+  prize_options_json JSON NOT NULL,
+  selected_prize_label VARCHAR(160) NULL,
+  selected_prize_emoji VARCHAR(16) NULL,
+  status ENUM('active', 'ready_to_claim', 'claimed', 'delivered') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  claimed_at TIMESTAMP NULL,
+  delivered_at TIMESTAMP NULL,
+  PRIMARY KEY (id),
+  KEY idx_challenges_student_status (student_id, status),
+  CONSTRAINT fk_challenge_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE,
+  CONSTRAINT fk_challenge_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- SEED DATA: 1 Parent, 1 Grade 3 Student ("Maya"), 2 Cached Concepts
 -- ============================================================================

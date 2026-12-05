@@ -5,11 +5,12 @@ import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { RewardsService } from '../../core/services/rewards.service';
 import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component';
+import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/prize-tracker-banner.component';
 
 @Component({
   selector: 'app-rewards-hub',
   standalone: true,
-  imports: [CommonModule, OwlMascotComponent],
+  imports: [CommonModule, OwlMascotComponent, PrizeTrackerBannerComponent],
   templateUrl: './rewards-hub.component.html',
   styleUrl: './rewards-hub.component.css',
 })

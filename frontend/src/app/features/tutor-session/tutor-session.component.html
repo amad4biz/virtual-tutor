@@ -4,285 +4,292 @@
       <div class="empty-icon" aria-hidden="true">🦉</div>
       <h1>No Active Math Session Yet</h1>
       <p>
-        Snap a photo of your math homework or pick a cached skill to start practicing with
+        Snap a photo of your math homework or pick a skill at your grade level to learn with
         Professor Owl!
       </p>
-      <a class="btn btn-primary btn-lg" routerLink="/math">📷 Snap a Math Problem</a>
+      <a class="btn btn-primary btn-lg" routerLink="/math">📷 Go to Math Helper</a>
     </div>
   } @else {
-    <!-- Top Concept Banner -->
-    <div class="card concept-banner">
-      <div class="banner-top">
-        <div class="banner-badges">
-          <span class="badge badge-blue">{{ gradeLabel(session()!.gradeLevel) }}</span>
-          <span class="badge badge-teal">{{ session()!.subject }}</span>
-        </div>
-        <a class="btn btn-outline" routerLink="/math">📷 New Problem</a>
-      </div>
-
-      <h1>{{ session()!.conceptTitle }}</h1>
-      <p class="concept-desc">{{ session()!.conceptSummary }}</p>
-
-      <div class="owl-speech">
-        <span class="owl-avatar" aria-hidden="true">🦉</span>
-        <p>{{ session()!.encouragement }}</p>
+    <!-- Calm Top Navigation Strip -->
+    <div class="session-topbar">
+      <a class="btn btn-outline btn-back" routerLink="/math">← Math Helper</a>
+      <div class="session-title-meta">
+        <span class="badge badge-blue">{{ gradeLabel(session()!.gradeLevel) }}</span>
+        <h1>{{ session()!.conceptTitle }}</h1>
       </div>
     </div>
 
-    <!-- Main Two-Column Grid on Tablet/Desktop -->
-    <div class="session-grid">
-      <!-- Column 1: Instant Twin Problem Quiz + Socratic Hints -->
-      <div class="column-stack">
-        <article class="card twin-card">
-          <div class="card-heading">
-            <div class="heading-row">
-              <span class="badge badge-gold">✨ Step 1: Solve the Twin Problem</span>
-              <div class="heading-actions">
-                <button
-                  type="button"
-                  class="btn btn-gold btn-sm"
-                  (click)="openTeacherLesson()"
-                >
-                  🎓 Teach Me First!
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  (click)="speakText(session()!.twinProblem.question)"
-                >
-                  🔊 Read Problem
-                </button>
-              </div>
-            </div>
-            <p class="small-note">
-              Same math skill, brand-new numbers — practice here first, then conquer your worksheet!
-            </p>
-          </div>
+    <!-- Clean 2-Step Mode Switcher (One Focus at a Time) -->
+    @if (slides().length > 0) {
+      <div class="stage-tabs" role="tablist" aria-label="Learning Steps">
+        <button
+          type="button"
+          role="tab"
+          class="stage-tab"
+          [class.active]="activeStage() === 'learn'"
+          [attr.aria-selected]="activeStage() === 'learn'"
+          (click)="setStage('learn')"
+        >
+          🎧 1. Listen &amp; Learn
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="stage-tab"
+          [class.active]="activeStage() === 'practice'"
+          [attr.aria-selected]="activeStage() === 'practice'"
+          (click)="setStage('practice')"
+        >
+          ✏️ 2. Practice Problem
+        </button>
+      </div>
+    }
 
-          <h2 class="twin-question">{{ session()!.twinProblem.question }}</h2>
-
-          @if (session()!.twinProblem.visualModelText) {
-            <pre class="visual-model" aria-label="Visual math model">{{
-              session()!.twinProblem.visualModelText
-            }}</pre>
-          }
-
-          <div class="choices-grid" role="group" aria-label="Answer choices">
-            @for (choice of session()!.twinProblem.choices; track choice; let idx = $index) {
+    <!-- ==================================================================== -->
+    <!-- STEP 1: INSTANT ANIMATED AUDIO CHALKBOARD (1 Calm Slide at a Time)   -->
+    <!-- ==================================================================== -->
+    @if (activeStage() === 'learn' && currentSlide()) {
+      <article class="card chalkboard-card">
+        <div class="chalkboard-progress">
+          <span class="badge badge-gold">
+            Step {{ currentSlideIndex() + 1 }} of {{ slides().length }}
+          </span>
+          <div class="slide-dots" aria-hidden="true">
+            @for (slide of slides(); track slide.sceneNumber; let i = $index) {
               <button
                 type="button"
-                class="choice-btn"
-                [class.selected]="selectedChoice() === choice"
-                [class.correct]="isCorrect() && choice === session()!.twinProblem.correctChoice"
-                [class.wrong]="
-                  !isCorrect() &&
-                  selectedChoice() === choice &&
-                  choice !== session()!.twinProblem.correctChoice
-                "
-                [disabled]="isCorrect()"
-                (click)="chooseAnswer(choice)"
-              >
-                <span class="choice-letter">{{ ['A', 'B', 'C', 'D'][idx] || idx + 1 }}</span>
-                <span class="choice-label">{{ choice }}</span>
-              </button>
+                class="slide-dot"
+                [class.active]="i === currentSlideIndex()"
+                [class.done]="i < currentSlideIndex()"
+                [attr.aria-label]="'Go to step ' + (i + 1)"
+                (click)="goToSlide(i)"
+              ></button>
             }
           </div>
+        </div>
 
-          @if (wrongAttemptMessage()) {
-            <div class="alert alert-info" role="status">
-              <span aria-hidden="true">💡</span>
-              <span>{{ wrongAttemptMessage() }}</span>
-            </div>
-          }
-
-          @if (isCorrect()) {
-            <div class="celebration-box" role="status">
-              <div class="celebration-top">
-                <span class="celebration-stars" aria-hidden="true">🎉 ⭐ 🏆</span>
-                <h3>Hoo-hoo! You nailed it, {{ activeStudent().name }}!</h3>
-              </div>
-              <p>{{ session()!.twinProblem.celebrationExplanation }}</p>
-
-              @if (starsEarned() !== null) {
-                <div class="earned-pill">+{{ starsEarned() }} Stars Added to Your Jar! ⭐</div>
-              } @else if (savingCompletion()) {
-                <div class="earned-pill">Saving your star reward...</div>
-              }
-
-              @if (newlyUnlockedBadges().length > 0) {
-                <div class="badge-unlock-strip">
-                  @for (b of newlyUnlockedBadges(); track b.badgeKey) {
-                    <span class="badge badge-blue">
-                      {{ b.iconEmoji }} New Badge: {{ b.title }}!
-                    </span>
-                  }
-                </div>
-              }
-
-              @if (completionError()) {
-                <p class="small-note">{{ completionError() }}</p>
-              }
-
-              <p class="transfer-tip">
-                📝 <strong>Now try your own homework sheet</strong> using the exact same steps!
-              </p>
-            </div>
-          }
-        </article>
-
-        <!-- Progressive Socratic Hints -->
-        <article class="card hints-card">
-          <div class="hints-header">
-            <div>
-              <h2>🧭 Socratic Hints ({{ revealedHintCount() }}/{{ session()!.socraticHints.length }})</h2>
-              <p class="small-note">Unlock one guiding step at a time whenever you want a nudge.</p>
-            </div>
-            @if (hasMoreHints()) {
-              <button type="button" class="btn btn-gold" (click)="revealNextHint()">
-                💡 Reveal Hint #{{ revealedHintCount() + 1 }}
-              </button>
-            }
+        <!-- Classroom Chalkboard Visual Stage -->
+        <div class="chalkboard-stage">
+          <div class="chalk-owl" [class.speaking]="voiceService.isSpeaking()">
+            <app-owl-mascot
+              [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+              [size]="78"
+            />
           </div>
+          <div class="chalk-text-board">
+            <span class="chalk-label">Professor Owl’s Board</span>
+            <div class="chalk-equation">{{ currentSlide()!.onScreenText }}</div>
+          </div>
+        </div>
 
-          @if (visibleHints().length === 0) {
-            <div class="hint-placeholder">
-              Try solving the Twin Problem on your own first — or tap
-              <strong>Reveal Hint #1</strong> anytime!
-            </div>
+        <!-- Spoken Teacher Caption (Large & Easy to Read) -->
+        <p class="slide-narration">“{{ currentSlide()!.narration }}”</p>
+
+        <!-- Simple Audio & Slide Controls -->
+        <div class="lesson-controls">
+          @if (isPlayingLesson() || voiceService.isSpeaking()) {
+            <button type="button" class="btn btn-danger btn-lg" (click)="stopLessonAudio()">
+              ⏹️ Pause Lesson
+            </button>
           } @else {
-            <div class="hint-list">
-              @for (hint of visibleHints(); track hint.stepNumber) {
-                <div class="hint-item">
-                  <div class="hint-step-num">Step {{ hint.stepNumber }}</div>
-                  <div class="hint-body">
-                    <div class="heading-row">
-                      <h3>{{ hint.title }}</h3>
-                      <button
-                        type="button"
-                        class="btn btn-outline btn-sm"
-                        (click)="speakText(hint.hintText + ' ' + hint.guidingQuestion)"
-                      >
-                        🔊 Listen
-                      </button>
-                    </div>
-                    <p>{{ hint.hintText }}</p>
-                    <p class="hint-question">❓ {{ hint.guidingQuestion }}</p>
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </article>
-
-        <!-- Interactive K-6 Math Whiteboard & Manipulatives -->
-        <app-math-workspace [gradeLevel]="session()!.gradeLevel" />
-      </div>
-
-      <!-- Column 2: Professor Owl Video Explainer (4s Polling) & Flow Storyboard -->
-      <div class="column-stack">
-        <article class="card video-card">
-          <div class="video-header">
-            <h2>🎬 Professor Owl Whiteboard Explainer</h2>
-            <span
-              class="badge"
-              [class.badge-green]="videoStatus() === 'ready'"
-              [class.badge-gold]="videoStatus() === 'queued' || videoStatus() === 'processing'"
-              [class.badge-coral]="videoStatus() === 'failed'"
+            <button
+              type="button"
+              class="btn btn-primary btn-lg"
+              (click)="playFullLessonFrom(currentSlideIndex())"
             >
-              @if (videoStatus() === 'ready') {
-                ✅ Ready
-              } @else if (videoStatus() === 'processing') {
-                🎞️ Stitching Video...
-              } @else if (videoStatus() === 'queued') {
-                ⏳ Queued (checking every 4s)
-              } @else {
-                ⚠️ Render Paused
-              }
-            </span>
-          </div>
-
-          @if (videoStatus() === 'ready' && videoUrl() && videoFileExists()) {
-            <div class="video-frame">
-              <video
-                [src]="videoUrl()!"
-                controls
-                playsinline
-                preload="metadata"
-              ></video>
-            </div>
-            @if (videoDuration()) {
-              <p class="small-note">
-                ⏱️ Duration: {{ videoDuration() | number: '1.0-1' }} seconds • Google Flow
-                <code>&#64;WhiteboardStyle</code> + ElevenLabs narration
-              </p>
-            }
-          } @else if (videoStatus() === 'queued' || videoStatus() === 'processing') {
-            <div class="video-rendering-box">
-              <div class="spinner-owl" aria-hidden="true">🦉🎬</div>
-              <h3>Professor Owl is filming your whiteboard clip!</h3>
-              <p>
-                Our media worker is stitching 8-second <code>&#64;WhiteboardStyle</code> &amp;
-                <code>&#64;TutorOwl</code> scenes with voice narration. Automatically checking every
-                <strong>4 seconds</strong> (checks: {{ pollCount() }}).
-              </p>
-              <p class="small-note">
-                You can solve the Twin Problem and read the storyboard below while it finishes!
-              </p>
-            </div>
-          } @else if (videoStatus() === 'failed') {
-            <div class="alert alert-error">
-              <span aria-hidden="true">⚠️</span>
-              <div>
-                <strong>Video rendering paused:</strong>
-                {{ videoError() || 'Check Redis, FFmpeg, and ELEVENLABS_API_KEY in your media worker.' }}
-              </div>
-            </div>
-          } @else {
-            <div class="alert alert-info">
-              <span aria-hidden="true">🎞️</span>
-              <div>
-                <strong>Interactive Storyboard Ready!</strong>
-                Tap <em>Listen</em> on any scene below to hear Professor Owl explain step by step.
-                Once the media worker renders <code>{{ videoUrl() }}</code>, the MP4 video appears right here!
-              </div>
-            </div>
+              ▶ Play Audio Lesson
+            </button>
           }
 
-          <!-- Google Flow Storyboard Scenes -->
-          @if (storyboard().length > 0) {
-            <div class="storyboard-section">
-              <h3>📋 Whiteboard Storyboard ({{ storyboard().length }} Scenes)</h3>
-              <div class="scene-list">
-                @for (scene of storyboard(); track scene.sceneNumber; let i = $index) {
-                  <div class="scene-card">
-                    <div class="scene-head">
-                      <span class="badge badge-blue">Scene {{ scene.sceneNumber }}</span>
-                      <span class="board-chalk">{{ scene.onScreenText }}</span>
-                    </div>
-                    <p class="scene-narration">“{{ scene.narration }}”</p>
-                    <div class="scene-footer">
-                      <span class="clip-tag">{{ scene.clipKey }}</span>
-                      @if (speakingSceneIndex() === i) {
-                        <button type="button" class="btn btn-outline btn-sm" (click)="stopSpeech()">
-                          ⏹️ Stop
-                        </button>
-                      } @else {
-                        <button
-                          type="button"
-                          class="btn btn-teal btn-sm"
-                          (click)="readSceneAloud(scene, i)"
-                        >
-                          🔊 Listen
-                        </button>
-                      }
-                    </div>
-                  </div>
+          <button
+            type="button"
+            class="btn btn-outline"
+            [class.slow-active]="slowLessonVoice()"
+            (click)="toggleSlowLessonVoice()"
+          >
+            🐢 {{ slowLessonVoice() ? 'Slower On' : 'Slower' }}
+          </button>
+
+          <div class="slide-nav-btns">
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="currentSlideIndex() === 0"
+              (click)="goToSlide(currentSlideIndex() - 1)"
+            >
+              ⬅️ Back
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="currentSlideIndex() >= slides().length - 1"
+              (click)="goToSlide(currentSlideIndex() + 1)"
+            >
+              Next ➡️
+            </button>
+          </div>
+        </div>
+
+        <!-- Clear Next Action -->
+        <div class="stage-cta-row">
+          <button type="button" class="btn btn-outline" (click)="openTeacherLesson()">
+            💡 Still Confused? Explain Even Simpler
+          </button>
+          <button type="button" class="btn btn-success btn-lg" (click)="setStage('practice')">
+            ✏️ Ready! Try the Practice Problem →
+          </button>
+        </div>
+      </article>
+    }
+
+    <!-- ==================================================================== -->
+    <!-- STEP 2: CALM SINGLE-FOCUS TWIN PROBLEM PRACTICE                      -->
+    <!-- ==================================================================== -->
+    @if (activeStage() === 'practice') {
+      <article class="card practice-card">
+        <div class="practice-top">
+          <span class="badge badge-gold">✏️ Practice Twin Problem</span>
+          <div class="practice-audio-btns">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              (click)="speakText(session()!.twinProblem.question)"
+            >
+              🔊 Read Problem
+            </button>
+            <button
+              type="button"
+              class="btn btn-gold btn-sm"
+              (click)="openTeacherLesson()"
+            >
+              🎓 Teach Me First
+            </button>
+          </div>
+        </div>
+
+        <h2 class="twin-question">{{ session()!.twinProblem.question }}</h2>
+
+        @if (session()!.twinProblem.visualModelText) {
+          <pre class="visual-model" aria-label="Visual math model">{{
+            session()!.twinProblem.visualModelText
+          }}</pre>
+        }
+
+        <div class="choices-grid" role="group" aria-label="Answer choices">
+          @for (choice of session()!.twinProblem.choices; track choice; let idx = $index) {
+            <button
+              type="button"
+              class="choice-btn"
+              [class.selected]="selectedChoice() === choice"
+              [class.correct]="isCorrect() && choice === session()!.twinProblem.correctChoice"
+              [class.wrong]="
+                !isCorrect() &&
+                selectedChoice() === choice &&
+                choice !== session()!.twinProblem.correctChoice
+              "
+              [disabled]="isCorrect()"
+              (click)="chooseAnswer(choice)"
+            >
+              <span class="choice-letter">{{ ['A', 'B', 'C', 'D'][idx] || idx + 1 }}</span>
+              <span class="choice-label">{{ choice }}</span>
+            </button>
+          }
+        </div>
+
+        @if (wrongAttemptMessage()) {
+          <div class="alert alert-info" role="status">
+            <span aria-hidden="true">💡</span>
+            <span>{{ wrongAttemptMessage() }}</span>
+          </div>
+        }
+
+        @if (isCorrect()) {
+          <div class="celebration-box" role="status">
+            <div class="celebration-top">
+              <span class="celebration-stars" aria-hidden="true">🎉 ⭐ 🏆</span>
+              <h3>Hoo-hoo! You nailed it, {{ activeStudent().name }}!</h3>
+            </div>
+            <p>{{ session()!.twinProblem.celebrationExplanation }}</p>
+
+            @if (starsEarned() !== null) {
+              <div class="earned-pill">+{{ starsEarned() }} Stars Added to Your Jar! ⭐</div>
+            } @else if (savingCompletion()) {
+              <div class="earned-pill">Saving your star reward...</div>
+            }
+
+            @if (newlyUnlockedBadges().length > 0) {
+              <div class="badge-unlock-strip">
+                @for (b of newlyUnlockedBadges(); track b.badgeKey) {
+                  <span class="badge badge-blue">{{ b.iconEmoji }} New Badge: {{ b.title }}!</span>
                 }
               </div>
-            </div>
+            }
+
+            @if (completionError()) {
+              <p class="small-note">{{ completionError() }}</p>
+            }
+
+            <p class="transfer-tip">
+              📝 <strong>Now try your own homework sheet</strong> using the exact same steps!
+            </p>
+          </div>
+        }
+
+        <!-- Quiet Optional Helpers Row (Collapsed Until Needed -> Low Cognitive Load) -->
+        <div class="helpers-bar">
+          @if (hasMoreHints()) {
+            <button type="button" class="btn btn-outline" (click)="revealNextHint()">
+              💡 Need a Hint? ({{ revealedHintCount() }}/{{ session()!.socraticHints.length }})
+            </button>
           }
-        </article>
-      </div>
-    </div>
+          <button
+            type="button"
+            class="btn btn-outline"
+            [class.helper-active]="showHelperTool()"
+            (click)="toggleHelperTool()"
+          >
+            🧰 {{ showHelperTool() ? 'Hide Helper Tool' : 'Open Helper Tool' }}
+          </button>
+          @if (slides().length > 0) {
+            <button type="button" class="btn btn-outline" (click)="setStage('learn')">
+              🎧 Replay Audio Lesson
+            </button>
+          }
+        </div>
+
+        <!-- Revealed Hints (Only visible after student asks for a hint) -->
+        @if (visibleHints().length > 0) {
+          <div class="hint-list">
+            @for (hint of visibleHints(); track hint.stepNumber) {
+              <div class="hint-item">
+                <div class="hint-step-num">Hint {{ hint.stepNumber }}</div>
+                <div class="hint-body">
+                  <div class="hint-top-row">
+                    <h3>{{ hint.title }}</h3>
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      (click)="speakText(hint.hintText + ' ' + hint.guidingQuestion)"
+                    >
+                      🔊 Listen
+                    </button>
+                  </div>
+                  <p>{{ hint.hintText }}</p>
+                  <p class="hint-question">❓ {{ hint.guidingQuestion }}</p>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </article>
+
+      <!-- Single Auto-Matched Helper Tool (Hidden until the student taps "Open Helper Tool") -->
+      @if (showHelperTool()) {
+        <app-math-workspace
+          [gradeLevel]="session()!.gradeLevel"
+          [conceptHint]="conceptHintKey()"
+        />
+      }
+    }
   }
 </section>

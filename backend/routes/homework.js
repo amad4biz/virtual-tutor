@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import pool from '../config/mysql.js';
-import { enqueueExplainerVideoJob } from '../config/queue.js';
 import { CONCEPT_PRACTICE_PRESETS } from '../database/seedContent.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
 import { analyzeHomeworkImage } from '../services/homeworkAnalyzer.js';
@@ -73,28 +72,27 @@ router.post('/analyze', upload.single('image'), async (req, res, next) => {
       [analysis.conceptTag]
     );
 
-    let videoStatus = 'queued';
+    let videoStatus = 'ready';
     let videoUrl = null;
     let storyboard = analysis.storyboard;
 
-    if (existingConcepts.length > 0 && existingConcepts[0].video_status === 'ready') {
-      videoStatus = 'ready';
+    if (existingConcepts.length > 0) {
       videoUrl = existingConcepts[0].video_url;
       const cachedBoard = safeJsonParse(existingConcepts[0].storyboard_json);
       if (Array.isArray(cachedBoard) && cachedBoard.length > 0) {
         storyboard = cachedBoard;
       }
     } else {
-      // Insert or update concept as queued so the BullMQ media worker renders it
+      // Save concept immediately as ready for instant ElevenLabs Audio Chalkboard playback
       await pool.query(
         `INSERT INTO concept_library (
           concept_tag, title, grade_level, subject, summary,
           video_status, video_url, storyboard_json, last_error
-        ) VALUES (?, ?, ?, ?, ?, 'queued', NULL, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, 'ready', NULL, ?, NULL)
         ON DUPLICATE KEY UPDATE
           title = VALUES(title),
           summary = VALUES(summary),
-          video_status = IF(video_status = 'ready', 'ready', 'queued'),
+          video_status = 'ready',
           storyboard_json = VALUES(storyboard_json),
           last_error = NULL`,
         [
@@ -106,18 +104,6 @@ router.post('/analyze', upload.single('image'), async (req, res, next) => {
           JSON.stringify(analysis.storyboard),
         ]
       );
-
-      // Enqueue background explainer rendering job (non-fatal if Redis is temporarily offline)
-      try {
-        await enqueueExplainerVideoJob({
-          conceptTag: analysis.conceptTag,
-          title: analysis.conceptTitle,
-          gradeLevel: analysis.estimatedGradeLevel ?? gradeLevel,
-          storyboard: analysis.storyboard,
-        });
-      } catch (queueErr) {
-        console.warn('⚠️  Could not enqueue explainer video job (is Redis running?):', queueErr.message);
-      }
     }
 
     // Persist homework session

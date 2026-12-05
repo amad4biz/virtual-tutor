@@ -267,6 +267,52 @@ export interface TeacherMiniLesson {
   source: string;
 }
 
+export type ChallengeGoalType =
+  | 'stars_target'
+  | 'reading_streak_accuracy'
+  | 'math_sessions'
+  | 'quests_completed';
+
+export type ChallengeStatus = 'active' | 'ready_to_claim' | 'claimed' | 'delivered';
+
+export interface ChallengePrizeOption {
+  id: string;
+  label: string;
+  emoji: string;
+}
+
+export interface FamilyChallenge {
+  id: number;
+  parentId: number;
+  studentId: number;
+  title: string;
+  goalType: ChallengeGoalType;
+  targetCount: number;
+  minAccuracyPct: number | null;
+  baselineStars: number;
+  prizeOptions: ChallengePrizeOption[];
+  selectedPrizeLabel: string | null;
+  selectedPrizeEmoji: string | null;
+  status: ChallengeStatus;
+  currentValue: number;
+  remainingValue: number;
+  progressPct: number;
+  progressLabel: string;
+  unitLabel: string;
+  isAchieved: boolean;
+  createdAt: string;
+  claimedAt: string | null;
+  deliveredAt: string | null;
+}
+
+export interface CreateChallengePayload {
+  title: string;
+  goalType: ChallengeGoalType;
+  targetCount: number;
+  minAccuracyPct?: number | null;
+  prizeOptions: ChallengePrizeOption[];
+}
+
 export interface StorybookOcrResult {
   title: string;
   cleanedText: string;
