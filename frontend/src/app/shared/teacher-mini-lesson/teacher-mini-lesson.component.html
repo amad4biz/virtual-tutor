@@ -3,7 +3,7 @@
     class="lesson-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Professor Owl Voice Mini-Lesson"
+    aria-label="Professor Owl Illustrated Voice Mini-Lesson"
     (click)="onBackdropClick($event)"
   >
     <div class="lesson-modal card">
@@ -12,15 +12,15 @@
         <div class="teacher-avatar-wrap" [class.speaking]="isSpeaking()">
           <app-owl-mascot
             [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
-            [size]="62"
+            [size]="60"
           />
         </div>
         <div class="lesson-head-copy">
-          <span class="badge badge-gold">🎓 Professor Owl Mini-Lesson</span>
+          <span class="badge badge-gold">🎓 Professor Owl Illustrated Mini-Lesson</span>
           @if (lesson()) {
             <h2>{{ lesson()!.lessonTitle }}</h2>
           } @else {
-            <h2>Getting Your Mini-Lesson Ready...</h2>
+            <h2>Drawing Your Slides...</h2>
           }
         </div>
         <button
@@ -35,8 +35,8 @@
 
       @if (isLoading()) {
         <div class="loading-stage">
-          <div class="loading-owl" aria-hidden="true">🦉✨</div>
-          <p>Professor Owl is preparing a clear, friendly explanation just for {{ activeStudent().name }}...</p>
+          <div class="loading-owl" aria-hidden="true">🦉🎨</div>
+          <p>Professor Owl is preparing illustrated slides and voice coaching for {{ activeStudent().name }}...</p>
         </div>
       } @else if (errorMessage()) {
         <div class="alert alert-error" role="alert">
@@ -47,7 +47,51 @@
           ⬅️ Back to Task
         </button>
       } @else if (lesson()) {
-        <!-- Live Voice Status & Controls -->
+        <!-- Illustrated Dark Chalkboard Slide Deck (1 Calm Slide at a Time) -->
+        @if (currentStep()) {
+          <div class="mini-chalkboard">
+            <div class="mini-slide-top">
+              <span class="badge badge-gold">
+                Slide {{ currentSlideIndex() + 1 }} of {{ lesson()!.visualSteps.length }}
+              </span>
+
+              <div class="mini-slide-dots" role="tablist" aria-label="Mini-lesson slides">
+                @for (step of lesson()!.visualSteps; track step.stepNumber; let idx = $index) {
+                  <button
+                    type="button"
+                    class="mini-dot"
+                    [class.active]="idx === currentSlideIndex()"
+                    [class.done]="idx < currentSlideIndex()"
+                    [attr.aria-label]="'Go to slide ' + (idx + 1)"
+                    (click)="explainer.goToSlide(idx)"
+                  ></button>
+                }
+              </div>
+            </div>
+
+            <div class="mini-slide-heading">
+              <span class="slide-step-pill">{{ currentStep()!.stepNumber }}</span>
+              <div>
+                <h3>{{ currentStep()!.heading }}</h3>
+                <p>{{ currentStep()!.detail }}</p>
+              </div>
+            </div>
+
+            <!-- Live Illustrated SVG / Visual Diagram -->
+            <app-explainer-slide-visual
+              [visual]="currentStep()!.visual"
+              [fallbackText]="currentStep()!.heading + ' ' + currentStep()!.detail"
+              [conceptHint]="currentTopicHint()"
+              [stepIndex]="currentSlideIndex()"
+            />
+
+            @if (currentStep()!.stepNarration) {
+              <p class="mini-slide-narration">“{{ currentStep()!.stepNarration }}”</p>
+            }
+          </div>
+        }
+
+        <!-- Voice & Slide Controls -->
         <div class="voice-bar">
           <div class="voice-status">
             @if (isLoadingAudio()) {
@@ -55,21 +99,21 @@
             } @else if (isSpeaking()) {
               <span class="badge badge-green">
                 <span class="sound-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-                Professor Owl is explaining...
+                Explaining Slide {{ currentSlideIndex() + 1 }}...
               </span>
             } @else {
-              <span class="badge badge-teal">🎧 Tap Listen Again anytime!</span>
+              <span class="badge badge-teal">🎧 Tap Play Slides anytime!</span>
             }
           </div>
 
           <div class="voice-actions">
-            @if (isSpeaking()) {
+            @if (isPlayingSlides() || isSpeaking()) {
               <button type="button" class="btn btn-outline" (click)="explainer.stopSpeaking()">
-                ⏹️ Pause Voice
+                ⏹️ Pause
               </button>
             } @else {
               <button type="button" class="btn btn-primary" (click)="explainer.replayLesson()">
-                🔊 Listen Again
+                ▶ Play Slides
               </button>
             }
 
@@ -79,7 +123,24 @@
               [class.slow-active]="slowMode()"
               (click)="explainer.toggleSlowMode()"
             >
-              🐢 {{ slowMode() ? 'Slower On' : 'Slower Voice' }}
+              🐢 {{ slowMode() ? 'Slower On' : 'Slower' }}
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="currentSlideIndex() === 0"
+              (click)="explainer.goToSlide(currentSlideIndex() - 1)"
+            >
+              ⬅️
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="currentSlideIndex() >= lesson()!.visualSteps.length - 1"
+              (click)="explainer.goToSlide(currentSlideIndex() + 1)"
+            >
+              ➡️
             </button>
           </div>
         </div>
@@ -89,25 +150,6 @@
           <strong>🌟 Picture It Like This:</strong>
           <p>{{ lesson()!.everydayAnalogy }}</p>
         </div>
-
-        <!-- 3 Easy-to-Read Visual Steps -->
-        <div class="steps-stack">
-          @for (step of lesson()!.visualSteps; track step.stepNumber) {
-            <div class="step-row">
-              <span class="step-num">{{ step.stepNumber }}</span>
-              <div class="step-copy">
-                <h3>{{ step.heading }}</h3>
-                <p>{{ step.detail }}</p>
-              </div>
-            </div>
-          }
-        </div>
-
-        <!-- Spoken Script Read-Along (Helpful for Deaf/Visual Learners) -->
-        <details class="script-toggle">
-          <summary>📝 Read Professor Owl’s full explanation</summary>
-          <p class="script-text">“{{ lesson()!.teacherVoiceScript }}”</p>
-        </details>
 
         <p class="ready-line">🦉 {{ lesson()!.readyCheckLine }}</p>
 

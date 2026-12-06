@@ -129,7 +129,8 @@ router.post('/sessions/:id/complete', async (req, res, next) => {
   try {
     const sessionId = Number(req.params.id);
     const studentAnswer = String(req.body.studentAnswer || '').slice(0, 255);
-    const hintsUsed = Math.max(0, Math.min(3, Number(req.body.hintsUsed || 0)));
+    const hintsUsed = Math.max(0, Math.min(9, Number(req.body.hintsUsed || 0)));
+    const problemsSolved = Math.max(1, Math.min(10, Number(req.body.problemsSolved || 1)));
 
     const [sessions] = await pool.query(
       `SELECT hs.*
@@ -154,7 +155,9 @@ router.post('/sessions/:id/complete', async (req, res, next) => {
       });
     }
 
-    const starsEarned = hintsUsed <= 1 ? 5 : hintsUsed === 2 ? 4 : 3;
+    const baseStars = hintsUsed <= 1 ? 5 : hintsUsed === 2 ? 4 : 3;
+    const setBonus = problemsSolved >= 3 ? 3 : problemsSolved === 2 ? 1 : 0;
+    const starsEarned = baseStars + setBonus;
     const masteryGain = hintsUsed === 0 ? 22 : hintsUsed === 1 ? 18 : 14;
 
     await pool.query(
@@ -298,6 +301,24 @@ router.get('/parent/:studentId', async (req, res, next) => {
       [studentId]
     );
 
+    const [recentFinance] = await pool.query(
+      `SELECT id, lesson_slug, lesson_title, grade_level, score_correct, total_questions, stars_earned, created_at
+       FROM finance_sessions
+       WHERE student_id = ?
+       ORDER BY created_at DESC
+       LIMIT 6`,
+      [studentId]
+    );
+
+    const [[financeStats]] = await pool.query(
+      `SELECT COUNT(*) AS totalLessons,
+              COUNT(DISTINCT lesson_slug) AS uniqueLessons,
+              COALESCE(SUM(stars_earned), 0) AS financeStars
+       FROM finance_sessions
+       WHERE student_id = ?`,
+      [studentId]
+    );
+
     const [earnedBadges] = await pool.query(
       `SELECT badge_key, title, icon_emoji, description, earned_at
        FROM student_badges
@@ -325,6 +346,8 @@ router.get('/parent/:studentId', async (req, res, next) => {
         readingSessionsTotal: Number(readingStats.totalReadings || 0),
         avgReadingAccuracyPct: readingStats.avgAccuracyPct ? Number(readingStats.avgAccuracyPct) : 0,
         avgReadingWpm: readingStats.avgWpm ? Number(readingStats.avgWpm) : 0,
+        financeLessonsCompleted: Number(financeStats?.totalLessons || 0),
+        financeUniqueLessons: Number(financeStats?.uniqueLessons || 0),
       },
       conceptMastery: conceptMasteryRows.map((row) => ({
         id: row.id,
@@ -366,6 +389,16 @@ router.get('/parent/:studentId', async (req, res, next) => {
         quests: recentQuests.map((row) => ({
           id: row.id,
           questType: row.quest_type,
+          gradeLevel: row.grade_level,
+          scoreCorrect: Number(row.score_correct),
+          totalQuestions: Number(row.total_questions),
+          starsEarned: Number(row.stars_earned),
+          createdAt: row.created_at,
+        })),
+        finance: recentFinance.map((row) => ({
+          id: row.id,
+          lessonSlug: row.lesson_slug,
+          lessonTitle: row.lesson_title,
           gradeLevel: row.grade_level,
           scoreCorrect: Number(row.score_correct),
           totalQuestions: Number(row.total_questions),

@@ -82,13 +82,46 @@ export interface MathFluencyQuestion {
   explanation: string;
 }
 
+export type SpellingBeeMode = 'adaptive' | 'review_mastered' | 'fresh_ai';
+
 export interface SpellingBeeQuestion {
   id: string;
   word: string;
   sentence: string;
   hint: string;
   fromPhonicsGap: boolean;
+  isRetry?: boolean;
+  isCustomList?: boolean;
+  isReviewMode?: boolean;
+  source?: 'curated' | 'phonics_gap' | 'ai_generated' | 'parent_custom';
   scrambledLetters: string[];
+}
+
+export interface SpellingStatsResponse {
+  studentId?: number;
+  gradeLevel?: number;
+  masteredCount: number;
+  retryCount: number;
+  customTotalCount?: number;
+  customRemainingCount: number;
+  masteredWords?: Array<{
+    word: string;
+    correctCount: number;
+    source: string;
+    lastPracticedAt: string;
+  }>;
+  retryWords?: Array<{
+    word: string;
+    wrongCount: number;
+    hint: string | null;
+    source: string;
+  }>;
+  customWords?: Array<{
+    word: string;
+    sentence: string;
+    hint: string;
+    mastered: boolean;
+  }>;
 }
 
 export interface QuestGenerateResponse {
@@ -96,6 +129,13 @@ export interface QuestGenerateResponse {
   title: string;
   gradeLevel: number;
   studentId: number;
+  modeUsed?: SpellingBeeMode;
+  reviewFallback?: boolean;
+  spellingStats?: {
+    masteredCount: number;
+    retryCount: number;
+    customRemainingCount: number;
+  };
   questions: Array<MathFluencyQuestion | SpellingBeeQuestion>;
 }
 
@@ -105,6 +145,8 @@ export interface QuestCompleteResponse {
   scoreCorrect: number;
   totalQuestions: number;
   starsEarned: number;
+  newlyMasteredWords?: number;
+  spellingStats?: SpellingStatsResponse | null;
   student: StudentProfile | null;
   newlyUnlockedBadges: BadgeSummary[];
 }
@@ -145,12 +187,89 @@ export interface CreateStudentPayload {
   avatarColor: string;
 }
 
+export interface SlideVisualFractionBar {
+  label: string;
+  numerator: number;
+  denominator: number;
+  color?: string;
+}
+
+export interface SlideVisualBudgetItem {
+  label: string;
+  amount: number;
+  color?: string;
+}
+
+export interface SlideVisualSpec {
+  type: string;
+  label?: string;
+  caption?: string;
+  itemEmoji?: string;
+  secondEmoji?: string;
+  // multiplication_array
+  rows?: number;
+  cols?: number;
+  highlightMode?: 'rows' | 'skip_count' | 'total' | string;
+  // division_groups
+  total?: number;
+  groups?: number;
+  stage?: 'pile' | 'shared' | 'check' | string;
+  groupLabel?: string;
+  // fraction_bars
+  bars?: SlideVisualFractionBar[];
+  numeratorA?: number;
+  denominatorA?: number;
+  numeratorB?: number;
+  denominatorB?: number;
+  showAlignLine?: boolean;
+  // ten_frame
+  filled?: number;
+  added?: number;
+  // number_line
+  start?: number;
+  jump?: number;
+  jumps?: number[];
+  min?: number;
+  max?: number;
+  // place_value
+  tensA?: number;
+  onesA?: number;
+  tensB?: number;
+  onesB?: number;
+  operator?: '+' | '-' | string;
+  regroup?: boolean;
+  // area_perimeter
+  width?: number;
+  height?: number;
+  mode?: 'area' | 'perimeter' | string;
+  unit?: string;
+  // balance_scale
+  leftExpr?: string;
+  rightExpr?: string;
+  action?: string;
+  // money_coins
+  coins?: number[];
+  highlightUpTo?: number;
+  // money_jars
+  saveAmount?: number;
+  spendAmount?: number;
+  shareAmount?: number;
+  // needs_vs_wants
+  highlightSide?: 'needs' | 'wants' | 'both' | string;
+  // budget_profit
+  items?: SlideVisualBudgetItem[];
+  // word_chunks
+  chunks?: string[];
+}
+
 export interface TwinProblem {
+  label?: string;
   question: string;
   visualModelText: string;
   choices: string[];
   correctChoice: string;
   celebrationExplanation: string;
+  hint?: string;
 }
 
 export interface SocraticHint {
@@ -163,9 +282,10 @@ export interface SocraticHint {
 export interface FlowStoryboardScene {
   sceneNumber: number;
   clipKey: string;
-  flowPrompt: string;
+  flowPrompt?: string;
   narration: string;
   onScreenText: string;
+  visual?: SlideVisualSpec | null;
 }
 
 export type VideoStatus = 'ready' | 'queued' | 'processing' | 'failed';
@@ -180,6 +300,7 @@ export interface HomeworkAnalysisResponse {
   detectedProblemSummary: string;
   conceptSummary: string;
   twinProblem: TwinProblem;
+  practiceProblems?: TwinProblem[];
   socraticHints: SocraticHint[];
   encouragement: string;
   videoStatus: VideoStatus;
@@ -240,7 +361,8 @@ export type TeacherExplainMode =
   | 'math_concept'
   | 'reading_warmup'
   | 'quest_math'
-  | 'quest_spelling';
+  | 'quest_spelling'
+  | 'finance_lesson';
 
 export interface TeacherMiniLessonRequest {
   studentId: number;
@@ -255,6 +377,8 @@ export interface TeacherMiniLessonStep {
   stepNumber: number;
   heading: string;
   detail: string;
+  stepNarration?: string;
+  visual?: SlideVisualSpec | null;
 }
 
 export interface TeacherMiniLesson {
@@ -271,7 +395,55 @@ export type ChallengeGoalType =
   | 'stars_target'
   | 'reading_streak_accuracy'
   | 'math_sessions'
-  | 'quests_completed';
+  | 'quests_completed'
+  | 'finance_lessons';
+
+export interface FinanceScenario {
+  label: string;
+  question: string;
+  visualModelText: string;
+  choices: string[];
+  correctChoice: string;
+  hint: string;
+  celebrationExplanation: string;
+}
+
+export interface FinanceLesson {
+  slug: string;
+  gradeLevel: number;
+  emoji: string;
+  skillTag: string;
+  title: string;
+  summary: string;
+  storyboard: FlowStoryboardScene[];
+  scenarios: FinanceScenario[];
+  completedCount: number;
+  bestScore: number | null;
+  lastCompletedAt: string | null;
+}
+
+export interface FinanceLessonsResponse {
+  studentId: number;
+  gradeLevel: number;
+  lessons: FinanceLesson[];
+  summary: {
+    totalRuns: number;
+    uniqueLessonsCompleted: number;
+    totalCatalogLessons: number;
+    totalFinanceStars: number;
+  };
+}
+
+export interface FinanceCompleteResponse {
+  financeSessionId: number;
+  lessonSlug: string;
+  lessonTitle: string;
+  scoreCorrect: number;
+  totalQuestions: number;
+  starsEarned: number;
+  student: StudentProfile | null;
+  newlyUnlockedBadges: BadgeSummary[];
+}
 
 export type ChallengeStatus = 'active' | 'ready_to_claim' | 'claimed' | 'delivered';
 
@@ -384,6 +556,8 @@ export interface ParentDashboardAnalytics {
     readingSessionsTotal: number;
     avgReadingAccuracyPct: number;
     avgReadingWpm: number;
+    financeLessonsCompleted?: number;
+    financeUniqueLessons?: number;
   };
   conceptMastery: ConceptMasteryItem[];
   phonicsGaps: PhonicsGapItem[];
@@ -409,6 +583,16 @@ export interface ParentDashboardAnalytics {
     quests?: Array<{
       id: number;
       questType: 'math_fluency' | 'spelling_bee';
+      gradeLevel: number;
+      scoreCorrect: number;
+      totalQuestions: number;
+      starsEarned: number;
+      createdAt: string;
+    }>;
+    finance?: Array<{
+      id: number;
+      lessonSlug: string;
+      lessonTitle: string;
       gradeLevel: number;
       scoreCorrect: number;
       totalQuestions: number;

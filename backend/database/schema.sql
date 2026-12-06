@@ -223,7 +223,7 @@ CREATE TABLE IF NOT EXISTS family_challenges (
   parent_id INT UNSIGNED NOT NULL,
   student_id INT UNSIGNED NOT NULL,
   title VARCHAR(180) NOT NULL,
-  goal_type ENUM('stars_target', 'reading_streak_accuracy', 'math_sessions', 'quests_completed') NOT NULL,
+  goal_type ENUM('stars_target', 'reading_streak_accuracy', 'math_sessions', 'quests_completed', 'finance_lessons') NOT NULL,
   target_count INT UNSIGNED NOT NULL DEFAULT 3,
   min_accuracy_pct TINYINT UNSIGNED NULL COMMENT 'Optional reading accuracy threshold e.g. 90',
   baseline_stars INT UNSIGNED NOT NULL DEFAULT 0,
@@ -238,6 +238,67 @@ CREATE TABLE IF NOT EXISTS family_challenges (
   KEY idx_challenges_student_status (student_id, status),
   CONSTRAINT fk_challenge_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE,
   CONSTRAINT fk_challenge_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 13. Finance Sessions (Personal Finance / Money Smarts K-6 Track)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS finance_sessions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_id INT UNSIGNED NOT NULL,
+  lesson_slug VARCHAR(120) NOT NULL,
+  lesson_title VARCHAR(180) NOT NULL,
+  grade_level TINYINT UNSIGNED NOT NULL DEFAULT 3,
+  score_correct TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  total_questions TINYINT UNSIGNED NOT NULL DEFAULT 3,
+  stars_earned TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_finance_student_created (student_id, created_at),
+  KEY idx_finance_student_slug (student_id, lesson_slug),
+  CONSTRAINT fk_finance_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 14. Student Spelling Mastery (Per-Word Tracking: Mastered vs. Needs Retry)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS student_spelling_mastery (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_id INT UNSIGNED NOT NULL,
+  word VARCHAR(40) NOT NULL,
+  grade_level TINYINT UNSIGNED NOT NULL DEFAULT 3,
+  sentence VARCHAR(300) NULL,
+  hint VARCHAR(240) NULL,
+  source ENUM('curated', 'phonics_gap', 'ai_generated', 'parent_custom') NOT NULL DEFAULT 'curated',
+  status ENUM('learning', 'mastered') NOT NULL DEFAULT 'learning',
+  correct_count INT UNSIGNED NOT NULL DEFAULT 0,
+  wrong_count INT UNSIGNED NOT NULL DEFAULT 0,
+  consecutive_correct INT UNSIGNED NOT NULL DEFAULT 0,
+  last_practiced_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_student_spelling_word (student_id, word),
+  KEY idx_spelling_student_status (student_id, status),
+  CONSTRAINT fk_spelling_mastery_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 15. Dynamic Spelling Word Bank (Shared AI Cache + Parent Custom Weekly Lists)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS spelling_word_bank (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  scope_key VARCHAR(40) NOT NULL DEFAULT 'global' COMMENT 'global or student_<id>',
+  student_id INT UNSIGNED NULL,
+  grade_level TINYINT UNSIGNED NOT NULL DEFAULT 3,
+  word VARCHAR(40) NOT NULL,
+  sentence VARCHAR(300) NOT NULL,
+  hint VARCHAR(240) NOT NULL,
+  source ENUM('ai_generated', 'parent_custom') NOT NULL DEFAULT 'ai_generated',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_bank_scope_grade_word (scope_key, grade_level, word),
+  KEY idx_bank_grade_scope (grade_level, scope_key),
+  KEY idx_bank_student (student_id),
+  CONSTRAINT fk_bank_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================

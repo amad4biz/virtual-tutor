@@ -440,12 +440,71 @@
   margin-top: 4px;
 }
 
+.chalkboard-stage.chalk-illustrated {
+  flex-direction: column;
+  text-align: center;
+  gap: 16px;
+}
+
+.chalk-top-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.problem-progress-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.problem-step-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.problem-step-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 2px solid var(--border);
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.problem-step-chip.current {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-hover);
+}
+
+.problem-step-chip.completed {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: #14532d;
+}
+
+.next-problem-row,
+.done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
 @media (min-width: 640px) {
   .choices-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .chalkboard-stage {
+  .chalk-top-header {
     flex-direction: row;
     text-align: left;
     justify-content: center;

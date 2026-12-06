@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import {
   BadgeSummary,
   FlowStoryboardScene,
+  TwinProblem,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
 import { CelebrationService } from '../../core/services/celebration.service';
@@ -11,13 +12,20 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { HomeworkUploadService } from '../../core/services/homework-upload.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
+import { ExplainerSlideVisualComponent } from '../../shared/explainer-slide-visual/explainer-slide-visual.component';
 import { MathWorkspaceComponent } from '../../shared/math-workspace/math-workspace.component';
 import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component';
 
 @Component({
   selector: 'app-tutor-session',
   standalone: true,
-  imports: [CommonModule, RouterLink, MathWorkspaceComponent, OwlMascotComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    MathWorkspaceComponent,
+    OwlMascotComponent,
+    ExplainerSlideVisualComponent,
+  ],
   templateUrl: './tutor-session.component.html',
   styleUrl: './tutor-session.component.css',
 })
@@ -31,10 +39,10 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
   readonly session = this.homeworkService.activeSession;
   readonly activeStudent = this.dashboardService.activeStudent;
 
-  // Calm 2-step view switcher: 'learn' (Audio Chalkboard) or 'practice' (Twin Problem)
+  // Calm 2-step view switcher: 'learn' (Illustrated Audio Chalkboard) or 'practice' (3-Problem Set)
   readonly activeStage = signal<'learn' | 'practice'>('practice');
 
-  // Animated Audio Chalkboard state (1 slide at a time, auto-advances with ElevenLabs voice)
+  // Animated Illustrated Audio Chalkboard state (1 slide at a time, auto-advances with ElevenLabs voice)
   readonly slides = signal<FlowStoryboardScene[]>([]);
   readonly currentSlideIndex = signal<number>(0);
   readonly isPlayingLesson = signal<boolean>(false);
@@ -44,7 +52,31 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     () => this.slides()[this.currentSlideIndex()] || null
   );
 
-  // Practice Twin Problem state
+  // Multi-problem Practice Set state (3 progressive problems including a Real-World Word Problem)
+  readonly practiceProblems = computed<TwinProblem[]>(() => {
+    const current = this.session();
+    if (!current) return [];
+    if (Array.isArray(current.practiceProblems) && current.practiceProblems.length > 0) {
+      return current.practiceProblems;
+    }
+    return current.twinProblem ? [current.twinProblem] : [];
+  });
+
+  readonly currentProblemIndex = signal<number>(0);
+  readonly solvedCount = signal<number>(0);
+  readonly totalHintsUsed = signal<number>(0);
+  readonly sessionCompleted = signal<boolean>(false);
+
+  readonly currentProblem = computed<TwinProblem | null>(() => {
+    const list = this.practiceProblems();
+    return list[this.currentProblemIndex()] || list[0] || null;
+  });
+
+  readonly hasNextProblem = computed(
+    () => this.currentProblemIndex() < this.practiceProblems().length - 1
+  );
+
+  // Per-problem interaction state
   readonly selectedChoice = signal<string | null>(null);
   readonly isCorrect = signal<boolean>(false);
   readonly wrongAttemptMessage = signal<string | null>(null);
@@ -78,7 +110,6 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     const current = this.session();
     if (!current) return;
     this.slides.set(current.storyboard || []);
-    // Start cleanly on Step 1 (Listen & Learn) if storyboard exists, or Step 2 otherwise
     this.activeStage.set((current.storyboard || []).length > 0 ? 'learn' : 'practice');
   }
 
@@ -158,32 +189,56 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     }
   }
 
-  // --- Twin Problem Practice Handlers ---
+  // --- Practice Problem Set Handlers ---
   chooseAnswer(choice: string): void {
     const current = this.session();
-    if (!current || this.isCorrect()) return;
+    const problem = this.currentProblem();
+    if (!current || !problem || this.isCorrect()) return;
 
     this.selectedChoice.set(choice);
 
-    if (choice === current.twinProblem.correctChoice) {
+    if (choice === problem.correctChoice) {
       this.isCorrect.set(true);
       this.wrongAttemptMessage.set(null);
+      const nextSolved = Math.max(this.solvedCount(), this.currentProblemIndex() + 1);
+      this.solvedCount.set(nextSolved);
+
       const learnerName = this.activeStudent().name;
-      this.celebrationService.celebrateBigWin({
-        title: `Great Job, ${learnerName}!`,
-        subtitle: 'You solved the Twin Problem!',
-        spokenPhrase: `Hoo-hoo! Great job, ${learnerName}! You solved the twin problem!`,
-        emoji: '🎉',
-      });
-      this.claimSessionStars(current.sessionId, choice);
+      const isFinalProblem = !this.hasNextProblem();
+
+      if (isFinalProblem) {
+        this.sessionCompleted.set(true);
+        this.celebrationService.celebrateBigWin({
+          title: `Math Star, ${learnerName}!`,
+          subtitle: `You solved all ${this.practiceProblems().length} practice problems!`,
+          spokenPhrase: `Hoo-hoo! Amazing work, ${learnerName}! You solved every practice problem in this set!`,
+          emoji: '🏆',
+        });
+        this.claimSessionStars(current.sessionId, choice, nextSolved);
+      } else {
+        this.celebrationService.celebrateQuickWin(
+          `Problem ${this.currentProblemIndex() + 1} solved, ${learnerName}! Ready for the next one?`
+        );
+      }
     } else {
       this.wrongAttemptMessage.set(
         `Nice try! "${choice}" is not quite right yet. Tap "Need a Hint?" or "Open Helper Tool" below and try another choice!`
       );
       if (this.revealedHintCount() === 0 && current.socraticHints.length > 0) {
         this.revealedHintCount.set(1);
+        this.totalHintsUsed.update((n) => n + 1);
       }
     }
+  }
+
+  nextProblem(): void {
+    if (!this.hasNextProblem()) return;
+    this.currentProblemIndex.update((i) => i + 1);
+    this.selectedChoice.set(null);
+    this.isCorrect.set(false);
+    this.wrongAttemptMessage.set(null);
+    this.revealedHintCount.set(0);
+    this.voiceService.stop();
   }
 
   revealNextHint(): void {
@@ -191,6 +246,7 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     if (!current) return;
     if (this.revealedHintCount() < current.socraticHints.length) {
       this.revealedHintCount.update((n) => n + 1);
+      this.totalHintsUsed.update((n) => n + 1);
     }
   }
 
@@ -200,13 +256,14 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
 
   openTeacherLesson(): void {
     const current = this.session();
+    const problem = this.currentProblem();
     if (!current) return;
     this.stopLessonAudio();
     this.teacherExplainer.openLesson({
       studentId: this.activeStudent().id,
       mode: 'math_concept',
       topicTitle: current.conceptTitle,
-      contextText: `${current.conceptSummary} | Sample task: ${current.twinProblem.question}`,
+      contextText: `${current.conceptSummary} | Sample task: ${problem?.question || current.twinProblem.question}`,
       gradeLevel: current.gradeLevel,
     });
   }
@@ -216,12 +273,12 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     this.voiceService.speak(text, undefined, { style: 'teacher' });
   }
 
-  private claimSessionStars(sessionId: number, answer: string): void {
+  private claimSessionStars(sessionId: number, answer: string, problemsSolved: number): void {
     this.savingCompletion.set(true);
     this.completionError.set(null);
 
     this.dashboardService
-      .completeHomeworkSession(sessionId, answer, this.revealedHintCount())
+      .completeHomeworkSession(sessionId, answer, this.totalHintsUsed(), problemsSolved)
       .subscribe({
         next: (res) => {
           this.savingCompletion.set(false);

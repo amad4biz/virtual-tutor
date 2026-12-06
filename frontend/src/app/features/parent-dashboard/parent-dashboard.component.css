@@ -597,3 +597,85 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Adaptive Spelling Mastery & Weekly School Word List */
+.spelling-parent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spelling-kpi-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.custom-words-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.custom-words-form .input-control {
+  flex: 1 1 280px;
+}
+
+.spelling-parent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.spelling-col {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spelling-col h3 {
+  font-size: 0.98rem;
+}
+
+.word-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.word-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  border: 2px solid var(--border-strong);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.word-pill-done {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: #14532d;
+}
+
+.word-pill-retry {
+  background: var(--coral-soft);
+  border-color: var(--coral);
+  color: #881337;
+}
+
+.word-pill-x {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: inherit;
+  padding: 0 2px;
+}

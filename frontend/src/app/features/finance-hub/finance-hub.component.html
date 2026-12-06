@@ -1,0 +1,605 @@
+<section class="finance-page">
+  <app-prize-tracker-banner [compact]="true" />
+
+  <!-- ====================================================================== -->
+  <!-- ACTIVE MONEY LESSON RUNNER (Calm 2-Step Illustrated Slides -> Scenarios) -->
+  <!-- ====================================================================== -->
+  @if (activeLesson(); as lesson) {
+    <div class="lesson-runner">
+      <div class="runner-topbar">
+        <button type="button" class="btn btn-outline" (click)="closeLesson()">
+          ← All Money Lessons
+        </button>
+        <div class="runner-title">
+          <span class="badge badge-green">{{ lesson.emoji }} {{ gradeLabel(lesson.gradeLevel) }}</span>
+          <h1>{{ lesson.title }}</h1>
+        </div>
+      </div>
+
+      <!-- 2-Step Mode Switcher -->
+      <div class="stage-tabs" role="tablist" aria-label="Money Lesson Steps">
+        <button
+          type="button"
+          role="tab"
+          class="stage-tab"
+          [class.active]="lessonStage() === 'learn'"
+          (click)="setLessonStage('learn')"
+        >
+          🎧 1. Illustrated Lesson Slides
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="stage-tab"
+          [class.active]="lessonStage() === 'practice'"
+          (click)="setLessonStage('practice')"
+        >
+          💡 2. Real-Life Money Scenarios ({{ lesson.scenarios.length }})
+        </button>
+      </div>
+
+      <!-- STEP 1: ILLUSTRATED AUDIO CHALKBOARD -->
+      @if (lessonStage() === 'learn' && currentSlide()) {
+        <article class="card chalkboard-card">
+          <div class="chalkboard-progress">
+            <span class="badge badge-gold">
+              Slide {{ currentSlideIndex() + 1 }} of {{ lesson.storyboard.length }}
+            </span>
+            <div class="slide-dots">
+              @for (s of lesson.storyboard; track s.sceneNumber; let i = $index) {
+                <button
+                  type="button"
+                  class="slide-dot"
+                  [class.active]="i === currentSlideIndex()"
+                  [class.done]="i < currentSlideIndex()"
+                  [attr.aria-label]="'Go to slide ' + (i + 1)"
+                  (click)="goToSlide(i)"
+                ></button>
+              }
+            </div>
+          </div>
+
+          <div class="chalkboard-stage">
+            <div class="chalk-top-header">
+              <div class="chalk-owl" [class.speaking]="voiceService.isSpeaking()">
+                <app-owl-mascot
+                  [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+                  [size]="72"
+                />
+              </div>
+              <div class="chalk-text-board">
+                <span class="chalk-label">Money Smarts Board</span>
+                <div class="chalk-equation">{{ currentSlide()!.onScreenText }}</div>
+              </div>
+            </div>
+
+            <app-explainer-slide-visual
+              [visual]="currentSlide()!.visual"
+              [fallbackText]="currentSlide()!.onScreenText"
+              [conceptHint]="lesson.title"
+              [stepIndex]="currentSlideIndex()"
+            />
+          </div>
+
+          <p class="slide-narration">“{{ currentSlide()!.narration }}”</p>
+
+          <div class="lesson-controls">
+            @if (isPlayingLesson() || voiceService.isSpeaking()) {
+              <button type="button" class="btn btn-danger btn-lg" (click)="stopLessonAudio()">
+                ⏹️ Pause Lesson
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn btn-primary btn-lg"
+                (click)="playLessonFrom(currentSlideIndex())"
+              >
+                ▶ Play Audio Slides
+              </button>
+            }
+
+            <button
+              type="button"
+              class="btn btn-outline"
+              [class.slow-active]="slowLessonVoice()"
+              (click)="toggleSlowLessonVoice()"
+            >
+              🐢 {{ slowLessonVoice() ? 'Slower On' : 'Slower' }}
+            </button>
+
+            <div class="slide-nav-btns">
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="currentSlideIndex() === 0"
+                (click)="goToSlide(currentSlideIndex() - 1)"
+              >
+                ⬅️ Back
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="currentSlideIndex() >= lesson.storyboard.length - 1"
+                (click)="goToSlide(currentSlideIndex() + 1)"
+              >
+                Next ➡️
+              </button>
+            </div>
+          </div>
+
+          <div class="stage-cta-row">
+            <button type="button" class="btn btn-outline" (click)="openTeacherLesson()">
+              🎓 Explain Even Simpler
+            </button>
+            <button type="button" class="btn btn-success btn-lg" (click)="setLessonStage('practice')">
+              💡 Try {{ lesson.scenarios.length }} Money Scenarios →
+            </button>
+          </div>
+        </article>
+      }
+
+      <!-- STEP 2: REAL-LIFE MONEY SCENARIOS -->
+      @if (lessonStage() === 'practice' && currentScenario()) {
+        <article class="card scenario-card">
+          <div class="scenario-top">
+            <div class="scenario-pills">
+              <span class="badge badge-blue">
+                Scenario {{ currentScenarioIndex() + 1 }} of {{ lesson.scenarios.length }}
+              </span>
+              <span class="badge badge-gold">💰 {{ currentScenario()!.label }}</span>
+            </div>
+
+            <div class="scenario-audio-btns">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="speakText(currentScenario()!.question)"
+              >
+                🔊 Read Aloud
+              </button>
+              <button type="button" class="btn btn-gold btn-sm" (click)="openTeacherLesson()">
+                🎓 Teach Me First
+              </button>
+            </div>
+          </div>
+
+          <h2 class="scenario-question">{{ currentScenario()!.question }}</h2>
+
+          @if (currentScenario()!.visualModelText) {
+            <pre class="visual-model">{{ currentScenario()!.visualModelText }}</pre>
+          }
+
+          <div class="choices-grid" role="group" aria-label="Answer choices">
+            @for (choice of currentScenario()!.choices; track choice; let idx = $index) {
+              <button
+                type="button"
+                class="choice-btn"
+                [class.correct]="isCorrect() && choice === currentScenario()!.correctChoice"
+                [class.wrong]="
+                  !isCorrect() &&
+                  selectedChoice() === choice &&
+                  choice !== currentScenario()!.correctChoice
+                "
+                [disabled]="isCorrect()"
+                (click)="chooseScenarioAnswer(choice)"
+              >
+                <span class="choice-letter">{{ ['A', 'B', 'C', 'D'][idx] || idx + 1 }}</span>
+                <span>{{ choice }}</span>
+              </button>
+            }
+          </div>
+
+          @if (showHint() && !isCorrect()) {
+            <div class="alert alert-info" role="status">
+              <span aria-hidden="true">💡</span>
+              <span><strong>Hint:</strong> {{ currentScenario()!.hint }}</span>
+            </div>
+          }
+
+          @if (isCorrect()) {
+            <div class="celebration-box" role="status">
+              <h3>
+                @if (hasNextScenario()) {
+                  🎉 Smart Money Thinking, {{ activeStudent().name }}!
+                } @else {
+                  🏆 Money Smarts Lesson Complete, {{ activeStudent().name }}!
+                }
+              </h3>
+              <p>{{ currentScenario()!.celebrationExplanation }}</p>
+
+              @if (hasNextScenario()) {
+                <button type="button" class="btn btn-primary btn-lg" (click)="nextScenario()">
+                  ➡️ Next Scenario ({{ currentScenarioIndex() + 2 }} of {{ lesson.scenarios.length }})
+                </button>
+              } @else {
+                @if (starsEarned() !== null) {
+                  <div class="earned-pill">+{{ starsEarned() }} Stars Earned! ⭐</div>
+                } @else if (savingCompletion()) {
+                  <div class="earned-pill">Saving your Money Smarts stars...</div>
+                }
+
+                @if (newlyUnlockedBadges().length > 0) {
+                  <div class="badge-unlock-strip">
+                    @for (b of newlyUnlockedBadges(); track b.badgeKey) {
+                      <span class="badge badge-blue">{{ b.iconEmoji }} New Badge: {{ b.title }}!</span>
+                    }
+                  </div>
+                }
+
+                <div class="done-actions">
+                  <button type="button" class="btn btn-primary btn-lg" (click)="closeLesson()">
+                    📚 Back to Money Lessons
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-teal btn-lg"
+                    (click)="closeLesson(); hubTab.set('jars_lab')"
+                  >
+                    🐷 Try My Money Jars Lab
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          @if (!isCorrect()) {
+            <div class="helpers-bar">
+              @if (!showHint()) {
+                <button type="button" class="btn btn-outline" (click)="showHint.set(true)">
+                  💡 Need a Hint?
+                </button>
+              }
+              <button type="button" class="btn btn-outline" (click)="setLessonStage('learn')">
+                🎧 Replay Visual Slides
+              </button>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  } @else {
+    <!-- ====================================================================== -->
+    <!-- MONEY SMARTS HUB HOME (Lessons + Interactive 3-Jar Simulator)          -->
+    <!-- ====================================================================== -->
+    <div class="card finance-hero">
+      <div class="hero-copy">
+        <span class="badge badge-green">💰 Kids Personal Finance • Money Smarts</span>
+        <h1>Grow Smart Money Habits, {{ activeStudent().name }}!</h1>
+        <p class="muted">
+          Learn how coins, saving, 3 Money Jars, budgets, lemonade profits, and interest work through
+          illustrated voice slides and real-life choices!
+        </p>
+        <div class="hero-stats">
+          <span class="badge badge-blue">✅ {{ uniqueCompletedCount() }} Skills Completed</span>
+          <span class="badge badge-gold">⭐ {{ totalCompletedRuns() }} Lessons Finished</span>
+        </div>
+      </div>
+      <div class="hero-mascot" aria-hidden="true">
+        <app-owl-mascot
+          [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+          [size]="86"
+        />
+        <span class="hero-bubble">“Save, Spend &amp; Share!”</span>
+      </div>
+    </div>
+
+    <!-- Clean 2-Tab Hub Switcher -->
+    <div class="hub-tabs" role="tablist" aria-label="Money Smarts Modes">
+      <button
+        type="button"
+        role="tab"
+        class="hub-tab"
+        [class.active]="hubTab() === 'lessons'"
+        (click)="hubTab.set('lessons')"
+      >
+        📚 {{ gradeLabel(selectedGrade()) }} Money Lessons
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="hub-tab"
+        [class.active]="hubTab() === 'jars_lab'"
+        (click)="hubTab.set('jars_lab')"
+      >
+        🐷 My 3 Money Jars &amp; Goal Lab
+      </button>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">
+        <span>⚠️</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <!-- TAB 1: GRADE-CALIBRATED MONEY LESSONS -->
+    @if (hubTab() === 'lessons') {
+      <div class="card lessons-card">
+        <div class="lessons-head">
+          <div>
+            <h2>🌟 {{ gradeLabel(selectedGrade()) }} Money Smarts Track</h2>
+            <p class="muted">
+              Every lesson has 3 illustrated audio slides and 3 real-world kid scenarios!
+            </p>
+          </div>
+          <div class="grade-picker">
+            <label class="field-label" for="financeGradeSelect">Grade Level</label>
+            <select
+              id="financeGradeSelect"
+              class="input-control"
+              [ngModel]="selectedGrade()"
+              (ngModelChange)="onGradeChanged(+$event)"
+            >
+              @for (g of grades; track g.value) {
+                <option [value]="g.value">{{ g.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        @if (loadingLessons()) {
+          <p class="muted">Loading Money Smarts lessons...</p>
+        } @else {
+          <div class="lessons-grid">
+            @for (lesson of lessons(); track lesson.slug) {
+              <article class="lesson-tile">
+                <div class="tile-top">
+                  <span class="tile-emoji" aria-hidden="true">{{ lesson.emoji }}</span>
+                  <div class="tile-badges">
+                    <span class="badge badge-blue">{{ lesson.skillTag }}</span>
+                    @if (lesson.completedCount > 0) {
+                      <span class="badge badge-green">
+                        ✅ Done ({{ lesson.bestScore }}/{{ lesson.scenarios.length }})
+                      </span>
+                    } @else {
+                      <span class="badge badge-gold">🎨 Visual Slides + 3 Scenarios</span>
+                    }
+                  </div>
+                </div>
+
+                <h3>{{ lesson.title }}</h3>
+                <p class="tile-summary">{{ lesson.summary }}</p>
+
+                <button
+                  type="button"
+                  class="btn btn-primary btn-lg btn-block"
+                  (click)="startLesson(lesson)"
+                >
+                  {{ lesson.completedCount > 0 ? '🔄 Replay Lesson' : '🚀 Start Money Lesson' }}
+                </button>
+              </article>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 2: INTERACTIVE 3 MONEY JARS & GOAL PLANNER + LEMONADE STAND LAB -->
+    @if (hubTab() === 'jars_lab') {
+      <div class="card lab-card">
+        <div class="lab-head">
+          <div>
+            <span class="badge badge-gold">🐷 Interactive Money Sandbox</span>
+            <h2>My 3 Money Jars &amp; Savings Goal Planner</h2>
+            <p class="muted">
+              Pick a weekly allowance and split every dollar between Save, Spend, and Share to see
+              how fast you reach your savings goal!
+            </p>
+          </div>
+          <div class="allowance-picker">
+            <span class="field-label">Weekly Allowance</span>
+            <div class="allowance-pills">
+              @for (amt of allowanceOptions; track amt) {
+                <button
+                  type="button"
+                  class="allowance-btn"
+                  [class.active]="weeklyAllowance() === amt"
+                  (click)="setAllowance(amt)"
+                >
+                  ${{ amt }}/wk
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Interactive Animated Glass Jars -->
+        <div class="jars-grid">
+          <!-- SAVE JAR -->
+          <div class="jar-panel jar-panel-save">
+            <div class="jar-visual">
+              <div class="jar-fill jar-fill-save" [style.height.%]="savePct()"></div>
+              <div class="jar-amount">${{ saveJar() }}</div>
+            </div>
+            <h3>🏦 Save Jar ({{ savePct() }}%)</h3>
+            <p class="jar-desc">For big goals &amp; future dreams!</p>
+            <div class="jar-controls">
+              <button
+                type="button"
+                class="btn btn-outline jar-step-btn"
+                [disabled]="saveJar() <= 0"
+                (click)="adjustJar('save', -1)"
+              >
+                − $1
+              </button>
+              <button
+                type="button"
+                class="btn btn-success jar-step-btn"
+                [disabled]="saveJar() >= weeklyAllowance()"
+                (click)="adjustJar('save', 1)"
+              >
+                + $1
+              </button>
+            </div>
+          </div>
+
+          <!-- SPEND JAR -->
+          <div class="jar-panel jar-panel-spend">
+            <div class="jar-visual">
+              <div class="jar-fill jar-fill-spend" [style.height.%]="spendPct()"></div>
+              <div class="jar-amount">${{ spendJar() }}</div>
+            </div>
+            <h3>🛍️ Spend Jar ({{ spendPct() }}%)</h3>
+            <p class="jar-desc">For fun small treats today!</p>
+            <div class="jar-controls">
+              <button
+                type="button"
+                class="btn btn-outline jar-step-btn"
+                [disabled]="spendJar() <= 0"
+                (click)="adjustJar('spend', -1)"
+              >
+                − $1
+              </button>
+              <button
+                type="button"
+                class="btn btn-primary jar-step-btn"
+                [disabled]="spendJar() >= weeklyAllowance()"
+                (click)="adjustJar('spend', 1)"
+              >
+                + $1
+              </button>
+            </div>
+          </div>
+
+          <!-- SHARE JAR -->
+          <div class="jar-panel jar-panel-share">
+            <div class="jar-visual">
+              <div class="jar-fill jar-fill-share" [style.height.%]="sharePct()"></div>
+              <div class="jar-amount">${{ shareJar() }}</div>
+            </div>
+            <h3>❤️ Share Jar ({{ sharePct() }}%)</h3>
+            <p class="jar-desc">For gifts &amp; helping others!</p>
+            <div class="jar-controls">
+              <button
+                type="button"
+                class="btn btn-outline jar-step-btn"
+                [disabled]="shareJar() <= 0"
+                (click)="adjustJar('share', -1)"
+              >
+                − $1
+              </button>
+              <button
+                type="button"
+                class="btn btn-gold jar-step-btn"
+                [disabled]="shareJar() >= weeklyAllowance()"
+                (click)="adjustJar('share', 1)"
+              >
+                + $1
+              </button>
+            </div>
+          </div>
+        </div>
+
+        @if (unallocatedDollars() > 0) {
+          <div class="alert alert-info">
+            <span>🪙</span>
+            <span>You still have <strong>${{ unallocatedDollars() }}</strong> left to place into a jar!</span>
+          </div>
+        }
+
+        <!-- Savings Goal Countdown -->
+        <div class="goal-planner-box">
+          <h3>🎯 Pick a Savings Goal to Test Your Save Jar</h3>
+          <div class="goal-presets">
+            @for (g of goalPresets; track g.label) {
+              <button
+                type="button"
+                class="goal-chip"
+                [class.selected]="selectedGoalLabel() === g.label"
+                (click)="pickGoalPreset(g)"
+              >
+                <span>{{ g.emoji }}</span>
+                <span>{{ g.label }} (${{ g.cost }})</span>
+              </button>
+            }
+          </div>
+
+          <div class="goal-result-banner">
+            @if (weeksToGoal(); as weeks) {
+              <div class="goal-result-main">
+                <span class="goal-big-emoji">{{ selectedGoalEmoji() }}</span>
+                <div>
+                  <strong>
+                    Saving ${{ saveJar() }}/week reaches your ${{ goalCost() }} {{ selectedGoalLabel() }} in
+                    <span class="weeks-highlight">{{ weeks }} {{ weeks === 1 ? 'week' : 'weeks' }}</span>!
+                  </strong>
+                  <p class="muted">
+                    Try tapping <strong>+ $1</strong> on your Save Jar above to watch your countdown shrink!
+                  </p>
+                </div>
+              </div>
+            } @else {
+              <p class="muted">
+                Add at least <strong>$1</strong> to your 🏦 Save Jar to see how many weeks it takes to reach your goal!
+              </p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Bonus Lemonade Stand Profit Mini-Lab -->
+      <div class="card lemonade-card">
+        <div class="lemonade-head">
+          <span class="badge badge-gold">🍋 Young Entrepreneur Lab</span>
+          <h2>Lemonade Stand Profit Calculator</h2>
+          <p class="muted">
+            Slide cups sold, cup price, and supply costs to see how <strong>Revenue − Costs = Profit</strong> works!
+          </p>
+        </div>
+
+        <div class="lemonade-sliders">
+          <label class="slider-item">
+            <span>🥤 Cups Sold: <strong>{{ cupsSold() }} cups</strong></span>
+            <input
+              type="range"
+              min="5"
+              max="40"
+              [ngModel]="cupsSold()"
+              (ngModelChange)="cupsSold.set(+$event)"
+            />
+          </label>
+          <label class="slider-item">
+            <span>💵 Price per Cup: <strong>${{ pricePerCup() }}</strong></span>
+            <input
+              type="range"
+              min="1"
+              max="5"
+              [ngModel]="pricePerCup()"
+              (ngModelChange)="pricePerCup.set(+$event)"
+            />
+          </label>
+          <label class="slider-item">
+            <span>🍋 Supply Costs: <strong>${{ supplyCost() }}</strong></span>
+            <input
+              type="range"
+              min="4"
+              max="35"
+              [ngModel]="supplyCost()"
+              (ngModelChange)="supplyCost.set(+$event)"
+            />
+          </label>
+        </div>
+
+        <div class="lemonade-summary">
+          <div class="lem-stat lem-rev">
+            <span>Total Revenue</span>
+            <strong>${{ lemonadeRevenue() }}</strong>
+            <small>{{ cupsSold() }} × ${{ pricePerCup() }}</small>
+          </div>
+          <div class="lem-op">−</div>
+          <div class="lem-stat lem-cost">
+            <span>Supply Costs</span>
+            <strong>${{ supplyCost() }}</strong>
+            <small>Lemons &amp; cups</small>
+          </div>
+          <div class="lem-op">=</div>
+          <div class="lem-stat" [class.lem-profit]="lemonadeProfit() >= 0" [class.lem-loss]="lemonadeProfit() < 0">
+            <span>{{ lemonadeProfit() >= 0 ? 'Your Profit! ⭐' : 'Loss ⚠️' }}</span>
+            <strong>{{ lemonadeProfit() >= 0 ? '$' + lemonadeProfit() : '-$' + (-lemonadeProfit()) }}</strong>
+            <small>{{ lemonadeProfit() >= 0 ? 'Money you keep!' : 'Raise price or lower costs!' }}</small>
+          </div>
+        </div>
+      </div>
+    }
+  }
+</section>

@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   BadgeSummary,
   MathFluencyQuestion,
+  SpellingBeeMode,
   SpellingBeeQuestion,
+  SpellingStatsResponse,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
 import { CelebrationService } from '../../core/services/celebration.service';
@@ -14,6 +16,15 @@ import { QuestsService } from '../../core/services/quests.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
 import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/prize-tracker-banner.component';
+
+interface SpellingOutcomeDetail {
+  word: string;
+  attempt: string;
+  correct: boolean;
+  sentence: string;
+  hint: string;
+  source: string;
+}
 
 @Component({
   selector: 'app-daily-quests',
@@ -35,9 +46,15 @@ export class DailyQuestsComponent implements OnDestroy {
   readonly errorMessage = signal<string | null>(null);
 
   readonly activeQuestType = signal<'math_fluency' | 'spelling_bee' | null>(null);
+  readonly activeSpellingMode = signal<SpellingBeeMode>('adaptive');
   readonly mathQuestions = signal<MathFluencyQuestion[]>([]);
   readonly spellingQuestions = signal<SpellingBeeQuestion[]>([]);
   readonly currentIndex = signal<number>(0);
+
+  // Per-word mastery stats for active student
+  readonly spellingStats = signal<SpellingStatsResponse | null>(null);
+  readonly spellingOutcomes = signal<SpellingOutcomeDetail[]>([]);
+  readonly newlyMasteredWords = signal<number>(0);
 
   // Per-question feedback state
   readonly answeredCurrent = signal<boolean>(false);
@@ -62,19 +79,39 @@ export class DailyQuestsComponent implements OnDestroy {
   readonly currentMath = computed(() => this.mathQuestions()[this.currentIndex()] || null);
   readonly currentSpelling = computed(() => this.spellingQuestions()[this.currentIndex()] || null);
 
+  constructor() {
+    effect(() => {
+      const student = this.activeStudent();
+      if (student?.id > 0) {
+        this.refreshSpellingStats(student.id);
+      }
+    });
+  }
+
   ngOnDestroy(): void {
     this.voiceService.stop();
   }
 
-  startQuest(type: 'math_fluency' | 'spelling_bee'): void {
+  refreshSpellingStats(studentId: number): void {
+    this.questsService.getSpellingStats(studentId).subscribe({
+      next: (stats) => this.spellingStats.set(stats),
+      error: () => {},
+    });
+  }
+
+  startQuest(
+    type: 'math_fluency' | 'spelling_bee',
+    spellingMode: SpellingBeeMode = 'adaptive'
+  ): void {
     const student = this.activeStudent();
     if (!student?.id) return;
 
     this.errorMessage.set(null);
     this.loadingQuest.set(true);
+    this.activeSpellingMode.set(spellingMode);
     this.resetQuestState();
 
-    this.questsService.generateQuest(student.id, type).subscribe({
+    this.questsService.generateQuest(student.id, type, spellingMode).subscribe({
       next: (res) => {
         this.loadingQuest.set(false);
         this.activeQuestType.set(res.questType);
@@ -144,9 +181,22 @@ export class DailyQuestsComponent implements OnDestroy {
     const correct = cleanAttempt === q.word.toLowerCase();
     this.answeredCurrent.set(true);
     this.currentWasCorrect.set(correct);
+
+    this.spellingOutcomes.update((list) => [
+      ...list,
+      {
+        word: q.word,
+        attempt: cleanAttempt,
+        correct,
+        sentence: q.sentence,
+        hint: q.hint,
+        source: q.source || (q.fromPhonicsGap ? 'phonics_gap' : 'curated'),
+      },
+    ]);
+
     if (correct) {
       this.scoreCorrect.update((s) => s + 1);
-      this.celebrationService.celebrateQuickWin(`You spelled "${q.word}" right!`);
+      this.celebrationService.celebrateQuickWin(`Mastered "${q.word}"!`);
     }
   }
 
@@ -193,12 +243,17 @@ export class DailyQuestsComponent implements OnDestroy {
         questType: type,
         scoreCorrect: this.scoreCorrect(),
         totalQuestions: this.totalQuestions(),
+        details: type === 'spelling_bee' ? this.spellingOutcomes() : [],
       })
       .subscribe({
         next: (res) => {
           this.savingResult.set(false);
           this.starsEarned.set(res.starsEarned);
           this.newBadges.set(res.newlyUnlockedBadges || []);
+          this.newlyMasteredWords.set(res.newlyMasteredWords || 0);
+          if (res.spellingStats) {
+            this.spellingStats.set(res.spellingStats);
+          }
         },
         error: () => {
           this.savingResult.set(false);
@@ -209,6 +264,9 @@ export class DailyQuestsComponent implements OnDestroy {
   exitToMenu(): void {
     this.resetQuestState();
     this.activeQuestType.set(null);
+    if (this.activeStudent()?.id > 0) {
+      this.refreshSpellingStats(this.activeStudent().id);
+    }
   }
 
   openMathStrategyLesson(): void {
@@ -246,6 +304,8 @@ export class DailyQuestsComponent implements OnDestroy {
   private resetQuestState(): void {
     this.mathQuestions.set([]);
     this.spellingQuestions.set([]);
+    this.spellingOutcomes.set([]);
+    this.newlyMasteredWords.set(0);
     this.currentIndex.set(0);
     this.answeredCurrent.set(false);
     this.currentWasCorrect.set(false);

@@ -41,20 +41,54 @@
 
       <article class="card quest-tile spelling-tile">
         <div class="tile-emoji" aria-hidden="true">🐝🔊</div>
-        <span class="badge badge-teal">Phonics &amp; Sight Words</span>
+        <span class="badge badge-teal">Adaptive Non-Repeating Bee</span>
         <h2>Audio Spelling Bee</h2>
         <p class="muted">
-          Listen to Professor Owl speak 5 words—starting with your personal phonics focus words! Tap
-          letter tiles or type to spell.
+          Words you spell right are retired as <strong>Mastered</strong> so you always get fresh
+          words—while tricky words automatically come back until you nail them!
         </p>
+
+        @if (spellingStats(); as stats) {
+          <div class="spelling-stats-strip">
+            <span class="badge badge-green">🏆 {{ stats.masteredCount }} Mastered</span>
+            @if (stats.retryCount > 0) {
+              <span class="badge badge-coral">🔁 {{ stats.retryCount }} To Retry</span>
+            }
+            @if (stats.customRemainingCount > 0) {
+              <span class="badge badge-gold">📝 {{ stats.customRemainingCount }} Weekly List</span>
+            }
+          </div>
+        }
+
         <button
           type="button"
           class="btn btn-teal btn-lg btn-block"
           [disabled]="loadingQuest()"
-          (click)="startQuest('spelling_bee')"
+          (click)="startQuest('spelling_bee', 'adaptive')"
         >
-          {{ loadingQuest() ? 'Building Quest...' : '🐝 Start Spelling Bee (+6 ⭐)' }}
+          {{ loadingQuest() ? 'Building Quest...' : '🐝 Start Fresh Spelling Bee (+6 ⭐)' }}
         </button>
+
+        <div class="spelling-extra-btns">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            [disabled]="loadingQuest()"
+            (click)="startQuest('spelling_bee', 'fresh_ai')"
+          >
+            ✨ New AI Word Pack
+          </button>
+          @if ((spellingStats()?.masteredCount || 0) > 0) {
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="loadingQuest()"
+              (click)="startQuest('spelling_bee', 'review_mastered')"
+            >
+              🔄 Review Mastered ({{ spellingStats()!.masteredCount }})
+            </button>
+          }
+        </div>
       </article>
     </div>
   } @else if (questFinished()) {
@@ -70,6 +104,14 @@
         <div class="earned-pill">+{{ starsEarned() }} Stars Earned! ⭐</div>
       } @else if (savingResult()) {
         <p class="muted">Saving your stars &amp; checking badges...</p>
+      }
+
+      @if (activeQuestType() === 'spelling_bee' && newlyMasteredWords() > 0) {
+        <p class="muted">
+          🏆 <strong>{{ newlyMasteredWords() }}</strong>
+          {{ newlyMasteredWords() === 1 ? 'word marked Mastered' : 'words marked Mastered' }} —
+          they won’t repeat in your next fresh Spelling Bee!
+        </p>
       }
 
       @if (newBadges().length > 0) {
@@ -175,9 +217,19 @@
       <!-- SPELLING BEE QUESTION -->
       @if (activeQuestType() === 'spelling_bee' && currentSpelling()) {
         <div class="question-stage">
-          @if (currentSpelling()!.fromPhonicsGap) {
-            <span class="badge badge-coral">🎯 Personalized from Your Reading Phonics Focus!</span>
-          }
+          <div class="word-source-badges">
+            @if (currentSpelling()!.isCustomList) {
+              <span class="badge badge-gold">📝 Parent Weekly School Word</span>
+            } @else if (currentSpelling()!.isRetry) {
+              <span class="badge badge-coral">🔁 Retry Word — You Can Master It!</span>
+            } @else if (currentSpelling()!.fromPhonicsGap) {
+              <span class="badge badge-coral">🎯 From Your Reading Phonics Focus!</span>
+            } @else if (currentSpelling()!.isReviewMode) {
+              <span class="badge badge-blue">🔄 Mastered Word Refresher</span>
+            } @else {
+              <span class="badge badge-green">✨ Fresh Unmastered Word</span>
+            }
+          </div>
 
           <div class="audio-controls">
             <button

@@ -160,7 +160,7 @@
       <div>
         <h2>🌟 {{ gradeLabel(selectedGrade()) }} Practice Library</h2>
         <p class="muted-text">
-          Practice {{ gradeLabel(selectedGrade()) }} math skills right now — instant voice lesson, Twin Problem &amp; helper tool ready!
+          Practice {{ gradeLabel(selectedGrade()) }} math skills right now — illustrated voice slides &amp; 3 practice problems (with word problems!) ready!
         </p>
       </div>
     </div>
@@ -175,7 +175,7 @@
           <article class="concept-tile">
             <div class="concept-tile-top">
               <span class="badge badge-blue">{{ gradeLabel(concept.gradeLevel) }}</span>
-              <span class="badge badge-green">🎧 Voice Lesson Ready</span>
+              <span class="badge badge-green">🎨 Visual Slides + 3 Problems</span>
             </div>
 
             <h3>{{ concept.title }}</h3>
@@ -190,7 +190,7 @@
               @if (startingPracticeTag() === concept.conceptTag) {
                 <span>Opening Session...</span>
               } @else {
-                <span>✨ Practice Twin Problem</span>
+                <span>✨ Start Lesson &amp; Practice</span>
               }
             </button>
           </article>

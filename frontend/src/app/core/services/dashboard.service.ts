@@ -144,12 +144,14 @@ export class DashboardService {
   completeHomeworkSession(
     sessionId: number,
     studentAnswer: string,
-    hintsUsed: number
+    hintsUsed: number,
+    problemsSolved = 1
   ): Observable<CompleteSessionResponse> {
     return this.http
       .post<CompleteSessionResponse>(`/api/dashboard/sessions/${sessionId}/complete`, {
         studentAnswer,
         hintsUsed,
+        problemsSolved,
       })
       .pipe(
         tap((res) => {

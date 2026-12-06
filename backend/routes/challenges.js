@@ -9,6 +9,7 @@ const ALLOWED_GOAL_TYPES = new Set([
   'reading_streak_accuracy',
   'math_sessions',
   'quests_completed',
+  'finance_lessons',
 ]);
 
 function safeJsonParse(value, fallback = []) {
@@ -87,6 +88,15 @@ async function computeChallengeWithProgress(row, student) {
     );
     currentValue = Number(cntRow?.cnt || 0);
     unitLabel = targetValue === 1 ? 'daily quest' : 'daily quests';
+  } else if (row.goal_type === 'finance_lessons') {
+    const [[cntRow]] = await pool.query(
+      `SELECT COUNT(*) AS cnt
+       FROM finance_sessions
+       WHERE student_id = ? AND created_at >= ?`,
+      [student.id, row.created_at]
+    );
+    currentValue = Number(cntRow?.cnt || 0);
+    unitLabel = targetValue === 1 ? 'money lesson' : 'money lessons';
   }
 
   const clampedCurrent = Math.min(currentValue, targetValue);

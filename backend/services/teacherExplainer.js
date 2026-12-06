@@ -13,6 +13,45 @@ function getOptionalAiClient() {
   return cachedClient;
 }
 
+const slideVisualSchema = {
+  type: Type.OBJECT,
+  description: 'Visual classroom slide illustration synchronized with this teaching step.',
+  properties: {
+    type: {
+      type: Type.STRING,
+      description:
+        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, area_perimeter, balance_scale, money_coins, money_jars, needs_vs_wants, budget_profit, word_chunks',
+    },
+    rows: { type: Type.INTEGER },
+    cols: { type: Type.INTEGER },
+    highlightMode: { type: Type.STRING },
+    total: { type: Type.INTEGER },
+    groups: { type: Type.INTEGER },
+    stage: { type: Type.STRING },
+    filled: { type: Type.INTEGER },
+    added: { type: Type.INTEGER },
+    start: { type: Type.INTEGER },
+    jump: { type: Type.INTEGER },
+    numeratorA: { type: Type.INTEGER },
+    denominatorA: { type: Type.INTEGER },
+    numeratorB: { type: Type.INTEGER },
+    denominatorB: { type: Type.INTEGER },
+    width: { type: Type.INTEGER },
+    height: { type: Type.INTEGER },
+    mode: { type: Type.STRING },
+    leftExpr: { type: Type.STRING },
+    rightExpr: { type: Type.STRING },
+    action: { type: Type.STRING },
+    saveAmount: { type: Type.INTEGER },
+    spendAmount: { type: Type.INTEGER },
+    shareAmount: { type: Type.INTEGER },
+    chunks: { type: Type.ARRAY, items: { type: Type.STRING } },
+    itemEmoji: { type: Type.STRING },
+    label: { type: Type.STRING },
+  },
+  required: ['type', 'label'],
+};
+
 const teacherLessonSchema = {
   type: Type.OBJECT,
   properties: {
@@ -27,19 +66,24 @@ const teacherLessonSchema = {
     },
     everydayAnalogy: {
       type: Type.STRING,
-      description: 'One fun, concrete kid-friendly real-life example (e.g., pizza slices, toy blocks, stepping stones) with emoji.',
+      description: 'One fun, concrete kid-friendly real-life example (e.g., pizza slices, cookie baskets, piggy banks) with emoji.',
     },
     visualSteps: {
       type: Type.ARRAY,
-      description: 'Exactly 3 simple, numbered visual steps the student can glance at while listening.',
+      description: 'Exactly 3 illustrated teaching slides that walk through a DIFFERENT easy example step by step.',
       items: {
         type: Type.OBJECT,
         properties: {
           stepNumber: { type: Type.INTEGER },
           heading: { type: Type.STRING },
           detail: { type: Type.STRING },
+          stepNarration: {
+            type: Type.STRING,
+            description: 'Spoken teacher voice line (~15-26 words) explaining THIS slide aloud clearly.',
+          },
+          visual: slideVisualSchema,
         },
-        required: ['stepNumber', 'heading', 'detail'],
+        required: ['stepNumber', 'heading', 'detail', 'stepNarration', 'visual'],
       },
     },
     readyCheckLine: {
@@ -50,16 +94,36 @@ const teacherLessonSchema = {
   required: ['lessonTitle', 'teacherVoiceScript', 'everydayAnalogy', 'visualSteps', 'readyCheckLine'],
 };
 
-function buildFallbackLesson({ mode, studentName, topicTitle, simpler }) {
+function buildFallbackLesson({ mode, studentName, topicTitle, contextText = '', simpler }) {
+  const combined = `${topicTitle} ${contextText}`.toLowerCase();
+
   if (mode === 'reading_warmup') {
     return {
       lessonTitle: `Story Warm-Up: ${topicTitle || 'Reading Together'}`,
-      teacherVoiceScript: `Hi ${studentName}! Before you read out loud, let us take a calm breath together. Reading is not a race! When you spot a long word, break it into tiny chunks, sound out each piece slowly, and listen to how the sentence makes sense. You can also tap any tricky word on the page to hear me say it first. Whenever you feel ready, tap I am ready to try!`,
+      teacherVoiceScript: `Hi ${studentName}! Before you read out loud, let us take a calm breath together. When you spot a long word, break it into tiny sound chunks like lan and tern, blend them smoothly, and tap any word on the page if you want to hear it first!`,
       everydayAnalogy: '🪜 Think of a long word like climbing stairs—take one small syllable step at a time!',
       visualSteps: [
-        { stepNumber: 1, heading: 'Take a Calm Breath', detail: 'Read at a smooth, comfortable pace—there is no rush.' },
-        { stepNumber: 2, heading: 'Chunk Long Words', detail: 'Split bigger words into smaller sound pieces (like lan - tern).' },
-        { stepNumber: 3, heading: 'Tap Any Tricky Word', detail: 'Tap a word anytime to hear Professor Owl pronounce and explain it.' },
+        {
+          stepNumber: 1,
+          heading: 'Spot the Sound Chunks',
+          detail: 'Break longer words into small friendly pieces you already know.',
+          stepNarration: `Hi ${studentName}! Whenever you see a big word, split it into small sound chunks like lan and tern.`,
+          visual: { type: 'word_chunks', chunks: ['lan', 'tern'], label: 'Break big words into tiny syllables!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Blend Smoothly Together',
+          detail: 'Say each chunk slowly, then slide them together smoothly.',
+          stepNarration: 'Now slide the pieces together gently: lan... tern... lantern! Take a calm breath and never rush.',
+          visual: { type: 'word_chunks', chunks: ['sun', 'flow', 'er'], label: 'sun + flow + er = sunflower!' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Tap Any Tricky Word',
+          detail: 'Tap a word anytime on the reading page to hear Professor Owl say and define it.',
+          stepNarration: 'Remember, you can tap any tricky word on the page anytime to hear me say it first. You have got this!',
+          visual: { type: 'word_chunks', chunks: ['Read', 'Calm', 'ly!'], label: 'Tap any word to hear it aloud!' },
+        },
       ],
       readyCheckLine: `You have got this, ${studentName}! Tap "I’m Ready to Try" whenever you want.`,
     };
@@ -68,33 +132,166 @@ function buildFallbackLesson({ mode, studentName, topicTitle, simpler }) {
   if (mode === 'quest_spelling') {
     return {
       lessonTitle: simpler ? 'Super-Simple Sound-It-Out Trick' : 'How to Crack Any Spelling Word',
-      teacherVoiceScript: `Hi ${studentName}! Let us practice how great spellers think before they tap a single letter. First, listen closely to the word and say it slowly out loud like a turtle. Listen for the starting sound, the middle vowel sound, and the ending sound. Then match each sound to the letters you know. Give it a try—every try helps your brain grow stronger!`,
+      teacherVoiceScript: `Hi ${studentName}! Great spellers stretch a word slowly like a turtle so they hear the start, middle vowel, and ending sound. Match each sound to its letters and peek at the phonics clue if you need a nudge!`,
       everydayAnalogy: '🐢 Stretch the word slowly like a turtle walking across the grass so you can hear every single sound!',
       visualSteps: [
-        { stepNumber: 1, heading: 'Say It Slowly', detail: 'Repeat the word out loud slowly after Professor Owl.' },
-        { stepNumber: 2, heading: 'Listen for Beginning, Middle & End', detail: 'Break the word into sounds from start to finish.' },
-        { stepNumber: 3, heading: 'Check Your Phonics Clue', detail: 'Look at the yellow phonics hint to spot silent letters or vowel teams.' },
+        {
+          stepNumber: 1,
+          heading: 'Stretch the Word Slowly',
+          detail: 'Say the word out loud slowly after Professor Owl so you hear every sound.',
+          stepNarration: `Hi ${studentName}! First, repeat the word slowly like a turtle so your ears catch every single sound.`,
+          visual: { type: 'word_chunks', chunks: ['sh', 'i', 'ne'], label: 'Stretch sounds: sh - i - ne!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Check Vowel Teams & Silent E',
+          detail: 'Listen for long vowels or partner letters like sh, ch, th, or Magic E.',
+          stepNarration: 'Listen carefully to the middle vowel sound—a silent e at the end makes the vowel say its own name!',
+          visual: { type: 'word_chunks', chunks: ['c', 'a', 'p', 'e'], label: 'Silent e makes "a" say its long name!' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Read Back Your Letters',
+          detail: 'Tap your letters in order and whisper the word to check if it matches.',
+          stepNarration: 'Read your tapped letters back softly before hitting Check. Every try makes your spelling brain stronger!',
+          visual: { type: 'word_chunks', chunks: ['Check', 'Each', 'Sound!'], label: 'Listen -> Build -> Check!' },
+        },
       ],
       readyCheckLine: `Ready to spell like a champion, ${studentName}? Let’s go!`,
     };
   }
 
+  if (mode === 'finance_lesson') {
+    return {
+      lessonTitle: simpler ? `Easy Money Guide: ${topicTitle || 'Smart Choices'}` : `Money Smarts: ${topicTitle || 'How Money Works'}`,
+      teacherVoiceScript: `Hi ${studentName}! Smart money habits are easy when you split your money with a plan. Put some into your Save jar for big dreams, some into Spend for today, and a little into Share to help others!`,
+      everydayAnalogy: '🐷 Think of your money like three glowing jars—Save for big dreams, Spend for today, and Share to help others!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Know What You Have',
+          detail: 'Count your coins or dollars carefully before making a choice.',
+          stepNarration: `Hi ${studentName}! Smart money thinkers always count how much they have first—like ten dollars in crisp bills.`,
+          visual: { type: 'money_coins', coins: [100, 100, 100, 100, 100], highlightUpTo: 5, label: 'Step 1: Count every dollar carefully!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Use the 3 Money Jars',
+          detail: 'Split money into Save (future goals), Spend (today), and Share (kindness).',
+          stepNarration: 'Try splitting ten dollars across three jars: five to Save, four to Spend, and one to Share!',
+          visual: { type: 'money_jars', saveAmount: 5, spendAmount: 4, shareAmount: 1, label: 'Save $5 · Spend $4 · Share $1' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Check Needs Before Wants',
+          detail: 'Cover important needs first, then save patiently for fun wants!',
+          stepNarration: 'Cover needs first, save a little each week, and watch your savings goal get closer and closer!',
+          visual: { type: 'needs_vs_wants', label: 'Needs first, then plan for Wants!' },
+        },
+      ],
+      readyCheckLine: `You are becoming a Money Smarts pro, ${studentName}! Ready to try?`,
+    };
+  }
+
+  // Math smart fallbacks tailored to division, multiplication, or fractions!
+  if (combined.includes('divid') || combined.includes('÷') || combined.includes('share') || combined.includes('ratio')) {
+    return {
+      lessonTitle: simpler ? 'Easy Sharing: How Division Works' : `How Division Works (${topicTitle || 'Equal Groups'})`,
+      teacherVoiceScript: `Hi ${studentName}! Division is simply sharing fairly into equal baskets! Picture twelve cookies shared among three baskets. Deal one into each basket until they are all gone—each basket gets four cookies, so twelve divided by three equals four!`,
+      everydayAnalogy: '🍪 Think of division like sharing warm cookies equally into lunchboxes so every friend gets the exact same amount!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Start with the Total Pile',
+          detail: 'Picture all 12 cookies ready to be shared into 3 equal baskets.',
+          stepNarration: `Hi ${studentName}! Picture twelve cookies waiting to be shared fairly into three equal baskets.`,
+          visual: { type: 'division_groups', total: 12, groups: 3, stage: 'pile', itemEmoji: '🍪', groupLabel: 'Basket', label: '12 cookies ÷ 3 baskets' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Share One-by-One Fairly',
+          detail: 'Deal them evenly until all 12 are placed—each basket holds 4 cookies!',
+          stepNarration: 'Deal them evenly into every basket until all twelve are shared—each basket gets exactly four cookies!',
+          visual: { type: 'division_groups', total: 12, groups: 3, stage: 'shared', itemEmoji: '🍪', groupLabel: 'Basket', label: '4 in every basket -> 12 ÷ 3 = 4' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Check with Multiplication',
+          detail: '3 baskets times 4 cookies equals 12 total—a perfect match!',
+          stepNarration: 'Check your answer backwards with multiplication: three times four equals twelve! Now try your problem!',
+          visual: { type: 'division_groups', total: 12, groups: 3, stage: 'check', itemEmoji: '🍪', groupLabel: 'Basket', label: 'Check: 3 × 4 = 12!' },
+        },
+      ],
+      readyCheckLine: `You have got division down, ${studentName}—give it a try!`,
+    };
+  }
+
+  if (combined.includes('fraction') || combined.includes('/')) {
+    return {
+      lessonTitle: simpler ? 'Easy Fractions with Pizza Bars' : `Seeing Fractions Clearly`,
+      teacherVoiceScript: `Hi ${studentName}! A fraction just tells how many equal slices are shaded out of the whole bar. Line up two equal bars to compare sizes—one half stops at the exact same spot as two fourths!`,
+      everydayAnalogy: '🍕 Think of fractions like slicing identical fruit bars into equal pieces and lining them up side by side!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Bottom = Equal Pieces',
+          detail: 'The bottom denominator tells how many equal pieces make 1 whole.',
+          stepNarration: `Hi ${studentName}! The bottom number tells how many equal pieces the whole bar is cut into.`,
+          visual: { type: 'fraction_bars', bars: [{ label: '1/2', numerator: 1, denominator: 2, color: '#38bdf8' }], caption: '1 out of 2 equal pieces shaded!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Line Up Equal Bars',
+          detail: 'Notice how 1/2 and 2/4 stop at the exact same halfway line!',
+          stepNarration: 'When we line up halves and fourths, one half covers the exact same length as two fourths!',
+          visual: { type: 'fraction_bars', bars: [{ label: '1/2', numerator: 1, denominator: 2, color: '#38bdf8' }, { label: '2/4', numerator: 2, denominator: 4, color: '#fbbf24' }], showAlignLine: true, caption: '1/2 = 2/4 (Same shaded size!)' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Use the Same Rule',
+          detail: 'Multiply top and bottom by the same number to make matching pieces!',
+          stepNarration: 'Multiply top and bottom by the same number and your fraction pieces match every time. Ready to try?',
+          visual: { type: 'fraction_bars', bars: [{ label: '1/2', numerator: 1, denominator: 2, color: '#38bdf8' }, { label: '2/4', numerator: 2, denominator: 4, color: '#fbbf24' }, { label: '3/6', numerator: 3, denominator: 6, color: '#34d399' }], showAlignLine: true, caption: '1/2 = 2/4 = 3/6!' },
+        },
+      ],
+      readyCheckLine: `You are ready to crack fractions, ${studentName}!`,
+    };
+  }
+
   return {
-    lessonTitle: simpler ? `Easy Guide: ${topicTitle || 'Math Step by Step'}` : `How ${topicTitle || 'This Math Skill'} Works`,
-    teacherVoiceScript: `Hi ${studentName}! Do not worry if this looks tricky at first—let us break it down together like we are at the classroom whiteboard. First, picture the numbers as real things you can count, like apples, pizza slices, or neat rows of stars. Next, work one tiny step at a time using our Math Toolbox below. Finally, check if your answer makes sense with your picture. You are ready to give it a try!`,
-    everydayAnalogy: '🧱 Picture math numbers like colorful building blocks you can group, line up, and count with your eyes!',
+    lessonTitle: simpler ? `Easy Picture Guide: ${topicTitle || 'Equal Groups'}` : `Picture ${topicTitle || 'Math'} Step by Step`,
+    teacherVoiceScript: `Hi ${studentName}! Multiplication and math problems feel super clear when you draw equal rows! Look at three rows of four shiny stars. Skip-count each row—four, eight, twelve—and three times four equals twelve!`,
+    everydayAnalogy: '⭐ Picture math numbers like neat rows of bright stars you can group and skip-count with your eyes!',
     visualSteps: [
-      { stepNumber: 1, heading: 'Picture the Problem', detail: 'Imagine real objects—stars, blocks, or pizza slices—representing the numbers.' },
-      { stepNumber: 2, heading: 'Use Equal Steps', detail: 'Count, skip-count, or compare one small step at a time.' },
-      { stepNumber: 3, heading: 'Double-Check Your Picture', detail: 'Ask yourself: does my answer match what I pictured?' },
+      {
+        stepNumber: 1,
+        heading: 'Build Equal Rows',
+        detail: 'Line up 3 neat rows with 4 stars in every row.',
+        stepNarration: `Hi ${studentName}! Picture three neat rows with four shiny stars in each row.`,
+        visual: { type: 'multiplication_array', rows: 3, cols: 4, highlightMode: 'rows', itemEmoji: '⭐', label: '3 equal rows of 4 stars' },
+      },
+      {
+        stepNumber: 2,
+        heading: 'Skip-Count Each Row',
+        detail: 'Count row by row: 4, then 8, then 12!',
+        stepNarration: 'Now skip-count across each row together: four... eight... twelve!',
+        visual: { type: 'multiplication_array', rows: 3, cols: 4, highlightMode: 'skip_count', itemEmoji: '⭐', label: 'Skip-count: 4 → 8 → 12!' },
+      },
+      {
+        stepNumber: 3,
+        heading: 'Double-Check Your Total',
+        detail: '3 rows × 4 stars = 12 total stars!',
+        stepNarration: 'Three equal groups of four always make twelve. Use this exact same picture strategy on your problem!',
+        visual: { type: 'multiplication_array', rows: 3, cols: 4, highlightMode: 'total', itemEmoji: '⭐', label: '3 × 4 = 12!' },
+      },
     ],
     readyCheckLine: `Take your time, ${studentName}—you are ready to try!`,
   };
 }
 
 /**
- * Generates a warm, teacher-like spoken mini-lesson before a student tackles a hard task.
- * Never reveals the exact answer to the student's current problem or spelling word.
+ * Generates a warm, teacher-like spoken mini-lesson with 3 illustrated slides
+ * BEFORE a student tackles a hard task. Never reveals the exact answer to their problem.
  */
 export async function generateTeacherMiniLesson({
   mode = 'math_concept',
@@ -111,7 +308,7 @@ export async function generateTeacherMiniLesson({
   const ai = getOptionalAiClient();
   if (!ai) {
     return {
-      ...buildFallbackLesson({ mode, studentName, topicTitle, simpler }),
+      ...buildFallbackLesson({ mode, studentName, topicTitle, contextText, simpler }),
       simpler,
       source: 'fallback',
     };
@@ -119,32 +316,36 @@ export async function generateTeacherMiniLesson({
 
   const modeInstructions = {
     math_concept: [
-      `Teach the math concept "${topicTitle}" before ${studentName} tries the Twin Problem.`,
-      'Use a brand-new, concrete everyday example with DIFFERENT smaller numbers (like pizza slices, apples, or toy cars).',
+      `Teach the math concept "${topicTitle}" before ${studentName} tries the practice problem.`,
+      'Use a brand-new, concrete everyday example with DIFFERENT smaller numbers (like 3x4 stars, 12 cookies shared into 3 baskets, or 1/2 = 2/4 bars) and fill in matching `visual` diagrams for all 3 slides.',
       'CRITICAL: NEVER state or solve the exact numbers from contextText.',
     ].join(' '),
     reading_warmup: [
       `Warm up ${studentName} BEFORE reading the story "${topicTitle}" aloud.`,
-      'Pick 2 or 3 of the trickiest words in contextText, gently model how to break each word into easy spoken sound chunks (e.g., "lan... tern"), and share 1 encouraging reading tip.',
+      'Pick 2 or 3 tricky words in contextText, put their syllables into `visual: { type: "word_chunks", chunks: [...], label: "..." }`, and explain clearly how to sound them out.',
     ].join(' '),
     quest_math: [
-      `Explain the step-by-step mental math strategy for a problem like "${contextText}" BEFORE ${studentName} chooses an answer.`,
-      'Demonstrate the strategy on a DIFFERENT easy example with different numbers so you NEVER give away the answer to their actual question!',
+      `Explain the step-by-step math strategy for a problem like "${contextText}" BEFORE ${studentName} chooses an answer.`,
+      'Demonstrate the strategy on a DIFFERENT easy example with different numbers and matching `visual` slide diagrams so you NEVER give away the answer to their actual question!',
     ].join(' '),
     quest_spelling: [
       `Coach ${studentName} on the phonics/spelling pattern in "${contextText}" BEFORE they spell their target word.`,
-      'CRITICAL: NEVER spell out the target word! Teach the rule using a DIFFERENT friendly rhyming or similar helper word.',
+      'CRITICAL: NEVER spell out the target word! Teach the rule using a DIFFERENT friendly rhyming helper word with `visual: { type: "word_chunks", chunks: [...], label: "..." }`.',
+    ].join(' '),
+    finance_lesson: [
+      `Teach the kid personal finance idea "${topicTitle}" clearly before ${studentName} answers the money scenario.`,
+      'Use a DIFFERENT simple kid money example (coins, 3 Save/Spend/Share jars, Needs vs Wants, or a lemonade stand) with matching `visual` diagrams (money_coins, money_jars, needs_vs_wants, or budget_profit).',
+      'CRITICAL: NEVER give away the exact answer to the scenario in contextText.',
     ].join(' '),
   };
 
   const systemInstruction = [
     'You are Professor Owl, a patient, warm, beloved elementary school classroom teacher.',
-    'Explain clearly out loud to a child BEFORE they attempt a task that feels hard.',
-    'SPEECH RULES: Write teacherVoiceScript to sound natural when read aloud by ElevenLabs TTS.',
-    'Spell out all math symbols in words ("three times four", "one half", "plus", "minus", "equals") and write no asterisks, slashes, or markdown in teacherVoiceScript.',
-    'Use short, reassuring sentences with gentle pauses.',
+    'Explain clearly out loud with 3 illustrated teaching slides BEFORE a child attempts a task.',
+    'SPEECH RULES: Write teacherVoiceScript and every visualSteps[].stepNarration to sound completely natural when read aloud by ElevenLabs TTS.',
+    'Spell out math symbols in words ("three times four", "twelve divided by three", "one half", "dollars", "equals") and write no markdown or asterisks in spoken scripts.',
     simpler
-      ? 'The child asked for an EVEN SIMPLER explanation: use extra-simple everyday words, a super-concrete hands-on analogy (fingers, snacks, toys), and smaller numbers.'
+      ? 'The child asked for an EVEN SIMPLER explanation: use extra-simple everyday words, concrete toys/snacks, and tiny numbers (like 2x3 or 6÷2).'
       : `Tailor your explanation clearly for a ${gradeLabel} learner.`,
   ].join(' ');
 
@@ -157,7 +358,7 @@ ${String(contextText || '').slice(0, 900)}
 """
 
 ${modeInstructions[mode] || modeInstructions.math_concept}
-Return a joyful teacher mini-lesson with lessonTitle, teacherVoiceScript (55-90 words), everydayAnalogy, 3 visualSteps, and readyCheckLine.`;
+Return a joyful teacher mini-lesson with lessonTitle, teacherVoiceScript (55-90 words), everydayAnalogy, exactly 3 visualSteps (each with heading, detail, stepNarration, and concrete visual diagram), and readyCheckLine.`;
 
   try {
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -181,7 +382,7 @@ Return a joyful teacher mini-lesson with lessonTitle, teacherVoiceScript (55-90 
   } catch (err) {
     console.warn('⚠️  Falling back to built-in teacher mini-lesson:', err.message);
     return {
-      ...buildFallbackLesson({ mode, studentName, topicTitle, simpler }),
+      ...buildFallbackLesson({ mode, studentName, topicTitle, contextText, simpler }),
       simpler,
       source: 'fallback',
     };

@@ -302,6 +302,14 @@
           </strong>
           <span class="kpi-sub">{{ analytics()!.kpis.readingSessionsTotal }} read-aloud check-ins</span>
         </div>
+
+        <div class="card kpi-card kpi-gold">
+          <span class="kpi-label">Money Smarts</span>
+          <strong class="kpi-value">💰 {{ analytics()!.kpis.financeLessonsCompleted || 0 }}</strong>
+          <span class="kpi-sub">
+            {{ analytics()!.kpis.financeUniqueLessons || 0 }} personal finance skills practiced
+          </span>
+        </div>
       </div>
 
       <!-- Family Prize Challenges Builder & Tracker -->
@@ -346,6 +354,9 @@
                 <button type="button" class="template-chip" (click)="applyChallengeTemplate('quests_4')">
                   ⚡ Finish 4 Daily Quests
                 </button>
+                <button type="button" class="template-chip" (click)="applyChallengeTemplate('finance_2')">
+                  💰 Finish 2 Money Smarts Lessons
+                </button>
               </div>
             </div>
 
@@ -374,8 +385,9 @@
                 >
                   <option value="reading_streak_accuracy">📖 Straight Reading Days at Minimum Accuracy %</option>
                   <option value="stars_target">⭐ Earn X New Points (Stars)</option>
-                  <option value="math_sessions">🧮 Solve X Math Twin Problems</option>
+                  <option value="math_sessions">🧮 Solve X Math Practice Sets</option>
                   <option value="quests_completed">⚡ Complete X Daily Skill Quests</option>
+                  <option value="finance_lessons">💰 Complete X Money Smarts Lessons</option>
                 </select>
               </div>
             </div>
@@ -388,7 +400,9 @@
                   } @else if (challengeGoalType() === 'stars_target') {
                     How Many Points (Stars) Needed?
                   } @else if (challengeGoalType() === 'math_sessions') {
-                    How Many Math Problems?
+                    How Many Math Practice Sets?
+                  } @else if (challengeGoalType() === 'finance_lessons') {
+                    How Many Money Smarts Lessons?
                   } @else {
                     How Many Daily Quests?
                   }
@@ -764,6 +778,104 @@
           }
         </article>
       </div>
+
+      <!-- Adaptive Spelling Mastery & Weekly School Word List -->
+      <article class="card spelling-parent-card">
+        <div class="panel-header">
+          <div>
+            <h2>🐝 Adaptive Spelling Mastery &amp; Weekly School List</h2>
+            <p class="muted">
+              Words {{ activeStudent().name }} spells correctly are retired as <strong>Mastered</strong> so they always get fresh words, while missed words return automatically. Paste this week’s school spelling words below to prioritize them!
+            </p>
+          </div>
+          @if (spellingStats(); as stats) {
+            <div class="spelling-kpi-pills">
+              <span class="badge badge-green">🏆 {{ stats.masteredCount }} Mastered</span>
+              <span class="badge badge-coral">🔁 {{ stats.retryCount }} Missed / Retry</span>
+            </div>
+          }
+        </div>
+
+        @if (spellingNotice()) {
+          <div class="alert alert-success" role="status">
+            <span aria-hidden="true">✅</span>
+            <span>{{ spellingNotice() }}</span>
+          </div>
+        }
+
+        <form class="custom-words-form" (ngSubmit)="addWeeklySpellingWords()">
+          <input
+            type="text"
+            name="weeklyWords"
+            class="input-control"
+            placeholder="Paste weekly school words (e.g., bicycle, volcano, island, fraction)..."
+            [ngModel]="customWordsInput()"
+            (ngModelChange)="customWordsInput.set($event)"
+          />
+          <button
+            type="submit"
+            class="btn btn-teal"
+            [disabled]="isSavingCustomWords() || !customWordsInput().trim()"
+          >
+            {{ isSavingCustomWords() ? 'Adding Words...' : '➕ Add Weekly Words' }}
+          </button>
+        </form>
+
+        @if (spellingStats(); as stats) {
+          <div class="spelling-parent-grid">
+            <div class="spelling-col">
+              <h3>📝 Active Weekly School List ({{ stats.customWords?.length || 0 }})</h3>
+              @if (!stats.customWords || stats.customWords.length === 0) {
+                <p class="muted">No custom weekly words added yet.</p>
+              } @else {
+                <div class="word-chip-list">
+                  @for (cw of stats.customWords; track cw.word) {
+                    <span class="word-pill" [class.word-pill-done]="cw.mastered">
+                      <span>{{ cw.mastered ? '✅' : '📝' }} {{ cw.word }}</span>
+                      <button
+                        type="button"
+                        class="word-pill-x"
+                        [attr.aria-label]="'Remove ' + cw.word"
+                        (click)="removeWeeklySpellingWord(cw.word)"
+                      >
+                        ✖
+                      </button>
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="spelling-col">
+              <h3>🔁 Words to Practice Again ({{ stats.retryWords?.length || 0 }})</h3>
+              @if (!stats.retryWords || stats.retryWords.length === 0) {
+                <p class="muted">No missed words waiting for retry — great job!</p>
+              } @else {
+                <div class="word-chip-list">
+                  @for (rw of stats.retryWords; track rw.word) {
+                    <span class="word-pill word-pill-retry">
+                      🔁 {{ rw.word }} <small>({{ rw.wrongCount }}×)</small>
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="spelling-col">
+              <h3>🏆 Recently Mastered Words ({{ stats.masteredCount }})</h3>
+              @if (!stats.masteredWords || stats.masteredWords.length === 0) {
+                <p class="muted">Mastered words will appear here after {{ activeStudent().name }}’s next Spelling Bee.</p>
+              } @else {
+                <div class="word-chip-list">
+                  @for (mw of stats.masteredWords; track mw.word) {
+                    <span class="word-pill word-pill-done">✅ {{ mw.word }}</span>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </article>
 
       @if (students().length > 1) {
         <div class="danger-zone">

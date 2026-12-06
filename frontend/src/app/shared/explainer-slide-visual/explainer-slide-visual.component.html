@@ -1,0 +1,301 @@
+<div class="visual-stage" [attr.data-type]="resolved().type">
+  <!-- 1. MULTIPLICATION ARRAY (Equal Rows + Skip-Count Callouts) -->
+  @if (resolved().type === 'multiplication_array') {
+    <div class="mult-board">
+      @for (r of arrayRows(); track r) {
+        <div
+          class="mult-row"
+          [class.highlight-row]="resolved().highlightMode === 'skip_count' || resolved().highlightMode === 'total'"
+          [style.animation-delay.ms]="r * 130"
+        >
+          <span class="row-index">Row {{ r + 1 }}</span>
+          <div class="row-items">
+            @for (c of arrayCols(); track c) {
+              <span class="row-emoji" aria-hidden="true">{{ resolved().itemEmoji || '⭐' }}</span>
+            }
+          </div>
+          @if (resolved().highlightMode === 'skip_count' || resolved().highlightMode === 'total') {
+            <span class="skip-pill">{{ (r + 1) * arrayCols().length }}</span>
+          }
+        </div>
+      }
+      @if (resolved().highlightMode === 'total') {
+        <div class="total-banner">
+          ✨ {{ arrayRows().length }} × {{ arrayCols().length }} = {{ arrayTotal() }} ✨
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 2. DIVISION EQUAL SHARING BASKETS -->
+  @else if (resolved().type === 'division_groups') {
+    <div class="div-board">
+      @if (resolved().stage === 'pile') {
+        <div class="pile-tray">
+          <span class="pile-title">Total to Share: {{ resolved().total || 12 }}</span>
+          <div class="pile-items">
+            @for (item of divisionPileItems(); track item) {
+              <span class="pile-emoji">{{ resolved().itemEmoji || '🍪' }}</span>
+            }
+          </div>
+        </div>
+        <div class="share-arrow" aria-hidden="true">⬇️ Share equally into {{ divisionGroups().length }} groups ⬇️</div>
+      }
+
+      <div class="baskets-grid">
+        @for (g of divisionGroups(); track g) {
+          <div
+            class="basket-card"
+            [class.filled]="resolved().stage !== 'pile'"
+            [style.animation-delay.ms]="g * 120"
+          >
+            <div class="basket-head">
+              {{ resolved().groupLabel || 'Basket' }} {{ g + 1 }}
+            </div>
+            <div class="basket-items">
+              @if (resolved().stage === 'pile') {
+                <span class="basket-empty">?</span>
+              } @else {
+                @for (item of divisionPerGroupItems(); track item) {
+                  <span class="basket-emoji">{{ resolved().itemEmoji || '🍪' }}</span>
+                }
+              }
+            </div>
+            @if (resolved().stage !== 'pile') {
+              <span class="basket-count">{{ divisionPerGroup() }} each</span>
+            }
+          </div>
+        }
+      </div>
+
+      @if (resolved().stage === 'check') {
+        <div class="total-banner">
+          🔄 Check: {{ divisionGroups().length }} × {{ divisionPerGroup() }} = {{ resolved().total || divisionGroups().length * divisionPerGroup() }}!
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 3. FRACTION BARS -->
+  @else if (resolved().type === 'fraction_bars') {
+    <div class="frac-board" [class.with-align]="resolved().showAlignLine">
+      @for (bar of fractionBars(); track bar.label) {
+        <div class="frac-row">
+          <span class="frac-label">{{ bar.label }}</span>
+          <div class="frac-track">
+            @for (seg of segmentsFor(bar.denominator); track seg) {
+              <div
+                class="frac-seg"
+                [style.background]="seg < bar.numerator ? bar.color : 'rgba(255,255,255,0.08)'"
+              ></div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 4. TEN-FRAME -->
+  @else if (resolved().type === 'ten_frame') {
+    <div class="ten-frame-grid" role="img" [attr.aria-label]="resolved().label || 'Ten frame diagram'">
+      @for (cell of tenFrameCells(); track $index) {
+        <div class="tf-cell" [class.tf-first]="cell === 'first'" [class.tf-second]="cell === 'second'">
+          @if (cell === 'first') {
+            <span>{{ resolved().itemEmoji || '🍎' }}</span>
+          } @else if (cell === 'second') {
+            <span>{{ resolved().secondEmoji || '🍏' }}</span>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 5. NUMBER LINE WITH CURVED JUMPS -->
+  @else if (resolved().type === 'number_line') {
+    <svg class="number-line-svg" viewBox="0 0 400 108" role="img" [attr.aria-label]="resolved().label || 'Number line diagram'">
+      <line x1="20" y1="68" x2="380" y2="68" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+      @for (tick of numberLineData().ticks; track tick.val) {
+        <line [attr.x1]="tick.x" y1="61" [attr.x2]="tick.x" y2="75" stroke="#cbd5e1" stroke-width="2" />
+        <text [attr.x]="tick.x" y="94" text-anchor="middle" fill="#e2e8f0" font-size="13" font-weight="700">
+          {{ tick.val }}
+        </text>
+      }
+      @for (arc of numberLineData().arcs; track $index) {
+        <path
+          [attr.d]="arc.path"
+          fill="none"
+          [attr.stroke]="arc.isBack ? '#f87171' : '#34d399'"
+          stroke-width="3"
+          stroke-dasharray="5 3"
+        />
+        <text
+          [attr.x]="arc.midX"
+          [attr.y]="arc.labelY"
+          text-anchor="middle"
+          [attr.fill]="arc.isBack ? '#fca5a5' : '#6ee7b7'"
+          font-size="13"
+          font-weight="800"
+        >
+          {{ arc.text }}
+        </text>
+      }
+      <circle [attr.cx]="numberLineData().startX" cy="68" r="6" fill="#38bdf8" />
+      <circle [attr.cx]="numberLineData().endX" cy="68" r="7.5" fill="#fbbf24" stroke="#ffffff" stroke-width="2" />
+    </svg>
+  }
+
+  <!-- 6. PLACE VALUE TENS & ONES -->
+  @else if (resolved().type === 'place_value') {
+    <div class="pv-board">
+      <div class="pv-group">
+        <span class="pv-tag">Tens</span>
+        <div class="pv-rods">
+          @for (t of placeValueData().tensA; track t) {
+            <span class="ten-rod" title="10">10</span>
+          }
+          @if (placeValueData().regroup && placeValueData().operator === '+') {
+            <span class="ten-rod ten-rod-new" title="New 10">+10</span>
+          }
+          @for (t of placeValueData().tensB; track t) {
+            <span class="ten-rod ten-rod-b" title="10">10</span>
+          }
+        </div>
+      </div>
+      <div class="pv-group">
+        <span class="pv-tag">Ones</span>
+        <div class="pv-ones">
+          @for (o of placeValueData().onesA; track o) {
+            <span class="one-cube"></span>
+          }
+          <span class="pv-op">{{ placeValueData().operator }}</span>
+          @for (o of placeValueData().onesB; track o) {
+            <span class="one-cube one-cube-b"></span>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- 7. AREA & PERIMETER RECTANGLE -->
+  @else if (resolved().type === 'area_perimeter') {
+    <div class="area-wrap">
+      <div class="area-top-dim">{{ areaGrid().width }} {{ areaGrid().unit }}</div>
+      <div class="area-mid-row">
+        <div class="area-side-dim">{{ areaGrid().height }} {{ areaGrid().unit }}</div>
+        <div
+          class="area-rect"
+          [class.mode-area]="areaGrid().mode === 'area'"
+          [class.mode-perimeter]="areaGrid().mode === 'perimeter'"
+          [style.grid-template-columns]="'repeat(' + areaGrid().width + ', 1fr)'"
+        >
+          @for (cell of areaGrid().cells; track cell) {
+            <div class="area-cell"></div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- 8. ALGEBRA / OPPORTUNITY COST BALANCE SCALE -->
+  @else if (resolved().type === 'balance_scale') {
+    <div class="scale-board">
+      <div class="scale-pans">
+        <div class="scale-pan">{{ resolved().leftExpr || 'x + 7' }}</div>
+        <div class="scale-equals">=</div>
+        <div class="scale-pan">{{ resolved().rightExpr || '15' }}</div>
+      </div>
+      <div class="scale-beam"></div>
+      <div class="scale-base">▲</div>
+      @if (resolved().action) {
+        <div class="scale-action">{{ resolved().action }}</div>
+      }
+    </div>
+  }
+
+  <!-- 9. MONEY COINS & BILLS -->
+  @else if (resolved().type === 'money_coins') {
+    <div class="coins-board">
+      @for (coin of coinList(); track $index) {
+        <div class="coin-col" [class.coin-active]="coin.active" [style.animation-delay.ms]="$index * 110">
+          <div class="coin-token" [ngClass]="'coin-' + coin.kind">{{ coin.label }}</div>
+          <span class="coin-running">{{ coin.runningLabel }}</span>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 10. THREE MONEY JARS (SAVE / SPEND / SHARE) -->
+  @else if (resolved().type === 'money_jars') {
+    <div class="jars-board">
+      @for (jar of jarsData(); track jar.name) {
+        <div class="mini-jar-card">
+          <div class="mini-jar-glass">
+            <div class="mini-jar-fill" [ngClass]="jar.cls" [style.height.%]="jar.pct"></div>
+            <span class="mini-jar-amt">${{ jar.amount }}</span>
+          </div>
+          <span class="mini-jar-label">{{ jar.emoji }} {{ jar.name }}</span>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 11. NEEDS VS WANTS -->
+  @else if (resolved().type === 'needs_vs_wants') {
+    <div class="nvw-board">
+      <div class="nvw-col nvw-needs" [class.dimmed]="resolved().highlightSide === 'wants'">
+        <div class="nvw-head">✅ NEEDS (Must Have)</div>
+        <div class="nvw-chips">
+          <span>🍎 Food</span>
+          <span>💧 Water</span>
+          <span>🧥 Warm Coat</span>
+          <span>🏠 Home</span>
+        </div>
+      </div>
+      <div class="nvw-col nvw-wants" [class.dimmed]="resolved().highlightSide === 'needs'">
+        <div class="nvw-head">✨ WANTS (Fun Extras)</div>
+        <div class="nvw-chips">
+          <span>🤖 Toy Robot</span>
+          <span>🍬 Candy</span>
+          <span>🎮 Games</span>
+          <span>⭐ Stickers</span>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- 12. BUDGET / PROFIT / GROWTH BARS -->
+  @else if (resolved().type === 'budget_profit') {
+    <div class="bars-board">
+      @for (item of budgetBars(); track item.label) {
+        <div class="bar-row">
+          <span class="bar-name">{{ item.label }}</span>
+          <div class="bar-track">
+            <div
+              class="bar-fill"
+              [style.width.%]="item.widthPct"
+              [style.background]="item.color || '#38bdf8'"
+            >
+              <span>{{ formatAmount(item.amount) }}</span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- 13. WORD / SYLLABLE CHUNKS -->
+  @else if (resolved().type === 'word_chunks') {
+    <div class="chunks-board">
+      @for (chunk of wordChunks(); track $index) {
+        <span class="chunk-tile" [style.animation-delay.ms]="$index * 130">{{ chunk }}</span>
+        @if ($index < wordChunks().length - 1) {
+          <span class="chunk-dot" aria-hidden="true">·</span>
+        }
+      }
+    </div>
+  }
+
+  @if (resolved().label || resolved().caption) {
+    <div class="visual-caption">{{ resolved().label || resolved().caption }}</div>
+  }
+</div>

@@ -17,13 +17,84 @@ function getAiClient() {
   return cachedClient;
 }
 
+const slideVisualSchema = {
+  type: Type.OBJECT,
+  description:
+    'Optional visual classroom illustration rendered directly on the slide. Choose the type that best matches the math concept.',
+  properties: {
+    type: {
+      type: Type.STRING,
+      description:
+        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, area_perimeter, balance_scale, money_coins',
+    },
+    rows: { type: Type.INTEGER, description: 'For multiplication_array (2 to 6)' },
+    cols: { type: Type.INTEGER, description: 'For multiplication_array (2 to 7)' },
+    highlightMode: {
+      type: Type.STRING,
+      description: 'For multiplication_array: rows, skip_count, or total',
+    },
+    total: { type: Type.INTEGER, description: 'For division_groups total items (6 to 24)' },
+    groups: { type: Type.INTEGER, description: 'For division_groups equal baskets (2 to 6)' },
+    stage: { type: Type.STRING, description: 'For division_groups: pile, shared, or check' },
+    filled: { type: Type.INTEGER, description: 'For ten_frame starting counters (1 to 9)' },
+    added: { type: Type.INTEGER, description: 'For ten_frame partner counters added (0 to 9)' },
+    start: { type: Type.INTEGER, description: 'For number_line starting number' },
+    jump: { type: Type.INTEGER, description: 'For number_line jump delta (positive or negative)' },
+    numeratorA: { type: Type.INTEGER, description: 'For fraction_bars top bar numerator' },
+    denominatorA: { type: Type.INTEGER, description: 'For fraction_bars top bar denominator' },
+    numeratorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar numerator' },
+    denominatorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar denominator' },
+    width: { type: Type.INTEGER, description: 'For area_perimeter rectangle width (2 to 8)' },
+    height: { type: Type.INTEGER, description: 'For area_perimeter rectangle height (2 to 5)' },
+    mode: { type: Type.STRING, description: 'For area_perimeter: area or perimeter' },
+    leftExpr: { type: Type.STRING, description: 'For balance_scale left pan expression' },
+    rightExpr: { type: Type.STRING, description: 'For balance_scale right pan expression' },
+    action: { type: Type.STRING, description: 'For balance_scale balanced operation note' },
+    itemEmoji: { type: Type.STRING, description: 'Single kid-friendly emoji like ⭐, 🍎, 🍪, 🌰' },
+    label: { type: Type.STRING, description: 'Short caption below the diagram (max 50 chars)' },
+  },
+  required: ['type', 'label'],
+};
+
+const problemItemSchema = {
+  type: Type.OBJECT,
+  properties: {
+    label: {
+      type: Type.STRING,
+      description: 'Short label like "Visual Warm-Up", "Skill Practice", or "Word Problem".',
+    },
+    question: {
+      type: Type.STRING,
+      description: 'Problem prompt in cheerful, clear elementary language using DIFFERENT numbers from the worksheet.',
+    },
+    visualModelText: {
+      type: Type.STRING,
+      description: 'Simple text/emoji diagram illustrating the problem.',
+    },
+    choices: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Exactly 4 multiple-choice answer options, one correct and three plausible distractors.',
+    },
+    correctChoice: {
+      type: Type.STRING,
+      description: 'The exact string from choices that is the right answer.',
+    },
+    celebrationExplanation: {
+      type: Type.STRING,
+      description: 'Warm 2-sentence explanation shown after the child solves the problem.',
+    },
+  },
+  required: ['label', 'question', 'visualModelText', 'choices', 'correctChoice', 'celebrationExplanation'],
+};
+
 const homeworkResponseSchema = {
   type: Type.OBJECT,
   properties: {
     conceptTag: {
       type: Type.STRING,
       description:
-        'Canonical snake_case concept slug including grade prefix, e.g. grade3_equivalent_fractions or grade2_two_digit_regrouping',
+        'Canonical snake_case concept slug including grade prefix, e.g. grade3_equivalent_fractions or grade3_division_equal_sharing',
     },
     conceptTitle: {
       type: Type.STRING,
@@ -46,34 +117,12 @@ const homeworkResponseSchema = {
       type: Type.STRING,
       description: 'One friendly 1-2 sentence explanation of the math idea for a child.',
     },
-    twinProblem: {
-      type: Type.OBJECT,
+    twinProblem: problemItemSchema,
+    practiceProblems: {
+      type: Type.ARRAY,
       description:
-        'A brand-new Twin Problem using the EXACT same skill with DIFFERENT numbers so the student practices without being handed their homework answer.',
-      properties: {
-        question: {
-          type: Type.STRING,
-          description: 'The Twin Problem prompt in cheerful, clear elementary language.',
-        },
-        visualModelText: {
-          type: Type.STRING,
-          description: 'Simple text/emoji diagram (like rows of stars or fraction bars) illustrating the Twin Problem.',
-        },
-        choices: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
-          description: 'Exactly 4 multiple-choice answer options, one correct and three plausible distractors.',
-        },
-        correctChoice: {
-          type: Type.STRING,
-          description: 'The exact string from choices that is the right answer to the Twin Problem.',
-        },
-        celebrationExplanation: {
-          type: Type.STRING,
-          description: 'Warm 2-sentence explanation shown after the child solves the Twin Problem.',
-        },
-      },
-      required: ['question', 'visualModelText', 'choices', 'correctChoice', 'celebrationExplanation'],
+        'Exactly 3 progressive practice Twin Problems using DIFFERENT numbers from the homework: 1) Visual Warm-Up, 2) Skill Practice, 3) Real-World Word Problem.',
+      items: problemItemSchema,
     },
     socraticHints: {
       type: Type.ARRAY,
@@ -92,7 +141,7 @@ const homeworkResponseSchema = {
     storyboard: {
       type: Type.ARRAY,
       description:
-        'A 3-slide interactive audio chalkboard lesson teaching the underlying math concept step by step.',
+        'A 3-slide interactive illustrated audio chalkboard lesson teaching the underlying math concept step by step.',
       items: {
         type: Type.OBJECT,
         properties: {
@@ -115,8 +164,9 @@ const homeworkResponseSchema = {
             type: Type.STRING,
             description: 'Short bold chalkboard equation or takeaway shown on the slide (max 40 characters).',
           },
+          visual: slideVisualSchema,
         },
-        required: ['sceneNumber', 'clipKey', 'flowPrompt', 'narration', 'onScreenText'],
+        required: ['sceneNumber', 'clipKey', 'flowPrompt', 'narration', 'onScreenText', 'visual'],
       },
     },
     encouragement: {
@@ -132,6 +182,7 @@ const homeworkResponseSchema = {
     'detectedProblemSummary',
     'conceptSummary',
     'twinProblem',
+    'practiceProblems',
     'socraticHints',
     'storyboard',
     'encouragement',
@@ -150,10 +201,19 @@ function normalizeConceptTag(rawTag, fallbackGrade = 3) {
   return cleaned;
 }
 
+function normalizeProblemChoice(problem) {
+  if (!problem || !Array.isArray(problem.choices)) return problem;
+  if (!problem.choices.includes(problem.correctChoice)) {
+    problem.choices[0] = problem.correctChoice;
+  }
+  return problem;
+}
+
 /**
- * Analyze a math homework photo using Gemini 2.5 Flash Vision with strict Structured Outputs.
- * Never solves the student's actual homework problem; instead builds a Twin Problem, Socratic hints,
- * and a 3-scene Google Flow (@WhiteboardStyle & @TutorOwl) storyboard.
+ * Analyze a math homework photo using Gemini Vision with strict Structured Outputs.
+ * Never solves the student's actual homework problem; instead builds a 3-slide illustrated
+ * audio chalkboard lesson, 3 progressive Twin Problems (including a real-world word problem),
+ * and 3 Socratic hints.
  */
 export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel = 3, studentName = 'friend' }) {
   const ai = getAiClient();
@@ -162,17 +222,17 @@ export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel =
   const systemInstruction = [
     'You are Professor Owl, a joyful, patient elementary school math tutor for Grades K-6.',
     'PEDAGOGICAL RULE #1: NEVER give the final numerical answer to the exact problem written in the homework image.',
-    'Instead, identify the underlying math skill and create a brand-new "Twin Problem" with DIFFERENT numbers.',
-    'Write 3 progressive Socratic hints that ask gentle guiding questions to help the student solve the Twin Problem and then apply the same method to their worksheet.',
-    'Generate a 3-scene Google Flow storyboard where every scene references both @WhiteboardStyle and @TutorOwl.',
+    'Instead, identify the underlying math skill and create 3 brand-new progressive "Twin Problems" with DIFFERENT numbers (1 Visual Warm-Up, 1 Skill Practice, and 1 Real-World Word Problem).',
+    'Write 3 progressive Socratic hints that ask gentle guiding questions without spoiling their worksheet answer.',
+    'Generate a 3-slide illustrated audio chalkboard lesson where every slide includes a concrete `visual` diagram specification (using small friendly example numbers different from the worksheet) and natural spoken narration for ElevenLabs TTS.',
     'Use clear, warm, elementary-appropriate vocabulary with short sentences.',
   ].join(' ');
 
   const prompt = `Look at this ${gradeLabel} student's (${studentName}) math homework photo.
-1. Identify the core math skill and assign a reusable canonical snake_case conceptTag (e.g., grade3_multiplication_arrays, grade2_subtraction_regrouping, grade4_area_perimeter).
-2. Create an engaging Twin Problem with DIFFERENT numbers so ${studentName} can practice right away (with 4 choices).
+1. Identify the core math skill and assign a reusable canonical snake_case conceptTag (e.g., grade3_multiplication_arrays, grade3_division_equal_sharing, grade2_subtraction_regrouping).
+2. Create 3 engaging progressive Twin Problems in practiceProblems (1 Visual Warm-Up, 1 Skill Practice, 1 Real-World Word Problem) using DIFFERENT numbers from the photo, and copy problem #1 into twinProblem.
 3. Write 3 progressive Socratic hints that guide thinking without spoiling their worksheet answer.
-4. Write a 3-scene Google Flow video storyboard featuring @TutorOwl and @WhiteboardStyle with narration suitable for ElevenLabs TTS.`;
+4. Write a 3-slide illustrated audio chalkboard lesson in storyboard with natural spoken narration AND matching structured visual diagrams.`;
 
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await ai.models.generateContent({
@@ -202,13 +262,14 @@ export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel =
   const parsed = JSON.parse(rawText);
   parsed.conceptTag = normalizeConceptTag(parsed.conceptTag, gradeLevel);
 
-  // Guarantee correctChoice appears in choices
-  if (
-    parsed.twinProblem &&
-    Array.isArray(parsed.twinProblem.choices) &&
-    !parsed.twinProblem.choices.includes(parsed.twinProblem.correctChoice)
-  ) {
-    parsed.twinProblem.choices[0] = parsed.twinProblem.correctChoice;
+  parsed.twinProblem = normalizeProblemChoice(parsed.twinProblem);
+  if (Array.isArray(parsed.practiceProblems) && parsed.practiceProblems.length > 0) {
+    parsed.practiceProblems = parsed.practiceProblems.map(normalizeProblemChoice);
+    if (!parsed.twinProblem) {
+      parsed.twinProblem = parsed.practiceProblems[0];
+    }
+  } else if (parsed.twinProblem) {
+    parsed.practiceProblems = [parsed.twinProblem];
   }
 
   return parsed;

@@ -7,11 +7,13 @@ import {
   FamilyChallenge,
   ParentDashboardAnalytics,
   PhonicsGapItem,
+  SpellingStatsResponse,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ChallengesService } from '../../core/services/challenges.service';
 import { DashboardService } from '../../core/services/dashboard.service';
+import { QuestsService } from '../../core/services/quests.service';
 
 @Component({
   selector: 'app-parent-dashboard',
@@ -24,6 +26,7 @@ export class ParentDashboardComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly dashboardService = inject(DashboardService);
   readonly challengesService = inject(ChallengesService);
+  private readonly questsService = inject(QuestsService);
 
   readonly parent = this.authService.parent;
   readonly isUnlocked = this.authService.parentPinUnlocked;
@@ -48,6 +51,12 @@ export class ParentDashboardComponent implements OnInit {
   readonly analytics = signal<ParentDashboardAnalytics | null>(null);
   readonly isLoadingAnalytics = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+
+  // Adaptive Spelling Mastery & Weekly School Word List state
+  readonly spellingStats = signal<SpellingStatsResponse | null>(null);
+  readonly customWordsInput = signal<string>('');
+  readonly isSavingCustomWords = signal<boolean>(false);
+  readonly spellingNotice = signal<string | null>(null);
 
   // Add Child form state
   readonly showAddChildForm = signal<boolean>(false);
@@ -102,6 +111,7 @@ export class ParentDashboardComponent implements OnInit {
       if (unlocked && current?.id > 0) {
         this.loadAnalytics(current.id);
         this.challengesService.loadChallenges(current.id).subscribe();
+        this.loadSpellingStats(current.id);
       }
     });
   }
@@ -276,7 +286,7 @@ export class ParentDashboardComponent implements OnInit {
 
   // --- Family Prize Challenges Handlers ---
   applyChallengeTemplate(
-    template: 'reading_3d' | 'stars_30' | 'math_5' | 'quests_4'
+    template: 'reading_3d' | 'stars_30' | 'math_5' | 'quests_4' | 'finance_2'
   ): void {
     this.showChallengeForm.set(true);
     this.challengeNotice.set(null);
@@ -290,9 +300,13 @@ export class ParentDashboardComponent implements OnInit {
       this.challengeGoalType.set('stars_target');
       this.challengeTargetCount.set(30);
     } else if (template === 'math_5') {
-      this.challengeTitle.set('Solve 5 Math Twin Problems');
+      this.challengeTitle.set('Solve 5 Math Practice Sets');
       this.challengeGoalType.set('math_sessions');
       this.challengeTargetCount.set(5);
+    } else if (template === 'finance_2') {
+      this.challengeTitle.set('Finish 2 Money Smarts Lessons');
+      this.challengeGoalType.set('finance_lessons');
+      this.challengeTargetCount.set(2);
     } else {
       this.challengeTitle.set('Complete 4 Daily Skill Quests');
       this.challengeGoalType.set('quests_completed');
@@ -388,6 +402,50 @@ export class ParentDashboardComponent implements OnInit {
     this.challengesService.deleteChallenge(ch.id).subscribe({
       error: () => {
         this.errorMessage.set('Could not delete challenge.');
+      },
+    });
+  }
+
+  // --- Adaptive Spelling Mastery & Weekly School Words ---
+  loadSpellingStats(studentId: number): void {
+    this.questsService.getSpellingStats(studentId).subscribe({
+      next: (stats) => this.spellingStats.set(stats),
+      error: () => {},
+    });
+  }
+
+  addWeeklySpellingWords(): void {
+    const student = this.activeStudent();
+    const raw = this.customWordsInput().trim();
+    if (!student?.id || !raw || this.isSavingCustomWords()) return;
+
+    this.isSavingCustomWords.set(true);
+    this.spellingNotice.set(null);
+    this.errorMessage.set(null);
+
+    this.questsService.addCustomSpellingWords(student.id, raw).subscribe({
+      next: (res) => {
+        this.isSavingCustomWords.set(false);
+        this.customWordsInput.set('');
+        this.spellingStats.set(res.stats);
+        this.spellingNotice.set(
+          `📝 Added ${res.addedCount} weekly spelling ${res.addedCount === 1 ? 'word' : 'words'} for ${student.name}! They will appear first in the next Audio Spelling Bee.`
+        );
+      },
+      error: (err) => {
+        this.isSavingCustomWords.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not add custom spelling words.');
+      },
+    });
+  }
+
+  removeWeeklySpellingWord(word: string): void {
+    const student = this.activeStudent();
+    if (!student?.id) return;
+    this.questsService.deleteCustomSpellingWord(student.id, word).subscribe({
+      next: (res) => this.spellingStats.set(res.stats),
+      error: () => {
+        this.errorMessage.set('Could not remove that word right now.');
       },
     });
   }

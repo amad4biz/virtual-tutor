@@ -101,6 +101,25 @@ async function upgradeExistingStudentsTable(connection, dbName) {
   }
 }
 
+async function upgradeExistingChallengesTable(connection, dbName) {
+  const [cols] = await connection.query(
+    `SELECT COLUMN_TYPE
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'family_challenges' AND COLUMN_NAME = 'goal_type'`,
+    [dbName]
+  );
+
+  if (cols.length === 0) return;
+  const colType = String(cols[0].COLUMN_TYPE || '');
+  if (!colType.includes('finance_lessons')) {
+    console.log('💰 Upgrading family_challenges table: adding finance_lessons goal_type...');
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.family_challenges
+       MODIFY COLUMN goal_type ENUM('stars_target', 'reading_streak_accuracy', 'math_sessions', 'quests_completed', 'finance_lessons') NOT NULL`
+    );
+  }
+}
+
 async function initDatabase() {
   const schemaPath = path.join(__dirname, 'schema.sql');
   const sql = await fs.readFile(schemaPath, 'utf8');
@@ -122,6 +141,7 @@ async function initDatabase() {
     await connection.query(`USE \`${dbName}\``);
     await upgradeExistingParentsTable(connection, dbName);
     await upgradeExistingStudentsTable(connection, dbName);
+    await upgradeExistingChallengesTable(connection, dbName);
     await seedK6Content(connection);
     console.log('✅ Database schema, auth columns, rewards/quests tables, and K–6 library initialized successfully!');
   } finally {

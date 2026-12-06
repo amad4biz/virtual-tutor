@@ -1,8 +1,16 @@
 /**
  * Curated K-6 Content Library Seeder
  * - 28 engaging Reading Passages (4 per grade K..6) with 2 comprehension questions each
- * - 14 K-6 Math Concepts (2 per grade K..6) with storyboards & Twin Problem practice presets
+ * - 28 K-6 Math Concepts (4 per grade K..6) with illustrated 3-slide storyboards & 3-problem practice sets
  */
+
+import {
+  CONCEPT_PRACTICE_PRESETS,
+  CURATED_MATH_CONCEPTS,
+  getStoryboardForConcept,
+} from '../data/mathConcepts.js';
+
+export { CONCEPT_PRACTICE_PRESETS, CURATED_MATH_CONCEPTS };
 
 export const CURATED_STORIES = [
   // ==================== KINDERGARTEN (Grade 0) ====================
@@ -698,359 +706,9 @@ export const CURATED_STORIES = [
   },
 ];
 
-export const CURATED_MATH_CONCEPTS = [
-  // Grade K
-  {
-    conceptTag: 'grade0_counting_ten_frames',
-    title: 'Making 10 with Ten-Frames',
-    gradeLevel: 0,
-    subject: 'Math',
-    summary: 'Count shiny counters inside a 10-frame to see how two small numbers team up to make 10!',
-    detectedProblemSummary: 'Finding partner numbers that add up to 10 using a ten-frame.',
-    twinProblem: {
-      question: 'Maya placed 6 red apples inside her 10-frame. How many more green apples does she need to fill all 10 boxes?',
-      visualModelText: '[🍎][🍎][🍎][🍎][🍎]\n[🍎][  ][  ][  ][  ]',
-      choices: ['3', '4', '5', '6'],
-      correctChoice: '4',
-      celebrationExplanation: 'Hoo-hoo! 6 red apples plus 4 green apples fills all 10 boxes. 6 + 4 = 10!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Count the Filled Boxes', hintText: 'Count how many apples are already in the frame.', guidingQuestion: 'How many apples do you see?' },
-      { stepNumber: 2, title: 'Spot the Empty Boxes', hintText: 'Now touch and count each empty box on the bottom row.', guidingQuestion: 'How many empty spaces are left?' },
-      { stepNumber: 3, title: 'Check Your Sum', hintText: 'Count all 10 boxes together: 6 filled plus the empty spaces.', guidingQuestion: 'Does 6 + 4 equal 10?' },
-    ],
-    encouragement: 'Hoo-hoo! Ten-frames make counting to 10 super visual and fun!',
-  },
-  {
-    conceptTag: 'grade0_shapes_sides',
-    title: 'Counting Sides on 2D Shapes',
-    gradeLevel: 0,
-    subject: 'Math',
-    summary: 'Discover triangles, squares, and rectangles by counting their straight sides and corners!',
-    detectedProblemSummary: 'Identifying 2D shapes by counting straight sides and corners.',
-    twinProblem: {
-      question: 'Professor Owl drew a bright shape with 3 straight sides and 3 pointy corners. Which shape did he draw?',
-      visualModelText: '    /\\\n   /  \\\n  /____\\',
-      choices: ['Circle', 'Triangle', 'Square', 'Star'],
-      correctChoice: 'Triangle',
-      celebrationExplanation: 'Awesome shape spotting! A triangle always has 3 straight sides and 3 corners!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Count the Sides', hintText: 'Trace each straight line around the outside of the picture.', guidingQuestion: 'How many straight sides did you count?' },
-      { stepNumber: 2, title: 'Remember "Tri"', hintText: '"Tri" means three—just like a tricycle has 3 wheels!', guidingQuestion: 'Which shape name starts with "Tri"?' },
-      { stepNumber: 3, title: 'Check the Others', hintText: 'A circle has 0 straight sides and a square has 4 sides.', guidingQuestion: 'So which shape has 3 sides?' },
-    ],
-    encouragement: 'Shapes are hiding all around us—let’s count their sides!',
-  },
-
-  // Grade 1
-  {
-    conceptTag: 'grade1_addition_within_20',
-    title: 'Make-a-Ten Addition Within 20',
-    gradeLevel: 1,
-    subject: 'Math',
-    summary: 'Break a number apart to make a friendly 10 first, then add the rest in a snap!',
-    detectedProblemSummary: 'Using the make-a-ten strategy to add two single-digit numbers.',
-    twinProblem: {
-      question: 'Use the Make-a-Ten trick to solve: 8 + 5 = ?',
-      visualModelText: '8 + 2 = 10  -->  10 + 3 = ?',
-      choices: ['11', '12', '13', '14'],
-      correctChoice: '13',
-      celebrationExplanation: 'Brilliant! 8 needs 2 to make 10, leaving 3 more—and 10 + 3 = 13!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Make a Friendly 10', hintText: 'Start at 8. How many more do you need to reach 10?', guidingQuestion: '8 + ? = 10' },
-      { stepNumber: 2, title: 'Split the 5', hintText: 'If we borrow 2 from 5 to make 10, how much of 5 is left over?', guidingQuestion: '5 − 2 = ?' },
-      { stepNumber: 3, title: 'Add to 10', hintText: 'Now combine 10 with the leftover 3.', guidingQuestion: 'What is 10 + 3?' },
-    ],
-    encouragement: 'Making 10 turns tricky addition into an easy mental trick!',
-  },
-  {
-    conceptTag: 'grade1_telling_time_half_hour',
-    title: 'Telling Time to the Hour & Half Hour',
-    gradeLevel: 1,
-    subject: 'Math',
-    summary: 'Read analog clocks by watching the short hour hand and the long minute hand!',
-    detectedProblemSummary: 'Reading hour and half-hour times on an analog clock.',
-    twinProblem: {
-      question: 'The short hour hand is halfway between 3 and 4, and the long minute hand points straight down at 6. What time is it?',
-      visualModelText: 'Short hand: past 3  |  Long hand: on 6 (30 minutes)',
-      choices: ['3:00', '3:30', '6:30', '4:30'],
-      correctChoice: '3:30',
-      celebrationExplanation: 'Tick-tock, awesome! Pointing to 6 means 30 minutes past the hour, so it is 3:30!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Check the Hour Hand', hintText: 'The short hand has passed 3, but has not reached 4 yet.', guidingQuestion: 'So what is the hour?' },
-      { stepNumber: 2, title: 'Count by 5s to the 6', hintText: 'Every clock number is 5 minutes: 5, 10, 15, 20, 25, 30!', guidingQuestion: 'How many minutes is the 6?' },
-      { stepNumber: 3, title: 'Put Them Together', hintText: 'Write the hour first, a colon, then the minutes.', guidingQuestion: 'What time do 3 and 30 make?' },
-    ],
-    encouragement: 'You are becoming a master clock reader!',
-  },
-
-  // Grade 2
-  {
-    conceptTag: 'grade2_two_digit_regrouping',
-    title: 'Two-Digit Addition with Regrouping',
-    gradeLevel: 2,
-    subject: 'Math',
-    summary: 'Add ones first, trade 10 ones for 1 ten when needed, and add the tens column!',
-    detectedProblemSummary: 'Adding two-digit numbers by regrouping 10 ones into 1 ten.',
-    twinProblem: {
-      question: 'Leo collected 27 shiny stickers and Maya gave him 16 more. How many stickers does Leo have now?',
-      visualModelText: '  27  (2 tens, 7 ones)\n+ 16  (1 ten,  6 ones)',
-      choices: ['33', '41', '43', '313'],
-      correctChoice: '43',
-      celebrationExplanation: 'Super regrouping! 7 + 6 = 13 (3 ones + 1 new ten), and 20 + 10 + 10 = 40, making 43!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Add the Ones First', hintText: 'Look at the ones column: 7 + 6.', guidingQuestion: 'What is 7 + 6?' },
-      { stepNumber: 2, title: 'Trade 10 Ones for 1 Ten', hintText: '13 has 1 ten and 3 ones. Carry that extra 1 ten over to the tens column!', guidingQuestion: 'Which digit stays in the ones place?' },
-      { stepNumber: 3, title: 'Add All the Tens', hintText: 'Now add 2 tens + 1 ten + the 1 carried ten.', guidingQuestion: 'How many tens do you have in total?' },
-    ],
-    encouragement: 'Trading 10 ones for 1 ten is a math superpower!',
-  },
-  {
-    conceptTag: 'grade2_counting_coins',
-    title: 'Counting Quarters, Dimes & Nickels',
-    gradeLevel: 2,
-    subject: 'Math',
-    summary: 'Start with the biggest coin value first and skip-count up to find the total cents!',
-    detectedProblemSummary: 'Finding the total value of a mixed group of US coins.',
-    twinProblem: {
-      question: 'Sam has 1 quarter (25¢), 2 dimes (10¢ each), and 1 nickel (5¢). How many cents does Sam have in all?',
-      visualModelText: '[25¢]  +  [10¢] [10¢]  +  [5¢]',
-      choices: ['40¢', '45¢', '50¢', '55¢'],
-      correctChoice: '50¢',
-      celebrationExplanation: 'Ka-ching! 25 + 10 = 35, 35 + 10 = 45, and 45 + 5 = 50¢!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Start with the Quarter', hintText: 'A quarter is worth 25 cents.', guidingQuestion: 'What do we get when we add the first dime (10¢) to 25¢?' },
-      { stepNumber: 2, title: 'Add the Second Dime', hintText: 'Count up 10 more from 35¢.', guidingQuestion: 'What is 35¢ + 10¢?' },
-      { stepNumber: 3, title: 'Finish with the Nickel', hintText: 'Now add 5¢ to 45¢.', guidingQuestion: 'What is the grand total?' },
-    ],
-    encouragement: 'Always count from the biggest coin down to the smallest!',
-  },
-
-  // Grade 3 (matches existing seeded tags!)
-  {
-    conceptTag: 'grade3_multiplication_arrays',
-    title: 'Multiplication Using Equal Rows & Arrays',
-    gradeLevel: 3,
-    subject: 'Math',
-    summary: 'Visualize multiplication as equal rows and columns using neat arrays of dots or stars.',
-    detectedProblemSummary: 'Using equal rows and columns (arrays) to solve multiplication.',
-    twinProblem: {
-      question: 'Professor Owl arranged shiny acorns in 4 equal rows with 5 acorns in each row. How many acorns are there in total?',
-      visualModelText: '🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰',
-      choices: ['15', '20', '24', '9'],
-      correctChoice: '20',
-      celebrationExplanation: 'Spot on! 4 rows of 5 acorns skip-count to 5, 10, 15, 20. So 4 × 5 = 20!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Count One Row First', hintText: 'Look across the very top row of acorns.', guidingQuestion: 'How many acorns do you see in just 1 row?' },
-      { stepNumber: 2, title: 'Count the Equal Rows', hintText: 'Now count how many rows are stacked going down.', guidingQuestion: 'How many equal groups of 5 do we have?' },
-      { stepNumber: 3, title: 'Skip-Count by 5s', hintText: 'Count by 5s once for every row: 5, 10, 15...', guidingQuestion: 'What number do you land on after the 4th row?' },
-    ],
-    encouragement: 'Hoo-hoo! Arrays turn multiplication into an easy picture you can count!',
-  },
-  {
-    conceptTag: 'grade3_equivalent_fractions',
-    title: 'Finding Equivalent Fractions with Fraction Bars',
-    gradeLevel: 3,
-    subject: 'Math',
-    summary: 'See how different fractions like 1/2 and 2/4 cover the exact same amount of a whole.',
-    detectedProblemSummary: 'Recognizing equivalent fractions that cover the same part of a whole.',
-    twinProblem: {
-      question: 'Maya cut a fruit bar into 2 equal pieces and ate 1 piece (1/2). Leo cut an identical bar into 6 equal pieces. How many pieces must Leo eat to match Maya?',
-      visualModelText: 'Maya: [ ██████ |        ]  (1/2)\nLeo:  [ ██|██|██ |  |  |  ]  (?/6)',
-      choices: ['2/6', '3/6', '4/6', '1/6'],
-      correctChoice: '3/6',
-      celebrationExplanation: 'Fantastic fraction thinking! 3 out of 6 pieces is half the bar, so 1/2 = 3/6!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Find the Halfway Mark', hintText: 'Look at the middle line on Maya’s bar showing 1/2.', guidingQuestion: 'Where does that exact same halfway line land on Leo’s 6-piece bar?' },
-      { stepNumber: 2, title: 'Split 6 Into Two Equal Halves', hintText: 'Half of 6 equal pieces means both sides have the same number of pieces.', guidingQuestion: 'What number plus itself equals 6?' },
-      { stepNumber: 3, title: 'Check With Multiplication', hintText: 'To change the denominator from 2 to 6, we multiplied by 3.', guidingQuestion: 'If we also multiply the numerator 1 by 3, what fraction do we get?' },
-    ],
-    encouragement: 'You are a fraction detective! Try lining them up on the Fraction Bars tool below!',
-  },
-
-  // Grade 4
-  {
-    conceptTag: 'grade4_area_and_perimeter',
-    title: 'Area vs. Perimeter of Rectangles',
-    gradeLevel: 4,
-    subject: 'Math',
-    summary: 'Perimeter measures the fence around the outside; Area measures the square tiles covering the inside!',
-    detectedProblemSummary: 'Calculating the area and perimeter of a rectangular garden.',
-    twinProblem: {
-      question: 'A rectangular vegetable garden is 7 meters long and 4 meters wide. What is the AREA of the garden?',
-      visualModelText: '    7 m\n  +-------+\n4 |  ???  | 4 m\n  +-------+',
-      choices: ['11 sq m', '22 sq m', '28 sq m', '32 sq m'],
-      correctChoice: '28 sq m',
-      celebrationExplanation: 'Awesome! Area = Length × Width, and 7 × 4 = 28 square meters!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Area Means Inside Space', hintText: 'Perimeter adds all 4 sides around the edge, while Area multiplies length × width.', guidingQuestion: 'Which operation finds Area?' },
-      { stepNumber: 2, title: 'Set Up the Equation', hintText: 'Plug in length = 7 and width = 4.', guidingQuestion: 'What is 7 × 4?' },
-      { stepNumber: 3, title: 'Check the Units', hintText: 'Area is always measured in square units (sq m).', guidingQuestion: 'Which choice matches 28 sq m?' },
-    ],
-    encouragement: 'Remember: Perimeter is the rim, Area fills the inside!',
-  },
-  {
-    conceptTag: 'grade4_multi_digit_multiplication',
-    title: 'Box Method (Area Model) Multiplication',
-    gradeLevel: 4,
-    subject: 'Math',
-    summary: 'Break big numbers into friendly tens and ones boxes, multiply each part, and add them up!',
-    detectedProblemSummary: 'Multiplying a two-digit number by a one-digit number using partial products.',
-    twinProblem: {
-      question: 'Use partial products to solve: 24 × 3 = ?',
-      visualModelText: '(20 × 3)  +  (4 × 3)  =  ?',
-      choices: ['64', '72', '82', '612'],
-      correctChoice: '72',
-      celebrationExplanation: 'Spot on! 20 × 3 = 60 and 4 × 3 = 12, and 60 + 12 = 72!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Break 24 Apart', hintText: 'Split 24 into 20 and 4.', guidingQuestion: 'What is 20 × 3?' },
-      { stepNumber: 2, title: 'Multiply the Ones', hintText: 'Now multiply the remaining 4 by 3.', guidingQuestion: 'What is 4 × 3?' },
-      { stepNumber: 3, title: 'Add Both Parts', hintText: 'Combine your two partial products: 60 + 12.', guidingQuestion: 'What total do you get?' },
-    ],
-    encouragement: 'Splitting big numbers into tens and ones makes multiplying a breeze!',
-  },
-
-  // Grade 5
-  {
-    conceptTag: 'grade5_adding_unlike_fractions',
-    title: 'Adding Fractions with Unlike Denominators',
-    gradeLevel: 5,
-    subject: 'Math',
-    summary: 'Find a common denominator first so both fractions use equal-sized pieces before adding!',
-    detectedProblemSummary: 'Adding two fractions with different denominators by finding a common denominator.',
-    twinProblem: {
-      question: 'Elena drank 1/2 cup of juice at breakfast and 1/4 cup after soccer. How much juice did she drink in total?',
-      visualModelText: '1/2 + 1/4  -->  2/4 + 1/4 = ?',
-      choices: ['2/6', '3/4', '2/4', '3/6'],
-      correctChoice: '3/4',
-      celebrationExplanation: 'Brilliant! Since 1/2 = 2/4, adding 2/4 + 1/4 gives 3/4 cup!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Make the Pieces Match', hintText: 'We cannot add halves and fourths until they share the same bottom number.', guidingQuestion: 'How many fourths equal 1/2?' },
-      { stepNumber: 2, title: 'Add Only the Numerators', hintText: 'Once both fractions are in fourths (2/4 + 1/4), add the top numbers.', guidingQuestion: 'What is 2 + 1?' },
-      { stepNumber: 3, title: 'Keep the Denominator', hintText: 'The size of each piece stays fourths.', guidingQuestion: 'So what is the final fraction?' },
-    ],
-    encouragement: 'Equal-sized pieces first, then add the numerators!',
-  },
-  {
-    conceptTag: 'grade5_decimals_place_value',
-    title: 'Adding & Comparing Decimals',
-    gradeLevel: 5,
-    subject: 'Math',
-    summary: 'Line up the decimal points vertically so tenths add to tenths and hundredths add to hundredths!',
-    detectedProblemSummary: 'Aligning decimal points to add decimal numbers accurately.',
-    twinProblem: {
-      question: 'A toy rocket costs $3.45 and a sticker pack costs $1.30. What is the total cost?',
-      visualModelText: '  3.45\n+ 1.30\n------',
-      choices: ['$4.65', '$4.75', '$5.75', '$4.15'],
-      correctChoice: '$4.75',
-      celebrationExplanation: 'Exact change! 0.45 + 0.30 = 0.75 and 3 + 1 = 4, totaling $4.75!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Line Up the Dots', hintText: 'Keep the decimal points stacked straight on top of each other.', guidingQuestion: 'In the hundredths column, what is 5 + 0?' },
-      { stepNumber: 2, title: 'Add the Tenths', hintText: 'Look right after the decimal point: 4 tenths + 3 tenths.', guidingQuestion: 'What is 4 + 3?' },
-      { stepNumber: 3, title: 'Add the Whole Dollars', hintText: 'Finally add 3 + 1.', guidingQuestion: 'What total do you get?' },
-    ],
-    encouragement: 'Line up those decimal dots and every place value clicks into place!',
-  },
-
-  // Grade 6
-  {
-    conceptTag: 'grade6_ratios_and_unit_rates',
-    title: 'Ratios & Unit Rates',
-    gradeLevel: 6,
-    subject: 'Math',
-    summary: 'Compare two quantities with ratios and divide to find the unit rate for just 1 item!',
-    detectedProblemSummary: 'Using equivalent ratios and unit rates to solve a real-world rate problem.',
-    twinProblem: {
-      question: 'A bakery packs 18 muffins equally into 3 boxes. At this exact rate, how many muffins fit in 5 boxes?',
-      visualModelText: '18 muffins / 3 boxes  =  ? muffins per 1 box',
-      choices: ['24', '28', '30', '36'],
-      correctChoice: '30',
-      celebrationExplanation: 'Super ratio reasoning! 18 ÷ 3 = 6 muffins per box, and 6 × 5 = 30 muffins!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Find the Unit Rate First', hintText: 'Divide 18 muffins by 3 boxes to see how many fit in 1 box.', guidingQuestion: 'What is 18 ÷ 3?' },
-      { stepNumber: 2, title: 'Scale Up to 5 Boxes', hintText: 'Now multiply your unit rate (6 muffins per box) by 5 boxes.', guidingQuestion: 'What is 6 × 5?' },
-      { stepNumber: 3, title: 'Reasonableness Check', hintText: '5 boxes is more than 3 boxes, so the answer must be larger than 18.', guidingQuestion: 'Does 30 muffins make sense?' },
-    ],
-    encouragement: 'Finding the rate for 1 unlocks any ratio problem!',
-  },
-  {
-    conceptTag: 'grade6_one_step_equations',
-    title: 'Solving One-Step Algebra Equations',
-    gradeLevel: 6,
-    subject: 'Math',
-    summary: 'Keep the equation balanced like a scale by using the inverse (opposite) operation on both sides!',
-    detectedProblemSummary: 'Isolating a variable x in a one-step algebraic equation.',
-    twinProblem: {
-      question: 'Solve for x:   x + 9 = 23',
-      visualModelText: 'x + 9  =  23\n  − 9     − 9',
-      choices: ['12', '14', '15', '32'],
-      correctChoice: '14',
-      celebrationExplanation: 'Algebra pro! Subtracting 9 from both sides gives x = 23 − 9 = 14, and 14 + 9 = 23!',
-    },
-    socraticHints: [
-      { stepNumber: 1, title: 'Pick the Opposite Operation', hintText: '9 is being added to x. What is the opposite of adding 9?', guidingQuestion: 'Should we add 9 or subtract 9 from both sides?' },
-      { stepNumber: 2, title: 'Keep Both Sides Balanced', hintText: 'Subtract 9 from the left side (leaving x) and also from 23.', guidingQuestion: 'What is 23 − 9?' },
-      { stepNumber: 3, title: 'Plug Back In to Check', hintText: 'Replace x with your answer and check if x + 9 really equals 23.', guidingQuestion: 'Does 14 + 9 = 23?' },
-    ],
-    encouragement: 'Whatever you do to one side of the equation, do to the other!',
-  },
-];
-
-export const CONCEPT_PRACTICE_PRESETS = Object.fromEntries(
-  CURATED_MATH_CONCEPTS.map((c) => [
-    c.conceptTag,
-    {
-      detectedProblemSummary: c.detectedProblemSummary,
-      twinProblem: c.twinProblem,
-      socraticHints: c.socraticHints,
-      encouragement: c.encouragement,
-    },
-  ])
-);
-
-function buildDefaultStoryboard(concept) {
-  return [
-    {
-      sceneNumber: 1,
-      clipKey: 'owl_intro_whiteboard',
-      flowPrompt: `@TutorOwl waves happily beside @WhiteboardStyle displaying "${concept.title}".`,
-      narration: `Hoo-hoo! Let us explore ${concept.title}! ${concept.summary}`,
-      onScreenText: concept.title.slice(0, 38),
-    },
-    {
-      sceneNumber: 2,
-      clipKey: 'whiteboard_step_demo',
-      flowPrompt: `@WhiteboardStyle shows a step-by-step visual diagram for "${concept.title}" while @TutorOwl points clearly.`,
-      narration: concept.socraticHints[0]?.hintText
-        ? `${concept.socraticHints[0].hintText} ${concept.socraticHints[1]?.hintText || ''}`
-        : concept.summary,
-      onScreenText: concept.twinProblem.visualModelText.split('\n')[0].slice(0, 38),
-    },
-    {
-      sceneNumber: 3,
-      clipKey: 'owl_celebrate_recap',
-      flowPrompt: `@TutorOwl gives a joyful wing high-five next to @WhiteboardStyle with a shining gold star.`,
-      narration: `${concept.encouragement} Now try solving the Twin Problem on your screen!`,
-      onScreenText: 'Great Job! You Got This!',
-    },
-  ];
-}
-
 /**
  * Idempotently seeds all 28 curated K-6 stories into reading_passages
- * and all 14 curated K-6 math concepts into concept_library.
+ * and all 28 curated K-6 math concepts (4/grade) with illustrated storyboards into concept_library.
  */
 export async function seedK6Content(connection) {
   for (const story of CURATED_STORIES) {
@@ -1080,24 +738,25 @@ export async function seedK6Content(connection) {
       `INSERT INTO concept_library (
         concept_tag, title, grade_level, subject, summary,
         video_status, video_url, duration_seconds, storyboard_json
-      ) VALUES (?, ?, ?, ?, ?, 'ready', ?, 24.00, ?)
+      ) VALUES (?, ?, ?, ?, ?, 'ready', NULL, 24.00, ?)
       ON DUPLICATE KEY UPDATE
         title = VALUES(title),
         grade_level = VALUES(grade_level),
-        summary = VALUES(summary)`,
+        summary = VALUES(summary),
+        video_status = 'ready',
+        storyboard_json = VALUES(storyboard_json)`,
       [
         concept.conceptTag,
         concept.title,
         concept.gradeLevel,
         concept.subject,
         concept.summary,
-        `/videos/${concept.conceptTag}.mp4`,
-        JSON.stringify(buildDefaultStoryboard(concept)),
+        JSON.stringify(getStoryboardForConcept(concept)),
       ]
     );
   }
 
   console.log(
-    `📚 Seeded ${CURATED_STORIES.length} K–6 reading stories (4/grade) & ${CURATED_MATH_CONCEPTS.length} K–6 math concepts (2/grade)!`
+    `📚 Seeded ${CURATED_STORIES.length} K–6 reading stories (4/grade) & ${CURATED_MATH_CONCEPTS.length} K–6 math concepts (4/grade with illustrated slides)!`
   );
 }

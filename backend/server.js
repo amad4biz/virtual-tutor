@@ -10,6 +10,7 @@ import authRouter from './routes/auth.js';
 import challengesRouter from './routes/challenges.js';
 import conceptsRouter from './routes/concepts.js';
 import dashboardRouter from './routes/dashboard.js';
+import financeRouter from './routes/finance.js';
 import homeworkRouter from './routes/homework.js';
 import questsRouter from './routes/quests.js';
 import readingRouter from './routes/reading.js';
@@ -96,6 +97,7 @@ app.use('/api/dashboard', requireAuth, dashboardRouter);
 app.use('/api/quests', requireAuth, questsRouter);
 app.use('/api/rewards', requireAuth, rewardsRouter);
 app.use('/api/challenges', requireAuth, challengesRouter);
+app.use('/api/finance', requireAuth, financeRouter);
 app.use('/api/tts', requireAuth, ttsRouter);
 app.use('/api/tutor', requireAuth, tutorRouter);
 

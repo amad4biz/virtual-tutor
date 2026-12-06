@@ -9,6 +9,7 @@ const ALLOWED_MODES = new Set([
   'reading_warmup',
   'quest_math',
   'quest_spelling',
+  'finance_lesson',
 ]);
 
 /**

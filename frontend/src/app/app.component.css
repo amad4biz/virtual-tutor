@@ -71,20 +71,20 @@
 .desktop-nav {
   display: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .nav-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 48px;
-  padding: 10px 14px;
+  padding: 10px 11px;
   border-radius: var(--radius-pill);
   text-decoration: none;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 0.96rem;
+  font-size: 0.92rem;
   white-space: nowrap;
   color: var(--ink-secondary);
   border: 2px solid transparent;
@@ -211,9 +211,9 @@
   bottom: 0;
   z-index: 50;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
   background: #ffffff;
   border-top: 3px solid #dbeafe;
   box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);

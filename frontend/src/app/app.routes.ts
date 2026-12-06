@@ -54,6 +54,13 @@ export const routes: Routes = [
     title: 'Daily Quests — Professor Owl',
   },
   {
+    path: 'finance',
+    loadComponent: () =>
+      import('./features/finance-hub/finance-hub.component').then((m) => m.FinanceHubComponent),
+    canActivate: [authGuard],
+    title: 'Money Smarts — Professor Owl',
+  },
+  {
     path: 'rewards',
     loadComponent: () =>
       import('./features/rewards-hub/rewards-hub.component').then((m) => m.RewardsHubComponent),

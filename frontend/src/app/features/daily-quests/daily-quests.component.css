@@ -51,6 +51,19 @@
   line-height: 1;
 }
 
+.spelling-stats-strip,
+.spelling-extra-btns,
+.word-source-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.spelling-extra-btns .btn {
+  flex: 1 1 160px;
+}
+
 .player-card {
   max-width: 880px;
   width: 100%;

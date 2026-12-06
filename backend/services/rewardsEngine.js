@@ -140,6 +140,20 @@ export const BADGE_CATALOG = [
     description: 'Practiced 5 days in a row — unstoppable!',
     goalHint: 'Reach a 5-day learning streak.',
   },
+  {
+    badgeKey: 'penny_saver',
+    title: 'Penny Saver',
+    iconEmoji: '🐷',
+    description: 'Completed your first Money Smarts personal finance lesson!',
+    goalHint: 'Finish 1 lesson in the Money track.',
+  },
+  {
+    badgeKey: 'money_whiz',
+    title: 'Money Whiz',
+    iconEmoji: '💰',
+    description: 'Completed 3 Money Smarts lessons like a young financial pro!',
+    goalHint: 'Finish 3 lessons in the Money track.',
+  },
 ];
 
 export function mapStudentRow(row) {
@@ -205,6 +219,10 @@ export async function awardStarsAndCheckBadges(studentId, starsToAdd = 0, extraB
      WHERE student_id = ? AND quest_type = 'spelling_bee' AND score_correct >= 4`,
     [studentId]
   );
+  const [[financeCount]] = await pool.query(
+    'SELECT COUNT(*) AS cnt FROM finance_sessions WHERE student_id = ?',
+    [studentId]
+  );
 
   const earnedKeys = new Set(extraBadgeKeys || []);
   if (Number(studentRow.stars_total) > 0) earnedKeys.add('first_spark');
@@ -212,6 +230,8 @@ export async function awardStarsAndCheckBadges(studentId, starsToAdd = 0, extraB
   if (Number(readCount.cnt) >= 1) earnedKeys.add('bookworm');
   if (Number(questCount.cnt) >= 1) earnedKeys.add('quest_champion');
   if (Number(spellingGreat.cnt) >= 1) earnedKeys.add('spelling_star');
+  if (Number(financeCount.cnt) >= 1) earnedKeys.add('penny_saver');
+  if (Number(financeCount.cnt) >= 3) earnedKeys.add('money_whiz');
   if (Number(studentRow.current_streak_days) >= 3) earnedKeys.add('streak_3');
   if (Number(studentRow.current_streak_days) >= 5) earnedKeys.add('streak_5');
 

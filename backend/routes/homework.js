@@ -143,6 +143,10 @@ router.post('/analyze', upload.single('image'), async (req, res, next) => {
       detectedProblemSummary: analysis.detectedProblemSummary,
       conceptSummary: analysis.conceptSummary,
       twinProblem: analysis.twinProblem,
+      practiceProblems:
+        Array.isArray(analysis.practiceProblems) && analysis.practiceProblems.length > 0
+          ? analysis.practiceProblems
+          : [analysis.twinProblem],
       socraticHints: analysis.socraticHints,
       encouragement: analysis.encouragement,
       videoStatus,
@@ -284,6 +288,10 @@ router.post('/practice-concept', async (req, res, next) => {
     };
 
     const chosen = CONCEPT_PRACTICE_PRESETS[concept.concept_tag] || fallbackPreset;
+    const practiceProblems =
+      Array.isArray(chosen.practiceProblems) && chosen.practiceProblems.length > 0
+        ? chosen.practiceProblems
+        : [chosen.twinProblem];
 
     const [sessionResult] = await pool.query(
       `INSERT INTO homework_sessions (
@@ -309,6 +317,7 @@ router.post('/practice-concept', async (req, res, next) => {
       detectedProblemSummary: chosen.detectedProblemSummary,
       conceptSummary: concept.summary,
       twinProblem: chosen.twinProblem,
+      practiceProblems,
       socraticHints: chosen.socraticHints,
       encouragement: chosen.encouragement,
       videoStatus: concept.video_status,
