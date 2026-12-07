@@ -6,6 +6,7 @@ import {
   getFinanceLessonsByGrade,
 } from '../data/financeCurriculum.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
+import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
 
 const router = express.Router();
@@ -41,9 +42,15 @@ router.get('/lessons', async (req, res, next) => {
 
     const enriched = lessons.map((lesson) => {
       const stats = historyMap.get(lesson.slug);
+      const completedCount = stats ? Number(stats.attempts) : 0;
+      const isFreshSet = completedCount > 0;
       return {
         ...lesson,
-        completedCount: stats ? Number(stats.attempts) : 0,
+        scenarios: isFreshSet
+          ? generateFreshFinanceScenarios(lesson.slug, lesson.gradeLevel)
+          : lesson.scenarios,
+        isFreshSet,
+        completedCount,
         bestScore: stats ? Number(stats.best_score) : null,
         lastCompletedAt: stats ? stats.last_completed_at : null,
       };
@@ -68,6 +75,30 @@ router.get('/lessons', async (req, res, next) => {
         totalCatalogLessons: FINANCE_LESSONS.length,
         totalFinanceStars: Number(totals?.totalStars || 0),
       },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/finance/fresh-scenarios
+ * Generates 3 brand-new real-life scenarios for a Money Smarts lesson on demand.
+ */
+router.post('/fresh-scenarios', async (req, res, next) => {
+  try {
+    await resolveOwnedStudent(req.body.studentId, req.parent.id);
+    const slug = String(req.body.lessonSlug || '').trim();
+    const lesson = getFinanceLessonBySlug(slug);
+    if (!lesson) {
+      return res.status(404).json({ error: `Personal Finance lesson "${slug}" was not found.` });
+    }
+
+    const scenarios = generateFreshFinanceScenarios(lesson.slug, lesson.gradeLevel);
+    return res.json({
+      lessonSlug: lesson.slug,
+      scenarios,
+      isFreshSet: true,
     });
   } catch (err) {
     return next(err);

@@ -25,11 +25,11 @@ export class ExplainerSlideVisualComponent {
    */
   readonly resolved = computed<SlideVisualSpec>(() => {
     const explicit = this.visual();
+    const hint = `${this.conceptHint()} ${this.fallbackText()}`.toLowerCase();
     if (explicit && explicit.type) {
-      return explicit;
+      return this.sanitizeExplicitVisual(explicit, `${hint} ${(explicit.label || '').toLowerCase()}`);
     }
 
-    const hint = `${this.conceptHint()} ${this.fallbackText()}`.toLowerCase();
     const step = this.stepIndex();
 
     // Detect multiplication like "3 x 4" or "4 × 5"
@@ -141,16 +141,54 @@ export class ExplainerSlideVisualComponent {
     };
   });
 
+  private sanitizeExplicitVisual(explicit: SlideVisualSpec, rawHint: string): SlideVisualSpec {
+    if (explicit.type !== 'multiplication_array') {
+      return explicit;
+    }
+    const wordMap: Record<string, string> = {
+      one: '1', two: '2', three: '3', four: '4', five: '5', six: '6',
+      seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12',
+    };
+    const norm = rawHint.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, (m) => wordMap[m] || m);
+    const out: SlideVisualSpec = { ...explicit };
+
+    const rowsOf =
+      norm.match(/\b(\d+)\s+(?:equal\s+|neat\s+|lovely\s+)?(?:rows?|groups?|bags?|boxes?|layers?)\s+of\s+(\d+)\b/) ||
+      norm.match(/\b(\d+)\s*[x×*]\s*(\d+)\b/);
+
+    if (rowsOf) {
+      const r = Number(rowsOf[1]);
+      const c = Number(rowsOf[2]);
+      if (r >= 1 && r <= 6 && c >= 1 && c <= 12) {
+        if (!out.rows || !out.cols) {
+          out.rows = out.rows || r;
+          out.cols = out.cols || c;
+        }
+      }
+    }
+
+    if (!out.itemEmoji) {
+      if (/\b(block|brick|lego)s?\b/.test(norm)) out.itemEmoji = '🧱';
+      else if (/\bapples?\b/.test(norm)) out.itemEmoji = '🍎';
+      else if (/\bcookies?\b/.test(norm)) out.itemEmoji = '🍪';
+      else if (/\b(dollar|bill|chore)s?\b/.test(norm)) out.itemEmoji = '💵';
+      else if (/\bcubes?\b/.test(norm)) out.itemEmoji = '🧊';
+    }
+    return out;
+  }
+
   // ---- Multiplication Array Helpers ----
   readonly arrayRows = computed<number[]>(() => {
-    const r = Math.max(1, Math.min(6, Number(this.resolved().rows || 3)));
+    const r = Math.max(1, Math.min(6, Number(this.resolved().rows || 2)));
     return Array.from({ length: r }, (_, i) => i);
   });
 
   readonly arrayCols = computed<number[]>(() => {
-    const c = Math.max(1, Math.min(8, Number(this.resolved().cols || 4)));
+    const c = Math.max(1, Math.min(12, Number(this.resolved().cols || 3)));
     return Array.from({ length: c }, (_, i) => i);
   });
+
+  readonly isDenseArray = computed(() => this.arrayCols().length > 8);
 
   readonly arrayTotal = computed(() => this.arrayRows().length * this.arrayCols().length);
 
@@ -161,17 +199,17 @@ export class ExplainerSlideVisualComponent {
   });
 
   readonly divisionPerGroup = computed<number>(() => {
-    const total = Math.max(2, Math.min(30, Number(this.resolved().total || 12)));
+    const total = Math.max(2, Math.min(48, Number(this.resolved().total || 12)));
     const g = this.divisionGroups().length;
     return Math.max(1, Math.floor(total / g));
   });
 
   readonly divisionPerGroupItems = computed<number[]>(() =>
-    Array.from({ length: Math.min(8, this.divisionPerGroup()) }, (_, i) => i)
+    Array.from({ length: Math.min(12, this.divisionPerGroup()) }, (_, i) => i)
   );
 
   readonly divisionPileItems = computed<number[]>(() => {
-    const total = Math.max(2, Math.min(20, Number(this.resolved().total || 12)));
+    const total = Math.max(2, Math.min(36, Number(this.resolved().total || 12)));
     return Array.from({ length: total }, (_, i) => i);
   });
 
@@ -219,10 +257,11 @@ export class ExplainerSlideVisualComponent {
   readonly numberLineData = computed(() => {
     const v = this.resolved();
     const start = Number(v.start ?? 4);
-    const jumps: number[] =
-      Array.isArray(v.jumps) && v.jumps.length > 0
-        ? v.jumps.map(Number)
-        : [Number(v.jump ?? 3)];
+    const jumps: number[] = Array.isArray(v.jumps)
+      ? v.jumps.map(Number).filter(Number.isFinite)
+      : v.jump !== undefined
+        ? [Number(v.jump)]
+        : [3];
 
     const points = [start];
     let cur = start;
@@ -291,6 +330,7 @@ export class ExplainerSlideVisualComponent {
       onesB: Array.from({ length: onesB }, (_, i) => i),
       operator: v.operator || '+',
       regroup: Boolean(v.regroup),
+      showSecondGroup: tensB > 0 || onesB > 0,
     };
   });
 
@@ -305,6 +345,7 @@ export class ExplainerSlideVisualComponent {
       cells: Array.from({ length: w * h }, (_, i) => i),
       mode: v.mode === 'perimeter' ? 'perimeter' : 'area',
       unit: v.unit || 'm',
+      hideDimensions: Boolean(v.hideDimensions),
     };
   });
 

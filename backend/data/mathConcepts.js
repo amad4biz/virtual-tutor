@@ -120,15 +120,15 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Shape comparison showing sides and corners.',
         narration: 'Shapes are hiding everywhere! Every flat shape has its own special number of straight sides and pointy corners.',
         onScreenText: 'Count straight sides & corners!',
-        visual: { type: 'area_perimeter', width: 3, height: 3, mode: 'perimeter', unit: 'side', label: 'A square has 4 equal straight sides!' },
+        visual: { type: 'area_perimeter', width: 3, height: 3, mode: 'perimeter', hideDimensions: true, label: 'A square has 4 equal straight sides!' },
       },
       {
         sceneNumber: 2,
         clipKey: 'whiteboard_step_demo',
         flowPrompt: 'Comparing 3 sides vs 4 sides vs 0 sides.',
-        narration: 'A triangle has three straight sides like a slice of pizza. A square has four equal sides like a cracker. A circle is round with zero straight sides!',
-        onScreenText: 'Triangle = 3 | Square = 4 | Circle = 0',
-        visual: { type: 'area_perimeter', width: 4, height: 2, mode: 'perimeter', unit: 'side', label: 'A rectangle has 4 sides (2 long, 2 short)' },
+        narration: 'A triangle has three straight sides like a slice of pizza. A square has four equal sides like a cracker. A rectangle has four straight sides too—two long and two short!',
+        onScreenText: 'Triangle = 3 | Square = 4 | Rectangle = 4',
+        visual: { type: 'area_perimeter', width: 5, height: 3, mode: 'perimeter', hideDimensions: true, label: 'A rectangle has 4 sides (2 long, 2 short)!' },
       },
       {
         sceneNumber: 3,
@@ -136,7 +136,7 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Shape detective recap.',
         narration: 'Trace your finger around the outside edge of any shape and count each straight line. Let us be shape detectives!',
         onScreenText: 'Trace & Count Every Side!',
-        visual: { type: 'area_perimeter', width: 3, height: 3, mode: 'perimeter', unit: 'side', label: 'Count 1, 2, 3, 4 around the edge!' },
+        visual: { type: 'area_perimeter', width: 3, height: 3, mode: 'perimeter', hideDimensions: true, label: 'Count 1, 2, 3, 4 around the edge!' },
       },
     ],
     practiceProblems: [
@@ -690,11 +690,11 @@ export const CURATED_MATH_CONCEPTS = [
       },
       {
         label: 'Word Problem',
-        question: 'Nia wants to buy a glowing pencil that costs 75¢. She has 2 quarters and 1 dime. How much MORE money does she need?',
-        visualModelText: 'Has: 25¢ + 25¢ + 10¢ = 60¢  |  Goal: 75¢',
+        question: 'Nia wants to buy a glowing pencil that costs 75¢. She has 2 quarters (25¢ each) and 1 dime (10¢). How much MORE money does she need?',
+        visualModelText: '[25¢][25¢] + [10¢] = ?  |  Goal: 75¢',
         choices: ['10¢', '15¢', '20¢', '25¢'],
         correctChoice: '15¢',
-        celebrationExplanation: 'Smart shopping! She has 60¢, and 75¢ − 60¢ = 15¢ more needed!',
+        celebrationExplanation: 'Smart shopping! She has 60¢ (25 + 25 + 10), and 75¢ − 60¢ = 15¢ more needed!',
       },
     ],
     socraticHints: [
@@ -1184,7 +1184,7 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Splitting 23 x 4 into (20 x 4) + (3 x 4).',
         narration: 'Big multiplication feels tiny when you split numbers into tens and ones! Break twenty-three times four into twenty times four and three times four.',
         onScreenText: '23 × 4  =  (20 × 4) + (3 × 4)',
-        visual: { type: 'area_perimeter', width: 6, height: 2, mode: 'area', unit: 'part', label: 'Box 1: 20 × 4 = 80   |   Box 2: 3 × 4 = 12' },
+        visual: { type: 'place_value', tensA: 2, onesA: 3, tensB: 0, onesB: 0, operator: '×4', regroup: false, label: 'Split 23 into 2 tens (20) + 3 ones (3), then × 4!' },
       },
       {
         sceneNumber: 2,
@@ -1250,7 +1250,7 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Breaking 48 / 4 into friendly chunks.',
         narration: 'Dividing bigger numbers is just like sharing! To solve forty-eight divided by four, split forty-eight into forty and eight.',
         onScreenText: '48 ÷ 4  =  (40 ÷ 4) + (8 ÷ 4)',
-        visual: { type: 'division_groups', total: 16, groups: 4, stage: 'pile', itemEmoji: '💎', groupLabel: 'Box', label: 'Break big totals into easy tens & ones chunks!' },
+        visual: { type: 'place_value', tensA: 4, onesA: 8, tensB: 0, onesB: 0, operator: '÷4', regroup: false, label: 'Split 48 into 4 tens (40) and 8 ones (8)!' },
       },
       {
         sceneNumber: 2,
@@ -1258,7 +1258,7 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Solving each chunk and combining.',
         narration: 'Forty divided by four is ten, and eight divided by four is two! Add both chunks together: ten plus two equals twelve!',
         onScreenText: '10 + 2 = 12  |  48 ÷ 4 = 12',
-        visual: { type: 'division_groups', total: 16, groups: 4, stage: 'shared', itemEmoji: '💎', groupLabel: 'Box', label: 'Each group gets an equal share!' },
+        visual: { type: 'number_line', start: 0, jumps: [10, 2], min: 0, max: 14, label: '(40 ÷ 4 = 10) + (8 ÷ 4 = 2) = 12!' },
       },
       {
         sceneNumber: 3,
@@ -1266,7 +1266,7 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Checking division with multiplication.',
         narration: 'Always check with multiplication: four times twelve equals forty-eight! Ready to solve three division challenges?',
         onScreenText: 'Check: 4 × 12 = 48!',
-        visual: { type: 'division_groups', total: 16, groups: 4, stage: 'check', itemEmoji: '💎', groupLabel: 'Box', label: 'Divide chunks -> Add -> Check with ×!' },
+        visual: { type: 'balance_scale', leftExpr: '48 ÷ 4', rightExpr: '12', action: 'Check: 4 × 12 = 48! ✅', label: 'Divide chunks -> Add -> Check with ×!' },
       },
     ],
     practiceProblems: [
@@ -1590,7 +1590,7 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Stacking 2 layers high.',
         narration: 'Now stack layers up by the Height! If the box is two layers tall, multiply twelve cubes per layer by two layers to get twenty-four cubic units!',
         onScreenText: 'Volume = 4 × 3 × 2 = 24 cu units',
-        visual: { type: 'multiplication_array', rows: 2, cols: 6, highlightMode: 'skip_count', itemEmoji: '🧊', label: 'Stack layers: 12 → 24 cubic units!' },
+        visual: { type: 'multiplication_array', rows: 2, cols: 12, highlightMode: 'skip_count', itemEmoji: '🧊', label: 'Stack 2 layers of 12 cubes: 12 → 24 cubic units!' },
       },
       {
         sceneNumber: 3,
@@ -1856,7 +1856,7 @@ export const CURATED_MATH_CONCEPTS = [
         flowPrompt: 'Checking units at each step.',
         narration: 'Write down what each step finds—like total dollars first, then dollars per friend. Labeling your units keeps every step crystal clear!',
         onScreenText: 'Label Your Units at Every Step!',
-        visual: { type: 'division_groups', total: 12, groups: 4, stage: 'shared', itemEmoji: '💵', groupLabel: 'Friend', label: 'Every friend pays an equal share!' },
+        visual: { type: 'division_groups', total: 36, groups: 4, stage: 'shared', itemEmoji: '💵', groupLabel: 'Friend', label: '$36 ÷ 4 friends = $9 each!' },
       },
       {
         sceneNumber: 3,

@@ -92,6 +92,29 @@ router.get('/passages', requireAuth, async (req, res, next) => {
     const hasGrade = req.query.gradeLevel !== undefined && req.query.gradeLevel !== '';
     const gradeLevel = hasGrade ? Number(req.query.gradeLevel) : null;
 
+    // Optional studentId: attach already-read history and sort UNREAD stories first!
+    const readMap = new Map();
+    if (req.query.studentId) {
+      try {
+        const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
+        const [readRows] = await pool.query(
+          `SELECT passage_title, COUNT(*) AS read_count, ROUND(MAX(accuracy_pct), 0) AS best_acc
+           FROM reading_sessions
+           WHERE student_id = ?
+           GROUP BY passage_title`,
+          [student.id]
+        );
+        for (const r of readRows) {
+          readMap.set(String(r.passage_title || '').trim().toLowerCase(), {
+            readCount: Number(r.read_count || 0),
+            bestAccuracyPct: r.best_acc !== null ? Number(r.best_acc) : null,
+          });
+        }
+      } catch {
+        // Ignore invalid optional studentId and return passages without read stats
+      }
+    }
+
     let rows;
     if (gradeLevel !== null && !Number.isNaN(gradeLevel) && gradeLevel >= 0 && gradeLevel <= 6) {
       [rows] = await pool.query(
@@ -111,23 +134,40 @@ router.get('/passages', requireAuth, async (req, res, next) => {
       );
     }
 
-    const passages =
+    const mapped =
       rows.length > 0
-        ? rows.map((r) => ({
-            id: r.slug,
-            gradeLevel: Number(r.grade_level),
-            theme: r.theme || 'Story',
-            title: r.title,
-            text: r.passage_text,
-            isCustomAi: r.parent_id !== null,
-          }))
+        ? rows.map((r) => {
+            const hist = readMap.get(String(r.title || '').trim().toLowerCase());
+            return {
+              id: r.slug,
+              gradeLevel: Number(r.grade_level),
+              theme: r.theme || 'Story',
+              title: r.title,
+              text: r.passage_text,
+              isCustomAi: r.parent_id !== null,
+              readCount: hist?.readCount || 0,
+              bestAccuracyPct: hist?.bestAccuracyPct ?? null,
+            };
+          })
         : STARTER_PASSAGES.filter((p) => gradeLevel === null || p.gradeLevel === gradeLevel).map(
-            (p) => ({
-              ...p,
-              theme: 'Story',
-              isCustomAi: false,
-            })
+            (p) => {
+              const hist = readMap.get(String(p.title || '').trim().toLowerCase());
+              return {
+                ...p,
+                theme: 'Story',
+                isCustomAi: false,
+                readCount: hist?.readCount || 0,
+                bestAccuracyPct: hist?.bestAccuracyPct ?? null,
+              };
+            }
           );
+
+    // Sort UNREAD stories first so the child always lands on a fresh story they haven't read yet!
+    const passages = [...mapped].sort((a, b) => {
+      const aRead = a.readCount > 0 ? 1 : 0;
+      const bRead = b.readCount > 0 ? 1 : 0;
+      return aRead - bRead;
+    });
 
     return res.json({ passages });
   } catch (err) {
@@ -349,8 +389,9 @@ router.post('/comprehension', requireAuth, async (req, res, next) => {
     const passageTitle = String(req.body.passageTitle || 'Story Passage').trim();
     const passageText = String(req.body.passageText || '').trim();
     const gradeLevel = Number(req.body.gradeLevel ?? 3);
+    const fresh = Boolean(req.body.fresh);
 
-    const quiz = await generateComprehensionQuiz({ passageTitle, passageText, gradeLevel });
+    const quiz = await generateComprehensionQuiz({ passageTitle, passageText, gradeLevel, fresh });
     return res.json(quiz);
   } catch (err) {
     return next(err);

@@ -9,7 +9,7 @@
           [style.animation-delay.ms]="r * 130"
         >
           <span class="row-index">Row {{ r + 1 }}</span>
-          <div class="row-items">
+          <div class="row-items" [class.dense-row]="isDenseArray()">
             @for (c of arrayCols(); track c) {
               <span class="row-emoji" aria-hidden="true">{{ resolved().itemEmoji || '⭐' }}</span>
             }
@@ -167,9 +167,11 @@
           @for (o of placeValueData().onesA; track o) {
             <span class="one-cube"></span>
           }
-          <span class="pv-op">{{ placeValueData().operator }}</span>
-          @for (o of placeValueData().onesB; track o) {
-            <span class="one-cube one-cube-b"></span>
+          @if (placeValueData().showSecondGroup) {
+            <span class="pv-op">{{ placeValueData().operator }}</span>
+            @for (o of placeValueData().onesB; track o) {
+              <span class="one-cube one-cube-b"></span>
+            }
           }
         </div>
       </div>
@@ -179,9 +181,13 @@
   <!-- 7. AREA & PERIMETER RECTANGLE -->
   @else if (resolved().type === 'area_perimeter') {
     <div class="area-wrap">
-      <div class="area-top-dim">{{ areaGrid().width }} {{ areaGrid().unit }}</div>
+      @if (!areaGrid().hideDimensions) {
+        <div class="area-top-dim">{{ areaGrid().width }} {{ areaGrid().unit }}</div>
+      }
       <div class="area-mid-row">
-        <div class="area-side-dim">{{ areaGrid().height }} {{ areaGrid().unit }}</div>
+        @if (!areaGrid().hideDimensions) {
+          <div class="area-side-dim">{{ areaGrid().height }} {{ areaGrid().unit }}</div>
+        }
         <div
           class="area-rect"
           [class.mode-area]="areaGrid().mode === 'area'"

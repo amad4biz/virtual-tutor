@@ -147,6 +147,9 @@
                 Scenario {{ currentScenarioIndex() + 1 }} of {{ lesson.scenarios.length }}
               </span>
               <span class="badge badge-gold">💰 {{ currentScenario()!.label }}</span>
+              @if (lesson.isFreshSet) {
+                <span class="badge badge-green">✨ Fresh Set</span>
+              }
             </div>
 
             <div class="scenario-audio-btns">
@@ -165,8 +168,14 @@
 
           <h2 class="scenario-question">{{ currentScenario()!.question }}</h2>
 
-          @if (currentScenario()!.visualModelText) {
-            <pre class="visual-model">{{ currentScenario()!.visualModelText }}</pre>
+          @if (showHint() && !isCorrect()) {
+            @if (currentScenario()!.visualModelText) {
+              <pre class="visual-model">{{ currentScenario()!.visualModelText }}</pre>
+            }
+            <div class="alert alert-info" role="status">
+              <span aria-hidden="true">💡</span>
+              <span><strong>Hint:</strong> {{ currentScenario()!.hint }}</span>
+            </div>
           }
 
           <div class="choices-grid" role="group" aria-label="Answer choices">
@@ -188,13 +197,6 @@
               </button>
             }
           </div>
-
-          @if (showHint() && !isCorrect()) {
-            <div class="alert alert-info" role="status">
-              <span aria-hidden="true">💡</span>
-              <span><strong>Hint:</strong> {{ currentScenario()!.hint }}</span>
-            </div>
-          }
 
           @if (isCorrect()) {
             <div class="celebration-box" role="status">
@@ -227,7 +229,15 @@
                 }
 
                 <div class="done-actions">
-                  <button type="button" class="btn btn-primary btn-lg" (click)="closeLesson()">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-lg"
+                    [disabled]="loadingFreshScenarios()"
+                    (click)="loadFreshScenarios()"
+                  >
+                    {{ loadingFreshScenarios() ? 'Loading Fresh Set...' : '🎲 Try 3 Fresh Scenarios' }}
+                  </button>
+                  <button type="button" class="btn btn-outline btn-lg" (click)="closeLesson()">
                     📚 Back to Money Lessons
                   </button>
                   <button
@@ -242,44 +252,61 @@
             </div>
           }
 
-          @if (!isCorrect()) {
-            <div class="helpers-bar">
-              @if (!showHint()) {
-                <button type="button" class="btn btn-outline" (click)="showHint.set(true)">
-                  💡 Need a Hint?
-                </button>
-              }
-              <button type="button" class="btn btn-outline" (click)="setLessonStage('learn')">
-                🎧 Replay Visual Slides
+          <div class="helpers-bar">
+            @if (!isCorrect()) {
+              <button
+                type="button"
+                class="btn btn-outline"
+                [class.helper-active]="showHint()"
+                (click)="showHint.set(!showHint())"
+              >
+                {{ showHint() ? '🙈 Hide Hint' : '💡 Need a Hint?' }}
               </button>
-            </div>
-          }
+            }
+            <button
+              type="button"
+              class="btn btn-outline"
+              [class.helper-active]="showMoneyHelper()"
+              (click)="toggleMoneyHelper()"
+            >
+              🧰 {{ showMoneyHelper() ? 'Hide Money Helper' : 'Open Money Helper' }}
+            </button>
+            <button type="button" class="btn btn-outline" (click)="setLessonStage('learn')">
+              🎧 Replay Visual Slides
+            </button>
+          </div>
         </article>
+
+        <!-- Collapsible Context-Matched Money Helper (Coin Counter, Calculator, Scratchpad) -->
+        @if (showMoneyHelper()) {
+          <app-money-workspace
+            [gradeLevel]="lesson.gradeLevel"
+            [lessonHint]="lesson.slug + ' ' + lesson.title + ' ' + currentScenario()!.question"
+          />
+        }
       }
     </div>
   } @else {
     <!-- ====================================================================== -->
     <!-- MONEY SMARTS HUB HOME (Lessons + Interactive 3-Jar Simulator)          -->
     <!-- ====================================================================== -->
-    <div class="card finance-hero">
-      <div class="hero-copy">
-        <span class="badge badge-green">💰 Kids Personal Finance • Money Smarts</span>
-        <h1>Grow Smart Money Habits, {{ activeStudent().name }}!</h1>
-        <p class="muted">
-          Learn how coins, saving, 3 Money Jars, budgets, lemonade profits, and interest work through
-          illustrated voice slides and real-life choices!
-        </p>
-        <div class="hero-stats">
-          <span class="badge badge-blue">✅ {{ uniqueCompletedCount() }} Skills Completed</span>
-          <span class="badge badge-gold">⭐ {{ totalCompletedRuns() }} Lessons Finished</span>
+    <!-- Slim Single-Row Money Smarts Top Bar -->
+    <div class="card finance-topbar">
+      <div class="topbar-left">
+        <div class="topbar-owl" aria-hidden="true">
+          <app-owl-mascot
+            [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+            [size]="48"
+          />
+        </div>
+        <div class="topbar-copy">
+          <span class="badge badge-green">💰 Money Smarts</span>
+          <h1 class="topbar-title">Smart Money Habits, {{ activeStudent().name }}!</h1>
         </div>
       </div>
-      <div class="hero-mascot" aria-hidden="true">
-        <app-owl-mascot
-          [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
-          [size]="86"
-        />
-        <span class="hero-bubble">“Save, Spend &amp; Share!”</span>
+      <div class="hero-stats">
+        <span class="badge badge-blue">✅ {{ uniqueCompletedCount() }} Skills</span>
+        <span class="badge badge-gold">⭐ {{ totalCompletedRuns() }} Runs</span>
       </div>
     </div>
 

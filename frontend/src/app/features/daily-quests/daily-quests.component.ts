@@ -62,6 +62,7 @@ export class DailyQuestsComponent implements OnDestroy {
   readonly selectedMathChoice = signal<string | null>(null);
   readonly spellingInput = signal<string>('');
   readonly usedTileIndices = signal<number[]>([]);
+  readonly showQuestHint = signal<boolean>(false);
 
   // Quest score & completion state
   readonly scoreCorrect = signal<number>(0);
@@ -213,6 +214,7 @@ export class DailyQuestsComponent implements OnDestroy {
     this.selectedMathChoice.set(null);
     this.spellingInput.set('');
     this.usedTileIndices.set([]);
+    this.showQuestHint.set(false);
 
     if (this.activeQuestType() === 'spelling_bee') {
       const nextWord = this.spellingQuestions()[nextIdx];
@@ -312,6 +314,7 @@ export class DailyQuestsComponent implements OnDestroy {
     this.selectedMathChoice.set(null);
     this.spellingInput.set('');
     this.usedTileIndices.set([]);
+    this.showQuestHint.set(false);
     this.scoreCorrect.set(0);
     this.questFinished.set(false);
     this.savingResult.set(false);

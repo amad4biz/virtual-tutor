@@ -1,27 +1,19 @@
 <section class="snapper-page">
   <app-prize-tracker-banner [compact]="true" />
 
-  <!-- Hero Greeting -->
-  <div class="hero-card card">
-    <div class="hero-copy">
-      <span class="badge badge-blue">🧮 Math Homework Helper</span>
-      <h1>Hi {{ activeStudent().name }}! Snap a math problem!</h1>
-      <p class="hero-subtitle">
-        Professor Owl never spoils your answer. Instead, you get a calm
-        <strong>Audio Lesson</strong>, a fun <strong>Twin Problem</strong>, and gentle hints!
-      </p>
-      @if (existingSession()) {
-        <div class="resume-bar">
-          <button type="button" class="btn btn-gold" (click)="resumeActiveSession()">
-            🦉 Resume: {{ existingSession()!.conceptTitle }}
-          </button>
-        </div>
-      }
+  <!-- Slim Single-Row Math Top Bar -->
+  <div class="math-topbar card">
+    <div class="topbar-left">
+      <span class="badge badge-blue">🧮 Math Helper</span>
+      <h1 class="topbar-title">Hi {{ activeStudent().name }}! Snap a problem or pick a skill below.</h1>
     </div>
-    <div class="hero-mascot" aria-hidden="true">
-      <div class="mascot-bubble">“Hoo-hoo! Let’s solve it together!”</div>
-      <div class="mascot-emoji">🦉📐</div>
-    </div>
+    @if (existingSession()) {
+      <div class="topbar-right">
+        <button type="button" class="btn btn-gold" (click)="resumeActiveSession()">
+          🦉 Resume: {{ existingSession()!.conceptTitle }}
+        </button>
+      </div>
+    }
   </div>
 
   @if (errorMessage()) {
@@ -31,28 +23,8 @@
     </div>
   }
 
-  <!-- Camera Capture & Preview Card -->
+  <!-- Compact Camera Capture & Preview Bar -->
   <div class="capture-card card">
-    <div class="capture-header">
-      <div>
-        <h2>Step 1: Snap or Upload Your Worksheet</h2>
-        <p class="muted-text">Hold your phone steady over one math problem with good light.</p>
-      </div>
-      <div class="grade-picker">
-        <label class="field-label" for="gradeSelect">Grade Level</label>
-        <select
-          id="gradeSelect"
-          class="input-control"
-          [ngModel]="selectedGrade()"
-          (ngModelChange)="selectedGrade.set(+$event)"
-        >
-          @for (g of grades; track g.value) {
-            <option [value]="g.value">{{ g.label }}</option>
-          }
-        </select>
-      </div>
-    </div>
-
     <!-- Hidden native camera & gallery inputs -->
     <input
       #cameraInput
@@ -71,36 +43,51 @@
     />
 
     @if (!compressedImage()) {
-      <div class="dropzone">
-        <div class="dropzone-icon" aria-hidden="true">📸</div>
-        <h3>Ready to snap your math homework?</h3>
-        <p class="muted-text">
-          Photos are automatically compressed right on your device for super-fast coaching.
-        </p>
+      <div class="compact-snap-row">
+        <div class="snap-info">
+          <span class="snap-emoji" aria-hidden="true">📸</span>
+          <div>
+            <h2 class="snap-title">Snap or Upload a Worksheet</h2>
+            <p class="muted-text snap-sub">Get calm audio slides, a Twin Problem &amp; gentle hints.</p>
+          </div>
+        </div>
 
-        <div class="capture-actions">
+        <div class="snap-controls">
+          <div class="grade-picker">
+            <label class="sr-only" for="gradeSelect">Grade Level</label>
+            <select
+              id="gradeSelect"
+              class="input-control"
+              [ngModel]="selectedGrade()"
+              (ngModelChange)="selectedGrade.set(+$event)"
+            >
+              @for (g of grades; track g.value) {
+                <option [value]="g.value">{{ g.label }}</option>
+              }
+            </select>
+          </div>
           <button
             type="button"
-            class="btn btn-primary btn-lg"
+            class="btn btn-primary"
             [disabled]="isCompressing()"
             (click)="cameraInput.click()"
           >
-            📷 Take Photo (Camera)
+            📷 Take Photo
           </button>
           <button
             type="button"
-            class="btn btn-outline btn-lg"
+            class="btn btn-outline"
             [disabled]="isCompressing()"
             (click)="galleryInput.click()"
           >
-            🖼️ Choose From Photos
+            🖼️ Choose Photo
           </button>
         </div>
-
-        @if (isCompressing()) {
-          <p class="status-pill">✨ Compressing photo on canvas...</p>
-        }
       </div>
+
+      @if (isCompressing()) {
+        <p class="status-pill">✨ Compressing photo on canvas...</p>
+      }
     } @else {
       <div class="preview-box">
         <div class="preview-image-frame">

@@ -1,50 +1,48 @@
 .finance-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
 }
 
-.finance-hero {
+.finance-topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 10px 16px;
+  padding: 10px 16px;
   background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 55%, #fffbeb 100%);
   border-color: #86efac;
 }
 
-.hero-copy {
-  flex: 1 1 360px;
+.topbar-left {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-owl {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.topbar-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.topbar-title {
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  line-height: 1.2;
 }
 
 .hero-stats {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 4px;
-}
-
-.hero-mascot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.hero-bubble {
-  background: #ffffff;
-  border: 2px solid #86efac;
-  border-radius: var(--radius-pill);
-  padding: 6px 14px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: #065f46;
-  font-size: 0.92rem;
 }
 
 .hub-tabs,
@@ -61,13 +59,13 @@
 
 .hub-tab,
 .stage-tab {
-  min-height: 54px;
+  min-height: 48px;
   border-radius: 14px;
   border: 2px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
   font-family: var(--font-display);
-  font-size: clamp(0.98rem, 0.92rem + 0.3vw, 1.12rem);
+  font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.08rem);
   font-weight: 700;
   cursor: pointer;
 }
@@ -83,7 +81,8 @@
 .lessons-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
+  padding: 16px 18px;
 }
 
 .lessons-head {
@@ -91,27 +90,27 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
 }
 
 .grade-picker {
-  min-width: 190px;
+  min-width: 180px;
 }
 
 .lessons-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
 }
 
 .lesson-tile {
-  padding: 20px;
+  padding: 16px;
   border-radius: var(--radius-lg);
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
   border: 2px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .tile-top {
@@ -151,14 +150,14 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .runner-topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .runner-title {
@@ -172,7 +171,8 @@
 .scenario-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
+  padding: 16px 18px;
 }
 
 .chalkboard-progress {
@@ -211,11 +211,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  padding: clamp(20px, 3vw, 30px);
+  gap: 12px;
+  padding: clamp(14px, 2vw, 22px);
   border-radius: var(--radius-lg);
   background: linear-gradient(135deg, #064e3b 0%, #0f2942 100%);
-  border: 6px solid #b45309;
+  border: 5px solid #b45309;
   color: #ffffff;
   text-align: center;
 }
@@ -224,12 +224,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .chalk-owl {
-  width: 88px;
-  height: 88px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   background: #ffffff;
   border: 4px solid #fcd34d;
@@ -320,12 +320,12 @@
 
 .visual-model {
   margin: 0;
-  padding: 16px;
+  padding: 12px 14px;
   background: #fffbeb;
   border: 2px dashed #f59e0b;
   border-radius: var(--radius-md);
   font-family: 'Courier New', monospace;
-  font-size: 1.06rem;
+  font-size: 1.04rem;
   font-weight: 700;
   white-space: pre-wrap;
   color: var(--ink);
@@ -334,15 +334,15 @@
 .choices-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
 .choice-btn {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 60px;
-  padding: 14px 16px;
+  min-height: 54px;
+  padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 2px solid var(--border-strong);
   border-bottom-width: 4px;
@@ -410,6 +410,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.helper-active {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
 }
 
 /* Money Jars Interactive Lab */
@@ -661,6 +667,25 @@
 .muted {
   color: var(--ink-secondary);
   font-weight: 700;
+}
+
+@media (max-width: 479px) {
+  .finance-topbar {
+    padding: 10px 12px;
+  }
+
+  .hub-tab,
+  .stage-tab {
+    font-size: 0.84rem;
+    padding: 8px 6px;
+    line-height: 1.2;
+  }
+
+  .lessons-card,
+  .chalkboard-card,
+  .scenario-card {
+    padding: 12px;
+  }
 }
 
 @media (min-width: 640px) {

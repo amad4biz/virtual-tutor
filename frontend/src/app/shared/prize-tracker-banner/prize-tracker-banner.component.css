@@ -5,7 +5,72 @@
 }
 
 .prize-banner.compact-mode {
-  padding: 14px 18px;
+  padding: 10px 14px;
+  border-width: 2px;
+}
+
+.compact-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.compact-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.compact-emoji {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 2px solid #fcd34d;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.compact-title-wrap {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.compact-prize-name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.compact-sub {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.compact-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 180px;
+  max-width: 340px;
+}
+
+.compact-track {
+  height: 12px;
+}
+
+.btn-compact-change {
+  min-height: 48px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  flex-shrink: 0;
 }
 
 .prize-banner.ready-state {
@@ -155,6 +220,49 @@
   font-size: 1rem;
   font-weight: 700;
   color: var(--ink-secondary);
+}
+
+@media (max-width: 639px) {
+  .compact-strip {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px 10px;
+  }
+
+  .compact-left {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .btn-compact-change {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .compact-bar-wrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: none;
+    width: 100%;
+  }
+
+  .compact-emoji {
+    width: 34px;
+    height: 34px;
+    font-size: 1.15rem;
+  }
+
+  .compact-prize-name {
+    font-size: 0.92rem;
+  }
+
+  .compact-sub {
+    font-size: 0.78rem;
+  }
 }
 
 @media (max-width: 560px) {

@@ -81,10 +81,12 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
   readonly isCorrect = signal<boolean>(false);
   readonly wrongAttemptMessage = signal<string | null>(null);
   readonly revealedHintCount = signal<number>(0);
+  readonly showVisualHint = signal<boolean>(false);
   readonly showHelperTool = signal<boolean>(false);
 
   // Star reward state
   readonly savingCompletion = signal<boolean>(false);
+  readonly loadingFreshProblems = signal<boolean>(false);
   readonly starsEarned = signal<number | null>(null);
   readonly newlyUnlockedBadges = signal<BadgeSummary[]>([]);
   readonly completionError = signal<string | null>(null);
@@ -238,7 +240,49 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     this.isCorrect.set(false);
     this.wrongAttemptMessage.set(null);
     this.revealedHintCount.set(0);
+    this.showVisualHint.set(false);
     this.voiceService.stop();
+  }
+
+  loadFreshProblemSet(): void {
+    const current = this.session();
+    if (!current || this.loadingFreshProblems()) return;
+
+    this.loadingFreshProblems.set(true);
+    this.completionError.set(null);
+    this.voiceService.stop();
+
+    this.homeworkService
+      .loadFreshProblems(this.activeStudent().id, current.conceptTag, current.gradeLevel)
+      .subscribe({
+        next: (res) => {
+          this.loadingFreshProblems.set(false);
+          this.homeworkService.setActiveSession({
+            ...current,
+            sessionId: res.sessionId ?? current.sessionId,
+            twinProblem: res.twinProblem,
+            practiceProblems: res.practiceProblems,
+            socraticHints: res.socraticHints || current.socraticHints,
+            isFreshSet: true,
+          });
+          this.currentProblemIndex.set(0);
+          this.solvedCount.set(0);
+          this.totalHintsUsed.set(0);
+          this.sessionCompleted.set(false);
+          this.selectedChoice.set(null);
+          this.isCorrect.set(false);
+          this.wrongAttemptMessage.set(null);
+          this.revealedHintCount.set(0);
+          this.showVisualHint.set(false);
+          this.starsEarned.set(null);
+          this.newlyUnlockedBadges.set([]);
+          this.activeStage.set('practice');
+        },
+        error: () => {
+          this.loadingFreshProblems.set(false);
+          this.completionError.set('Could not load fresh problems right now. Please try again!');
+        },
+      });
   }
 
   revealNextHint(): void {
@@ -248,6 +292,10 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
       this.revealedHintCount.update((n) => n + 1);
       this.totalHintsUsed.update((n) => n + 1);
     }
+  }
+
+  toggleVisualHint(): void {
+    this.showVisualHint.update((v) => !v);
   }
 
   toggleHelperTool(): void {

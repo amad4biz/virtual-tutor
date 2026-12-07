@@ -60,10 +60,18 @@ export class ReadingCoachComponent implements OnDestroy {
   ];
   readonly generatingTopic = signal<string | null>(null);
   readonly storyCreatorNote = signal<string | null>(null);
+  readonly showStoryMaker = signal<boolean>(false);
 
   // Reading Ruler state (dyslexia-friendly sentence focus)
   readonly rulerEnabled = signal<boolean>(false);
   readonly activeSentenceIndex = signal<number>(0);
+
+  // Auto-Scroll & Read-Along Follow state
+  readonly isListeningStory = signal<boolean>(false);
+  readonly listeningSentenceIndex = signal<number>(-1);
+  readonly scrollPaused = signal<boolean>(false);
+  readonly scrollPauseReason = signal<'button' | 'manual' | 'word' | null>(null);
+  readonly scrollPace = signal<'slow' | 'normal'>('normal');
 
   readonly sentences = computed<string[]>(() => {
     const text = this.passageText().trim();
@@ -105,7 +113,32 @@ export class ReadingCoachComponent implements OnDestroy {
   private timerHandle: ReturnType<typeof setInterval> | null = null;
   private recordingStartedAt = 0;
 
+  private listenToken = 0;
+  private scrollRafId: number | null = null;
+  private scrollDelayTimer: ReturnType<typeof setTimeout> | null = null;
+  private scrollLastTs = 0;
+  private scrollAccum = 0;
+  private manualScrollAttached = false;
+
+  private readonly handleManualScroll = (): void => {
+    if ((this.isListeningStory() || this.isRecording()) && !this.scrollPaused()) {
+      this.scrollPaused.set(true);
+      this.scrollPauseReason.set('manual');
+    }
+  };
+
   private lastLoadedKey = '';
+
+  readonly nextUnreadPassage = computed<ReadingPassage | null>(() => {
+    const curId = this.selectedPassageId();
+    return (
+      this.passages().find((p) => p.id !== curId && (p.readCount || 0) === 0) || null
+    );
+  });
+
+  readonly unreadCount = computed<number>(
+    () => this.passages().filter((p) => (p.readCount || 0) === 0).length
+  );
 
   constructor() {
     effect(() => {
@@ -114,12 +147,12 @@ export class ReadingCoachComponent implements OnDestroy {
       const key = `${student.id}:${student.gradeLevel}`;
       if (key === this.lastLoadedKey) return;
       this.lastLoadedKey = key;
-      this.loadPassagesForGrade(student.gradeLevel);
+      this.loadPassagesForGrade(student.gradeLevel, student.id);
     });
   }
 
-  private loadPassagesForGrade(gradeLevel: number): void {
-    this.readingService.getStarterPassages(gradeLevel).subscribe({
+  private loadPassagesForGrade(gradeLevel: number, studentId?: number): void {
+    this.readingService.getStarterPassages(gradeLevel, studentId).subscribe({
       next: (list) => {
         if (list.length === 0) return;
         this.passages.set(list);
@@ -129,6 +162,21 @@ export class ReadingCoachComponent implements OnDestroy {
         // Keep local fallback passage
       },
     });
+  }
+
+  openNextUnreadStory(): void {
+    const next = this.nextUnreadPassage();
+    if (!next) return;
+    this.selectPassage(next);
+    this.evaluation.set(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  generateRandomFreshStory(): void {
+    const randomTopic =
+      this.storyTopics[Math.floor(Math.random() * this.storyTopics.length)]?.label || 'Adventure';
+    this.createAiStory(randomTopic);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   createAiStory(topic: string): void {
@@ -142,6 +190,7 @@ export class ReadingCoachComponent implements OnDestroy {
     this.readingService.generateStory(student.id, topic).subscribe({
       next: (res) => {
         this.generatingTopic.set(null);
+        this.showStoryMaker.set(false);
         this.passages.update((curr) => [
           res.passage,
           ...curr.filter((p) => p.id !== res.passage.id),
@@ -163,6 +212,9 @@ export class ReadingCoachComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopStoryListen();
+    this.stopTeleprompterScroll();
+    this.detachManualScrollListeners();
     this.cleanupRecorder();
     this.revokeAudioUrl();
     this.voiceService.stop();
@@ -176,6 +228,8 @@ export class ReadingCoachComponent implements OnDestroy {
   }
 
   private selectPassage(passage: ReadingPassage): void {
+    this.stopStoryListen();
+    this.stopTeleprompterScroll();
     this.selectedPassageId.set(passage.id);
     this.passageTitle.set(passage.title);
     this.passageText.set(passage.text);
@@ -224,6 +278,14 @@ export class ReadingCoachComponent implements OnDestroy {
     const clean = rawWord.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
     if (!clean) return;
 
+    if (this.isListeningStory()) {
+      this.stopStoryListen();
+    }
+    if (this.isRecording() && !this.scrollPaused()) {
+      this.scrollPaused.set(true);
+      this.scrollPauseReason.set('word');
+    }
+
     this.speakText(clean);
     this.loadingWord.set(clean);
 
@@ -245,7 +307,8 @@ export class ReadingCoachComponent implements OnDestroy {
   }
 
   // --- Story Comprehension Quiz ---
-  openComprehensionQuiz(): void {
+  openComprehensionQuiz(fresh = false): void {
+    this.stopStoryListen();
     this.resetQuiz();
     this.loadingQuiz.set(true);
     this.errorMessage.set(null);
@@ -254,7 +317,8 @@ export class ReadingCoachComponent implements OnDestroy {
       .getComprehensionQuiz(
         this.passageTitle(),
         this.passageText(),
-        this.activeStudent().gradeLevel
+        this.activeStudent().gradeLevel,
+        fresh
       )
       .subscribe({
         next: (res) => {
@@ -351,6 +415,8 @@ export class ReadingCoachComponent implements OnDestroy {
       const scan$ = await this.readingService.scanBookPage(file);
       scan$.subscribe({
         next: (ocr) => {
+          this.stopStoryListen();
+          this.stopTeleprompterScroll();
           this.isScanningPage.set(false);
           this.selectedPassageId.set('custom-scan');
           this.passageTitle.set(ocr.title || 'Scanned Book Page');
@@ -363,6 +429,8 @@ export class ReadingCoachComponent implements OnDestroy {
           this.clearRecording();
         },
         error: (err) => {
+          this.stopStoryListen();
+          this.stopTeleprompterScroll();
           this.isScanningPage.set(false);
           this.errorMessage.set(
             err?.error?.error ||
@@ -421,16 +489,22 @@ export class ReadingCoachComponent implements OnDestroy {
         this.stopMediaTracks();
       };
 
+      this.stopStoryListen();
       this.mediaRecorder.start(250);
       this.recordingStartedAt = Date.now();
       this.recordingSeconds.set(0);
       this.isRecording.set(true);
+      this.scrollPaused.set(false);
+      this.scrollPauseReason.set(null);
+      this.attachManualScrollListeners();
+      this.startTeleprompterScroll();
 
       this.timerHandle = setInterval(() => {
         const elapsed = Math.floor((Date.now() - this.recordingStartedAt) / 1000);
         this.recordingSeconds.set(elapsed);
       }, 250);
     } catch {
+      this.stopTeleprompterScroll();
       this.cleanupRecorder();
       this.errorMessage.set(
         'Microphone permission was denied. Please allow microphone access in your browser to read aloud!'
@@ -440,6 +514,8 @@ export class ReadingCoachComponent implements OnDestroy {
 
   private stopRecording(): void {
     this.isRecording.set(false);
+    this.stopTeleprompterScroll();
+    this.detachManualScrollListeners();
     if (this.timerHandle) {
       clearInterval(this.timerHandle);
       this.timerHandle = null;
@@ -482,6 +558,18 @@ export class ReadingCoachComponent implements OnDestroy {
         next: (result) => {
           this.isEvaluating.set(false);
           this.evaluation.set(result);
+          const curTitle = this.passageTitle().trim().toLowerCase();
+          this.passages.update((list) =>
+            list.map((p) =>
+              p.title.trim().toLowerCase() === curTitle
+                ? {
+                    ...p,
+                    readCount: (p.readCount || 0) + 1,
+                    bestAccuracyPct: Math.max(p.bestAccuracyPct || 0, Math.round(result.accuracyPct)),
+                  }
+                : p
+            )
+          );
           if (result.student) {
             this.dashboardService.syncStudentProfile(result.student);
           }
@@ -507,6 +595,178 @@ export class ReadingCoachComponent implements OnDestroy {
     this.recordedBlob.set(null);
     this.recordingSeconds.set(0);
     this.revokeAudioUrl();
+  }
+
+  // --- Read-Along Sentence-Synced Auto-Scroll & Teleprompter Controls ---
+  toggleStoryListen(): void {
+    if (this.isListeningStory()) {
+      this.stopStoryListen();
+      return;
+    }
+    const list = this.sentences();
+    if (list.length === 0) return;
+
+    this.scrollPaused.set(false);
+    this.scrollPauseReason.set(null);
+    this.isListeningStory.set(true);
+    this.attachManualScrollListeners();
+
+    const startIdx = this.rulerEnabled() ? Math.min(this.activeSentenceIndex(), list.length - 1) : 0;
+    const token = ++this.listenToken;
+    this.playSentenceAt(startIdx, token);
+  }
+
+  stopStoryListen(): void {
+    this.listenToken++;
+    if (this.isListeningStory()) {
+      this.isListeningStory.set(false);
+      this.listeningSentenceIndex.set(-1);
+      this.voiceService.stop();
+    }
+    if (!this.isRecording()) {
+      this.detachManualScrollListeners();
+    }
+  }
+
+  private playSentenceAt(idx: number, token: number): void {
+    const list = this.sentences();
+    if (token !== this.listenToken || !this.isListeningStory()) return;
+    if (idx >= list.length) {
+      this.stopStoryListen();
+      return;
+    }
+
+    this.listeningSentenceIndex.set(idx);
+    if (this.rulerEnabled()) {
+      this.activeSentenceIndex.set(idx);
+    }
+
+    if (!this.scrollPaused()) {
+      this.scrollSentenceIntoView(idx);
+    }
+
+    this.voiceService.speak(
+      list[idx],
+      () => {
+        if (token !== this.listenToken || !this.isListeningStory()) return;
+        this.playSentenceAt(idx + 1, token);
+      },
+      { style: 'teacher' }
+    );
+  }
+
+  private scrollSentenceIntoView(idx: number): void {
+    if (typeof document === 'undefined') return;
+    const el = document.querySelector(`[data-sentence-index="${idx}"]`) as HTMLElement | null;
+    if (!el) return;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+  }
+
+  toggleScrollPause(): void {
+    const nextPaused = !this.scrollPaused();
+    this.scrollPaused.set(nextPaused);
+    this.scrollPauseReason.set(nextPaused ? 'button' : null);
+
+    if (!nextPaused) {
+      this.scrollLastTs = 0;
+      if (this.isListeningStory() && this.listeningSentenceIndex() >= 0) {
+        this.scrollSentenceIntoView(this.listeningSentenceIndex());
+      }
+    }
+  }
+
+  toggleScrollPace(): void {
+    this.scrollPace.update((p) => (p === 'normal' ? 'slow' : 'normal'));
+  }
+
+  private startTeleprompterScroll(): void {
+    this.stopTeleprompterScroll();
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const bookEl = document.querySelector('.book-page-box') as HTMLElement | null;
+    if (bookEl) {
+      bookEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    this.scrollDelayTimer = setTimeout(() => {
+      this.scrollDelayTimer = null;
+      if (!this.isRecording()) return;
+      this.scrollLastTs = 0;
+      this.scrollAccum = 0;
+      const tick = (ts: number): void => {
+        if (!this.isRecording()) {
+          this.scrollRafId = null;
+          return;
+        }
+        if (this.scrollPaused()) {
+          this.scrollLastTs = 0;
+          this.scrollRafId = window.requestAnimationFrame(tick);
+          return;
+        }
+        const box = document.querySelector('.book-page-box') as HTMLElement | null;
+        if (box) {
+          const rect = box.getBoundingClientRect();
+          const clearanceBottom = window.innerWidth < 1120 ? 155 : 105;
+          if (rect.bottom > window.innerHeight - clearanceBottom) {
+            if (this.scrollLastTs > 0) {
+              const dtSec = Math.min(0.1, (ts - this.scrollLastTs) / 1000);
+              const pxPerSec = this.getTeleprompterPxPerSec();
+              this.scrollAccum += pxPerSec * dtSec;
+              if (this.scrollAccum >= 1) {
+                const movePx = Math.floor(this.scrollAccum);
+                this.scrollAccum -= movePx;
+                window.scrollBy({ top: movePx, behavior: 'auto' });
+              }
+            }
+            this.scrollLastTs = ts;
+          }
+        }
+        this.scrollRafId = window.requestAnimationFrame(tick);
+      };
+      this.scrollRafId = window.requestAnimationFrame(tick);
+    }, 1200);
+  }
+
+  private getTeleprompterPxPerSec(): number {
+    const grade = this.activeStudent().gradeLevel ?? 3;
+    const isSlow = this.scrollPace() === 'slow';
+    if (grade <= 1) return isSlow ? 9 : 14;
+    if (grade <= 3) return isSlow ? 13 : 20;
+    return isSlow ? 17 : 26;
+  }
+
+  private stopTeleprompterScroll(): void {
+    if (this.scrollDelayTimer) {
+      clearTimeout(this.scrollDelayTimer);
+      this.scrollDelayTimer = null;
+    }
+    if (this.scrollRafId !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(this.scrollRafId);
+      this.scrollRafId = null;
+    }
+    this.scrollLastTs = 0;
+    this.scrollAccum = 0;
+  }
+
+  private attachManualScrollListeners(): void {
+    if (this.manualScrollAttached || typeof window === 'undefined') return;
+    window.addEventListener('wheel', this.handleManualScroll, { passive: true });
+    window.addEventListener('touchmove', this.handleManualScroll, { passive: true });
+    this.manualScrollAttached = true;
+  }
+
+  private detachManualScrollListeners(): void {
+    if (!this.manualScrollAttached || typeof window === 'undefined') return;
+    window.removeEventListener('wheel', this.handleManualScroll);
+    window.removeEventListener('touchmove', this.handleManualScroll);
+    this.manualScrollAttached = false;
   }
 
   speakText(text: string): void {

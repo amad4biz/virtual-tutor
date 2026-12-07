@@ -3,7 +3,7 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .empty-state {
@@ -55,13 +55,13 @@
 }
 
 .stage-tab {
-  min-height: 54px;
+  min-height: 48px;
   border-radius: 14px;
   border: 2px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
   font-family: var(--font-display);
-  font-size: clamp(1rem, 0.94rem + 0.3vw, 1.15rem);
+  font-size: clamp(0.96rem, 0.92rem + 0.25vw, 1.1rem);
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -78,7 +78,8 @@
 .chalkboard-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
+  padding: 16px 18px;
   background: linear-gradient(180deg, #fffdf7 0%, #ffffff 100%);
   border-color: #93c5fd;
 }
@@ -120,19 +121,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
-  padding: clamp(22px, 3.5vw, 34px);
+  gap: 12px;
+  padding: clamp(14px, 2vw, 22px);
   border-radius: var(--radius-lg);
   background: linear-gradient(135deg, #1e3a5f 0%, #0f2942 100%);
-  border: 6px solid #b45309;
+  border: 5px solid #b45309;
   box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.25);
   color: #ffffff;
   text-align: center;
 }
 
 .chalk-owl {
-  width: 96px;
-  height: 96px;
+  width: 74px;
+  height: 74px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.94);
   border: 4px solid #fcd34d;
@@ -221,7 +222,8 @@
 .practice-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
+  padding: 16px 18px;
 }
 
 .practice-top {
@@ -251,32 +253,32 @@
 
 .visual-model {
   margin: 0;
-  padding: 18px;
+  padding: 12px 14px;
   background: #fffbeb;
   border: 2px dashed #f59e0b;
   border-radius: var(--radius-md);
   font-family: 'Courier New', monospace;
-  font-size: 1.12rem;
+  font-size: 1.06rem;
   font-weight: 700;
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--ink);
-  line-height: 1.65;
+  line-height: 1.55;
 }
 
 .choices-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
 .choice-btn {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  min-height: 60px;
-  padding: 14px 16px;
+  min-height: 54px;
+  padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 2px solid var(--border-strong);
   border-bottom-width: 4px;
@@ -497,6 +499,19 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 6px;
+}
+
+@media (max-width: 479px) {
+  .stage-tab {
+    font-size: 0.84rem;
+    padding: 8px 6px;
+    line-height: 1.2;
+  }
+
+  .chalkboard-card,
+  .practice-card {
+    padding: 12px;
+  }
 }
 
 @media (min-width: 640px) {

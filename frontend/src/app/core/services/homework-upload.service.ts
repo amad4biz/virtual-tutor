@@ -126,6 +126,32 @@ export class HomeworkUploadService {
       .pipe(tap((session) => this.setActiveSession(session)));
   }
 
+  loadFreshProblems(
+    studentId: number,
+    conceptTag: string,
+    gradeLevel: number
+  ): Observable<{
+    sessionId: number | null;
+    conceptTag: string;
+    twinProblem: HomeworkAnalysisResponse['twinProblem'];
+    practiceProblems: NonNullable<HomeworkAnalysisResponse['practiceProblems']>;
+    socraticHints: HomeworkAnalysisResponse['socraticHints'];
+    isFreshSet: boolean;
+  }> {
+    return this.http.post<{
+      sessionId: number | null;
+      conceptTag: string;
+      twinProblem: HomeworkAnalysisResponse['twinProblem'];
+      practiceProblems: NonNullable<HomeworkAnalysisResponse['practiceProblems']>;
+      socraticHints: HomeworkAnalysisResponse['socraticHints'];
+      isFreshSet: boolean;
+    }>('/api/homework/fresh-problems', {
+      studentId,
+      conceptTag,
+      gradeLevel,
+    });
+  }
+
   getCachedConcepts(gradeLevel?: number): Observable<ConceptSummaryItem[]> {
     const query =
       gradeLevel !== undefined && gradeLevel !== null

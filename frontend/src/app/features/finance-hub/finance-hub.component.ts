@@ -14,6 +14,7 @@ import { FinanceService } from '../../core/services/finance.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
 import { ExplainerSlideVisualComponent } from '../../shared/explainer-slide-visual/explainer-slide-visual.component';
+import { MoneyWorkspaceComponent } from '../../shared/money-workspace/money-workspace.component';
 import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component';
 import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/prize-tracker-banner.component';
 
@@ -31,6 +32,7 @@ interface SavingsGoalPreset {
     FormsModule,
     OwlMascotComponent,
     ExplainerSlideVisualComponent,
+    MoneyWorkspaceComponent,
     PrizeTrackerBannerComponent,
   ],
   templateUrl: './finance-hub.component.html',
@@ -84,9 +86,11 @@ export class FinanceHubComponent implements OnInit, OnDestroy {
   readonly isAnswered = signal<boolean>(false);
   readonly isCorrect = signal<boolean>(false);
   readonly showHint = signal<boolean>(false);
+  readonly showMoneyHelper = signal<boolean>(false);
   readonly scoreCorrect = signal<number>(0);
   readonly lessonFinished = signal<boolean>(false);
   readonly savingCompletion = signal<boolean>(false);
+  readonly loadingFreshScenarios = signal<boolean>(false);
   readonly starsEarned = signal<number | null>(null);
   readonly newlyUnlockedBadges = signal<BadgeSummary[]>([]);
 
@@ -207,6 +211,7 @@ export class FinanceHubComponent implements OnInit, OnDestroy {
     this.isAnswered.set(false);
     this.isCorrect.set(false);
     this.showHint.set(false);
+    this.showMoneyHelper.set(false);
     this.scoreCorrect.set(0);
     this.lessonFinished.set(false);
     this.starsEarned.set(null);
@@ -215,7 +220,12 @@ export class FinanceHubComponent implements OnInit, OnDestroy {
 
   closeLesson(): void {
     this.stopLessonAudio();
+    this.showMoneyHelper.set(false);
     this.activeLesson.set(null);
+  }
+
+  toggleMoneyHelper(): void {
+    this.showMoneyHelper.update((v) => !v);
   }
 
   setLessonStage(stage: 'learn' | 'practice'): void {
@@ -323,6 +333,38 @@ export class FinanceHubComponent implements OnInit, OnDestroy {
     this.isCorrect.set(false);
     this.showHint.set(false);
     this.voiceService.stop();
+  }
+
+  loadFreshScenarios(): void {
+    const lesson = this.activeLesson();
+    if (!lesson || this.loadingFreshScenarios()) return;
+
+    this.loadingFreshScenarios.set(true);
+    this.voiceService.stop();
+
+    this.financeService.getFreshScenarios(this.activeStudent().id, lesson.slug).subscribe({
+      next: (res) => {
+        this.loadingFreshScenarios.set(false);
+        this.activeLesson.set({
+          ...lesson,
+          scenarios: res.scenarios,
+          isFreshSet: true,
+        });
+        this.lessonStage.set('practice');
+        this.currentScenarioIndex.set(0);
+        this.selectedChoice.set(null);
+        this.isAnswered.set(false);
+        this.isCorrect.set(false);
+        this.showHint.set(false);
+        this.scoreCorrect.set(0);
+        this.lessonFinished.set(false);
+        this.starsEarned.set(null);
+        this.newlyUnlockedBadges.set([]);
+      },
+      error: () => {
+        this.loadingFreshScenarios.set(false);
+      },
+    });
   }
 
   private finishLesson(lesson: FinanceLesson): void {

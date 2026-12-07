@@ -305,35 +305,42 @@ export async function defineWordForChild({ word, contextSentence = '', gradeLeve
  * Checks MySQL reading_passages first (covers all 28 curated + family AI stories),
  * then uses curated map or Gemini 3.5 Flash Lite for scanned book pages.
  */
-export async function generateComprehensionQuiz({ passageTitle = '', passageText = '', gradeLevel = 3 }) {
-  try {
-    const [rows] = await pool.query(
-      'SELECT comprehension_json FROM reading_passages WHERE title = ? AND comprehension_json IS NOT NULL LIMIT 1',
-      [passageTitle]
-    );
-    if (rows.length > 0 && rows[0].comprehension_json) {
-      const stored =
-        typeof rows[0].comprehension_json === 'string'
-          ? JSON.parse(rows[0].comprehension_json)
-          : rows[0].comprehension_json;
-      if (Array.isArray(stored) && stored.length > 0) {
-        return {
-          passageTitle,
-          questions: stored.slice(0, 2),
-          source: 'database',
-        };
+export async function generateComprehensionQuiz({
+  passageTitle = '',
+  passageText = '',
+  gradeLevel = 3,
+  fresh = false,
+}) {
+  if (!fresh) {
+    try {
+      const [rows] = await pool.query(
+        'SELECT comprehension_json FROM reading_passages WHERE title = ? AND comprehension_json IS NOT NULL LIMIT 1',
+        [passageTitle]
+      );
+      if (rows.length > 0 && rows[0].comprehension_json) {
+        const stored =
+          typeof rows[0].comprehension_json === 'string'
+            ? JSON.parse(rows[0].comprehension_json)
+            : rows[0].comprehension_json;
+        if (Array.isArray(stored) && stored.length > 0) {
+          return {
+            passageTitle,
+            questions: stored.slice(0, 2),
+            source: 'database',
+          };
+        }
       }
+    } catch {
+      // Fall through to in-memory curated map or Gemini
     }
-  } catch {
-    // Fall through to in-memory curated map or Gemini
-  }
 
-  if (STARTER_COMPREHENSION_QUIZZES[passageTitle]) {
-    return {
-      passageTitle,
-      questions: STARTER_COMPREHENSION_QUIZZES[passageTitle],
-      source: 'curated',
-    };
+    if (STARTER_COMPREHENSION_QUIZZES[passageTitle]) {
+      return {
+        passageTitle,
+        questions: STARTER_COMPREHENSION_QUIZZES[passageTitle],
+        source: 'curated',
+      };
+    }
   }
 
   const ai = getOptionalAiClient();
@@ -343,7 +350,7 @@ export async function generateComprehensionQuiz({ passageTitle = '', passageText
       const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const response = await ai.models.generateContent({
         model,
-        contents: `Create 2 fun, encouraging reading comprehension multiple-choice questions for a ${gradeLabel} student based ONLY on this passage titled "${passageTitle}":\n"""\n${passageText}\n"""`,
+        contents: `Create 2 ${fresh ? 'brand-new, creative, different-angle' : 'fun, encouraging'} reading comprehension multiple-choice questions for a ${gradeLabel} student based ONLY on this passage titled "${passageTitle}":\n"""\n${passageText}\n"""`,
         config: {
           systemInstruction:
             'You are Professor Owl, an elementary reading specialist. Write 2 short multiple-choice questions with 4 clear choices each.',
@@ -367,7 +374,7 @@ export async function generateComprehensionQuiz({ passageTitle = '', passageText
             },
             required: ['questions'],
           },
-          temperature: 0.3,
+          temperature: fresh ? 0.75 : 0.3,
         },
       });
       const parsed = JSON.parse(response.text);

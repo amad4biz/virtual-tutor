@@ -1,0 +1,309 @@
+<section class="money-workspace card">
+  <div class="workspace-head">
+    <div>
+      <h3>{{ activeToolMeta().title }}</h3>
+      <p class="muted">{{ activeToolMeta().guide }}</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-outline btn-tool"
+      (click)="showToolSwitcher.set(!showToolSwitcher())"
+    >
+      🔄 {{ showToolSwitcher() ? 'Hide Tools' : 'Switch Tool' }}
+    </button>
+  </div>
+
+  <!-- Optional Tool Switcher (Collapsed by default to keep screen calm) -->
+  @if (showToolSwitcher()) {
+    <div class="tool-tabs" role="tablist" aria-label="Switch Money Helper Tool">
+      <button
+        type="button"
+        role="tab"
+        class="tool-tab"
+        [class.active]="activeTab() === 'coins'"
+        (click)="selectTab('coins')"
+      >
+        🪙 Coin &amp; Bill Counter
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tool-tab"
+        [class.active]="activeTab() === 'calculator'"
+        (click)="selectTab('calculator')"
+      >
+        🧮 Money Calculator
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tool-tab"
+        [class.active]="activeTab() === 'scratchpad'"
+        (click)="selectTab('scratchpad')"
+      >
+        ✏️ Scratchpad
+      </button>
+    </div>
+  }
+
+  <!-- ====================================================================== -->
+  <!-- TOOL A: INTERACTIVE COIN & BILL COUNTER                                -->
+  <!-- ====================================================================== -->
+  @if (activeTab() === 'coins') {
+    <div class="tool-body">
+      <div class="denom-tray" role="group" aria-label="Tap a coin or bill to add">
+        @for (d of denominations; track d.cents) {
+          <button
+            type="button"
+            class="denom-btn"
+            [ngClass]="'denom-' + d.kind"
+            (click)="addMoney(d)"
+          >
+            <strong>+ {{ d.label }}</strong>
+            <small>{{ d.name }}</small>
+          </button>
+        }
+      </div>
+
+      <!-- Visual Coin Mat -->
+      <div class="coin-mat">
+        <div class="mat-head">
+          <span class="mat-title">Counting Mat (tap any coin to remove)</span>
+          <div class="mat-actions">
+            <button
+              type="button"
+              class="btn btn-outline btn-tool"
+              [disabled]="placedMoney().length === 0"
+              (click)="undoLastMoney()"
+            >
+              ↩️ Undo
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline btn-tool"
+              [disabled]="placedMoney().length === 0"
+              (click)="clearMoneyMat()"
+            >
+              🗑️ Clear
+            </button>
+          </div>
+        </div>
+
+        @if (placedMoney().length === 0) {
+          <div class="mat-empty">Tap coins or bills above to place them here!</div>
+        } @else {
+          <div class="mat-items">
+            @for (item of placedMoney(); track item.id) {
+              <button
+                type="button"
+                class="placed-token"
+                [ngClass]="'token-' + item.kind"
+                [attr.aria-label]="'Remove ' + item.label"
+                (click)="removeMoneyItem(item.id)"
+              >
+                {{ item.label }}
+              </button>
+            }
+          </div>
+        }
+
+        <div class="live-equation">
+          <span>{{ coinEquationText() }}</span>
+          <strong class="total-badge">Total: {{ formatCents(totalCents()) }}</strong>
+        </div>
+      </div>
+
+      <!-- Optional Target Price / Change Helper -->
+      <div class="target-box">
+        <div class="target-top">
+          <span class="target-label">🎯 Compare to a Price or Goal (optional):</span>
+          <div class="target-presets">
+            @for (p of targetPresets; track p.cents) {
+              <button
+                type="button"
+                class="preset-chip"
+                [class.selected]="targetCents() === p.cents"
+                (click)="setTargetPreset(p.cents)"
+              >
+                {{ p.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <form class="target-custom-row" (ngSubmit)="applyCustomTarget()">
+          <input
+            type="text"
+            name="targetPrice"
+            class="input-control target-input"
+            placeholder="Or type price (e.g., 30¢ or $1.50)"
+            [ngModel]="customTargetInput()"
+            (ngModelChange)="customTargetInput.set($event)"
+          />
+          <button type="submit" class="btn btn-outline btn-tool">Set Price</button>
+          @if (targetCents() !== null) {
+            <button type="button" class="btn btn-outline btn-tool" (click)="clearTarget()">
+              ✖️ Clear
+            </button>
+          }
+        </form>
+
+        @if (targetComparison(); as cmp) {
+          <div
+            class="target-result"
+            [class.result-exact]="cmp.status === 'exact'"
+            [class.result-short]="cmp.status === 'short'"
+            [class.result-over]="cmp.status === 'over'"
+          >
+            {{ cmp.message }}
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ====================================================================== -->
+  <!-- TOOL B: KID STEP-BY-STEP MONEY CALCULATOR                              -->
+  <!-- ====================================================================== -->
+  @if (activeTab() === 'calculator') {
+    <div class="tool-body calc-layout">
+      <div class="calc-shell">
+        <div class="calc-screen">
+          <div class="calc-expr">{{ calcExpressionLine() || 'Ready to calculate!' }}</div>
+          <div class="calc-main-val">{{ calcDisplay() }}</div>
+        </div>
+
+        @if (calcError()) {
+          <div class="alert alert-error">{{ calcError() }}</div>
+        }
+
+        <!-- Benchmark Discount / Interest Helpers -->
+        <div class="calc-bench-row">
+          <button type="button" class="calc-bench-btn" (click)="applyBenchmarkPercent(10)">
+            ✨ Find 10%
+          </button>
+          <button type="button" class="calc-bench-btn" (click)="applyBenchmarkPercent(25)">
+            ✨ Find 25%
+          </button>
+        </div>
+
+        <div class="calc-grid">
+          <button type="button" class="calc-key key-util" (click)="calcClear()">C</button>
+          <button type="button" class="calc-key key-util" (click)="calcBackspace()">⌫</button>
+          <button type="button" class="calc-key key-op" (click)="pressOperator('/')">÷</button>
+          <button type="button" class="calc-key key-op" (click)="pressOperator('*')">×</button>
+
+          <button type="button" class="calc-key" (click)="pressDigit('7')">7</button>
+          <button type="button" class="calc-key" (click)="pressDigit('8')">8</button>
+          <button type="button" class="calc-key" (click)="pressDigit('9')">9</button>
+          <button type="button" class="calc-key key-op" (click)="pressOperator('-')">−</button>
+
+          <button type="button" class="calc-key" (click)="pressDigit('4')">4</button>
+          <button type="button" class="calc-key" (click)="pressDigit('5')">5</button>
+          <button type="button" class="calc-key" (click)="pressDigit('6')">6</button>
+          <button type="button" class="calc-key key-op" (click)="pressOperator('+')">+</button>
+
+          <button type="button" class="calc-key" (click)="pressDigit('1')">1</button>
+          <button type="button" class="calc-key" (click)="pressDigit('2')">2</button>
+          <button type="button" class="calc-key" (click)="pressDigit('3')">3</button>
+          <button type="button" class="calc-key key-eq" (click)="pressEquals()">=</button>
+
+          <button type="button" class="calc-key key-zero" (click)="pressDigit('0')">0</button>
+          <button type="button" class="calc-key" (click)="pressDecimal()">.</button>
+        </div>
+      </div>
+
+      <!-- Visible Step Tape (Great for 2-Step Revenue -> Profit or Sale Price problems!) -->
+      <div class="calc-tape">
+        <div class="tape-head">
+          <strong>📝 My Steps (Last 3)</strong>
+          @if (calcHistory().length > 0) {
+            <button type="button" class="btn btn-outline btn-tool" (click)="clearCalcHistory()">
+              Clear
+            </button>
+          }
+        </div>
+
+        @if (calcHistory().length === 0) {
+          <p class="muted tape-empty">
+            Your solved steps will appear here so you never forget Step 1 in multi-step money problems!
+          </p>
+        } @else {
+          <div class="tape-list">
+            @for (step of calcHistory(); track $index) {
+              <button
+                type="button"
+                class="tape-row"
+                title="Tap to reuse this result"
+                (click)="useHistoryValue(step.numericValue)"
+              >
+                <span class="tape-expr">{{ step.expression }} =</span>
+                <strong class="tape-res">{{ step.result }}</strong>
+              </button>
+            }
+          </div>
+          <small class="muted">💡 Tap any saved step to reuse its answer!</small>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ====================================================================== -->
+  <!-- TOOL C: MONEY SCRATCHPAD                                               -->
+  <!-- ====================================================================== -->
+  @if (activeTab() === 'scratchpad') {
+    <div class="tool-body">
+      <div class="canvas-toolbar">
+        <div class="color-swatches">
+          @for (c of markerColors; track c.hex) {
+            <button
+              type="button"
+              class="marker-dot"
+              [style.background]="c.hex"
+              [class.selected]="!eraserMode() && selectedColor() === c.hex"
+              [attr.aria-label]="c.name + ' marker'"
+              (click)="pickColor(c.hex)"
+            ></button>
+          }
+        </div>
+        <div class="canvas-actions">
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [class.active-eraser]="eraserMode()"
+            (click)="toggleEraser()"
+          >
+            🧽 Eraser
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [disabled]="strokeCount() === 0"
+            (click)="undoStroke()"
+          >
+            ↩️ Undo
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-tool"
+            [disabled]="strokeCount() === 0"
+            (click)="clearCanvas()"
+          >
+            🗑️ Clear
+          </button>
+        </div>
+      </div>
+
+      <canvas
+        #moneyCanvas
+        class="scratch-canvas"
+        width="680"
+        height="280"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp()"
+        (pointercancel)="onPointerUp()"
+      ></canvas>
+    </div>
+  }
+</section>

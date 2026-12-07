@@ -1,18 +1,24 @@
 <section class="reading-page">
   <app-prize-tracker-banner [compact]="true" />
 
-  <!-- Hero Header -->
-  <div class="card reading-hero">
-    <div class="hero-left">
-      <span class="badge badge-teal">📖 Interactive Reading Coach</span>
-      <h1>Read Aloud with Professor Owl, {{ activeStudent().name }}!</h1>
-      <p class="hero-sub">
-        Pick a story or scan any page from your favorite book. Tap any tricky word for its meaning,
-        turn on the Reading Ruler, and take the Story Quiz!
-      </p>
+  <!-- Slim Single-Row Reading Top Bar -->
+  <div class="card reading-topbar">
+    <div class="topbar-left">
+      <span class="badge badge-teal">📖 Reading Coach</span>
+      <h1 class="topbar-title">Read Aloud, {{ activeStudent().name }}!</h1>
     </div>
 
-    <div class="hero-right">
+    <div class="topbar-actions">
+      <button
+        type="button"
+        class="btn btn-outline"
+        [class.active-toggle]="showStoryMaker()"
+        [disabled]="isRecording()"
+        (click)="showStoryMaker.set(!showStoryMaker())"
+      >
+        {{ showStoryMaker() ? '✖️ Hide Topics' : '✨ New AI Story' }}
+      </button>
+
       <input
         #bookPageInput
         type="file"
@@ -23,14 +29,14 @@
       />
       <button
         type="button"
-        class="btn btn-gold btn-lg"
+        class="btn btn-gold"
         [disabled]="isScanningPage() || isRecording()"
         (click)="bookPageInput.click()"
       >
         @if (isScanningPage()) {
-          <span>✨ Scanning Book Page...</span>
+          <span>✨ Scanning...</span>
         } @else {
-          <span>📸 Scan a Book Page</span>
+          <span>📸 Scan Book Page</span>
         }
       </button>
     </div>
@@ -48,7 +54,7 @@
     <div class="passage-controls">
       <div class="picker-col">
         <label class="field-label" for="passageSelect">
-          Choose a {{ gradeLabel(activeStudent().gradeLevel) }} Story ({{ passages().length }} at your level)
+          Choose a {{ gradeLabel(activeStudent().gradeLevel) }} Story ({{ unreadCount() }} unread • {{ passages().length }} total)
         </label>
         <select
           id="passageSelect"
@@ -61,7 +67,7 @@
           }
           @for (p of passages(); track p.id) {
             <option [value]="p.id">
-              {{ p.isCustomAi ? '✨ My Story' : (p.theme || 'Story') }} — {{ p.title }}
+              {{ (p.readCount || 0) > 0 ? '✅ Read • ' : '✨ New • ' }}{{ p.isCustomAi ? 'My Story' : (p.theme || 'Story') }} — {{ p.title }}
             </option>
           }
         </select>
@@ -70,58 +76,77 @@
       <div class="helper-buttons">
         <button
           type="button"
-          class="btn btn-gold"
+          class="btn btn-gold btn-tool"
           [disabled]="isRecording()"
           (click)="openReadingWarmup()"
         >
-          🎓 Teach Me Hard Words
+          🎓 Hard Words
         </button>
         <button
           type="button"
-          class="btn btn-outline"
+          class="btn btn-outline btn-tool"
           [class.active-toggle]="rulerEnabled()"
           (click)="toggleRuler()"
         >
-          📏 {{ rulerEnabled() ? 'Ruler On' : 'Reading Ruler' }}
+          📏 {{ rulerEnabled() ? 'Ruler On' : 'Ruler' }}
         </button>
         <button
           type="button"
-          class="btn btn-outline"
+          class="btn btn-outline btn-tool"
           (click)="largeTextMode.set(!largeTextMode())"
         >
-          {{ largeTextMode() ? 'Aa Normal' : 'Aa Bigger' }}
+          {{ largeTextMode() ? 'Aa Normal' : 'Aa+' }}
         </button>
-        <button type="button" class="btn btn-outline" (click)="speakText(passageText())">
-          🔊 Listen First
+        <button
+          type="button"
+          class="btn btn-outline btn-tool"
+          [class.active-toggle]="isListeningStory()"
+          [disabled]="isRecording()"
+          (click)="toggleStoryListen()"
+        >
+          {{ isListeningStory() ? '⏹️ Stop' : '🔊 Listen' }}
         </button>
       </div>
     </div>
 
-    <!-- Infinite AI Story Maker Bar -->
-    <div class="story-maker-bar">
-      <div class="story-maker-head">
-        <span class="maker-title">✨ Want a brand-new {{ gradeLabel(activeStudent().gradeLevel) }} story? Tap a topic:</span>
+    <!-- Collapsible Infinite AI Story Maker Drawer -->
+    @if (showStoryMaker() || generatingTopic()) {
+      <div class="story-maker-bar">
+        <div class="story-maker-head">
+          <span class="maker-title">✨ Pick a topic for a brand-new {{ gradeLabel(activeStudent().gradeLevel) }} story:</span>
+        </div>
+        <div class="topic-chips">
+          @for (t of storyTopics; track t.label) {
+            <button
+              type="button"
+              class="topic-chip"
+              [disabled]="generatingTopic() !== null || isRecording()"
+              (click)="createAiStory(t.label)"
+            >
+              @if (generatingTopic() === t.label) {
+                <span>⏳ Writing...</span>
+              } @else {
+                <span>{{ t.emoji }} {{ t.label }}</span>
+              }
+            </button>
+          }
+        </div>
       </div>
-      <div class="topic-chips">
-        @for (t of storyTopics; track t.label) {
-          <button
-            type="button"
-            class="topic-chip"
-            [disabled]="generatingTopic() !== null || isRecording()"
-            (click)="createAiStory(t.label)"
-          >
-            @if (generatingTopic() === t.label) {
-              <span>⏳ Writing...</span>
-            } @else {
-              <span>{{ t.emoji }} {{ t.label }}</span>
-            }
-          </button>
-        }
+    }
+
+    @if (storyCreatorNote() && !showStoryMaker()) {
+      <div class="story-note-pill">
+        <span>{{ storyCreatorNote() }}</span>
+        <button
+          type="button"
+          class="note-dismiss-btn"
+          aria-label="Dismiss note"
+          (click)="storyCreatorNote.set(null)"
+        >
+          ✖️
+        </button>
       </div>
-      @if (storyCreatorNote()) {
-        <p class="story-creator-note">{{ storyCreatorNote() }}</p>
-      }
-    </div>
+    }
 
     <div class="book-page-box" [class.large-text]="largeTextMode()">
       <div class="book-head">
@@ -161,8 +186,10 @@
         @for (sentence of sentences(); track $index; let sIdx = $index) {
           <p
             class="book-sentence"
+            [attr.data-sentence-index]="sIdx"
             [class.ruler-focus]="rulerEnabled() && activeSentenceIndex() === sIdx"
             [class.ruler-dim]="rulerEnabled() && activeSentenceIndex() !== sIdx"
+            [class.listening-focus]="isListeningStory() && listeningSentenceIndex() === sIdx"
             (click)="rulerEnabled() && activeSentenceIndex.set(sIdx)"
           >
             @for (word of splitWords(sentence); track $index) {
@@ -281,8 +308,18 @@
   @if (comprehensionQuestions().length > 0) {
     <article class="card quiz-card">
       <div class="quiz-head">
-        <span class="badge badge-gold">🧠 Story Detective Check-In</span>
-        <h2>Did You Understand “{{ passageTitle() }}”?</h2>
+        <div>
+          <span class="badge badge-gold">🧠 Story Detective Check-In</span>
+          <h2>Did You Understand “{{ passageTitle() }}”?</h2>
+        </div>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [disabled]="loadingQuiz()"
+          (click)="openComprehensionQuiz(true)"
+        >
+          {{ loadingQuiz() ? 'Generating...' : '🎲 Fresh Quiz Questions' }}
+        </button>
       </div>
 
       <div class="quiz-questions">
@@ -432,6 +469,74 @@
           </div>
         }
       </div>
+
+      <!-- Next Unread / Fresh Story Actions -->
+      <div class="next-story-actions">
+        @if (nextUnreadPassage(); as nextStory) {
+          <button type="button" class="btn btn-primary btn-lg" (click)="openNextUnreadStory()">
+            📖 Next Unread Story: {{ nextStory.title }}
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn-teal btn-lg"
+          [disabled]="generatingTopic() !== null"
+          (click)="generateRandomFreshStory()"
+        >
+          {{ generatingTopic() ? '✨ Writing Brand-New Story...' : '✨ Make a Brand-New Story' }}
+        </button>
+      </div>
     </article>
+  }
+
+  <!-- Sticky Kid-Controlled Auto-Scroll Dock (Visible during Listen or Read-Aloud) -->
+  @if (isListeningStory() || isRecording()) {
+    <div class="autoscroll-dock" role="region" aria-label="Auto-Scroll Reading Controls">
+      <div class="dock-status">
+        @if (scrollPaused()) {
+          <span class="badge badge-gold">
+            ✋ Scroll Paused
+            @if (scrollPauseReason() === 'manual') {
+              <span>• You scrolled</span>
+            } @else if (scrollPauseReason() === 'word') {
+              <span>• Word lookup</span>
+            }
+          </span>
+        } @else if (isListeningStory()) {
+          <span class="badge badge-teal">
+            🔊 Reading Line {{ listeningSentenceIndex() + 1 }} of {{ sentences().length }}
+          </span>
+        } @else {
+          <span class="badge badge-blue">
+            📜 Auto-Scrolling ({{ formatTimer(recordingSeconds()) }})
+          </span>
+        }
+      </div>
+
+      <div class="dock-actions">
+        <button
+          type="button"
+          class="btn dock-btn"
+          [class.btn-gold]="!scrollPaused()"
+          [class.btn-success]="scrollPaused()"
+          (click)="toggleScrollPause()"
+        >
+          {{ scrollPaused() ? '▶️ Resume Scroll' : '⏸️ Pause Scroll' }}
+        </button>
+
+        @if (isRecording()) {
+          <button type="button" class="btn btn-outline dock-btn" (click)="toggleScrollPace()">
+            {{ scrollPace() === 'slow' ? '🐢 Pace: Slow' : '🐇 Pace: Normal' }}
+          </button>
+          <button type="button" class="btn btn-danger dock-btn" (click)="toggleRecording()">
+            ⏹️ Stop Reading
+          </button>
+        } @else {
+          <button type="button" class="btn btn-danger dock-btn" (click)="stopStoryListen()">
+            ⏹️ Stop Listening
+          </button>
+        }
+      </div>
+    </div>
   }
 </section>

@@ -2,7 +2,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding-bottom: 84px;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
 .app-shell.unauth-shell {
@@ -33,14 +33,15 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   text-decoration: none;
   min-height: 48px;
+  flex-shrink: 0;
 }
 
 .owl-badge {
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   border-radius: 14px;
   background: #eff6ff;
   border: 2px solid #93c5fd;
@@ -52,20 +53,24 @@
 .brand-text {
   display: flex;
   flex-direction: column;
+  white-space: nowrap;
 }
 
 .brand-title {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: 1.18rem;
   font-weight: 700;
   color: var(--ink);
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .brand-subtitle {
-  font-size: 0.78rem;
+  display: none;
+  font-size: 0.74rem;
   font-weight: 800;
   color: var(--primary);
+  white-space: nowrap;
 }
 
 .desktop-nav {
@@ -199,7 +204,7 @@
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 20px 20px 32px;
+  padding: 12px 16px 28px;
   flex: 1;
 }
 
@@ -225,17 +230,22 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
+  min-width: 0;
   min-height: 54px;
+  padding: 4px 2px;
   border-radius: 12px;
   text-decoration: none;
   color: var(--ink-muted);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bottom-tab .tab-icon {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   line-height: 1;
 }
 
@@ -245,7 +255,74 @@
   border: 2px solid #93c5fd;
 }
 
-@media (min-width: 960px) {
+@media (max-width: 599px) {
+  .header-inner {
+    flex-wrap: nowrap;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .brand-text {
+    display: none;
+  }
+
+  .owl-badge {
+    width: 40px;
+    height: 40px;
+  }
+
+  .student-hud {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .student-chip {
+    padding: 4px 10px 4px 5px;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .student-meta small {
+    display: none;
+  }
+
+  .student-meta strong {
+    font-size: 0.88rem;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hud-pill {
+    padding: 4px 8px;
+    font-size: 0.84rem;
+    min-height: 40px;
+  }
+
+  .main-container {
+    padding: 10px 10px 24px;
+  }
+}
+
+@media (max-width: 419px) {
+  .hud-streak {
+    display: none;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1119px) {
+  .header-inner {
+    flex-wrap: nowrap;
+    padding: 10px 16px;
+  }
+
+  .bottom-tab {
+    font-size: 0.78rem;
+  }
+}
+
+@media (min-width: 1120px) {
   .app-shell {
     padding-bottom: 0;
   }
@@ -263,6 +340,12 @@
   }
 
   .main-container {
-    padding: 28px 28px 48px;
+    padding: 14px 24px 32px;
+  }
+}
+
+@media (min-width: 1240px) {
+  .brand-subtitle {
+    display: block;
   }
 }

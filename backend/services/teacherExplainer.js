@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import { validateLessonSlides } from './slideVisualValidator.js';
 
 let cachedClient = null;
 
@@ -15,39 +16,68 @@ function getOptionalAiClient() {
 
 const slideVisualSchema = {
   type: Type.OBJECT,
-  description: 'Visual classroom slide illustration synchronized with this teaching step.',
+  description:
+    'Visual classroom slide illustration strictly synchronized with this teaching step. EVERY number, count, coin value, fraction, and itemEmoji MUST match the step text and narration 1-to-1.',
   properties: {
     type: {
       type: Type.STRING,
       description:
-        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, area_perimeter, balance_scale, money_coins, money_jars, needs_vs_wants, budget_profit, word_chunks',
+        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, place_value, area_perimeter, balance_scale, money_coins, money_jars, needs_vs_wants, budget_profit, word_chunks',
     },
-    rows: { type: Type.INTEGER },
-    cols: { type: Type.INTEGER },
-    highlightMode: { type: Type.STRING },
-    total: { type: Type.INTEGER },
-    groups: { type: Type.INTEGER },
-    stage: { type: Type.STRING },
-    filled: { type: Type.INTEGER },
-    added: { type: Type.INTEGER },
-    start: { type: Type.INTEGER },
-    jump: { type: Type.INTEGER },
-    numeratorA: { type: Type.INTEGER },
-    denominatorA: { type: Type.INTEGER },
-    numeratorB: { type: Type.INTEGER },
-    denominatorB: { type: Type.INTEGER },
-    width: { type: Type.INTEGER },
-    height: { type: Type.INTEGER },
-    mode: { type: Type.STRING },
-    leftExpr: { type: Type.STRING },
-    rightExpr: { type: Type.STRING },
-    action: { type: Type.STRING },
-    saveAmount: { type: Type.INTEGER },
-    spendAmount: { type: Type.INTEGER },
-    shareAmount: { type: Type.INTEGER },
-    chunks: { type: Type.ARRAY, items: { type: Type.STRING } },
-    itemEmoji: { type: Type.STRING },
-    label: { type: Type.STRING },
+    rows: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1..6). Must match rows described in text.' },
+    cols: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1..12). Must match items per row described in text.' },
+    highlightMode: { type: Type.STRING, description: 'For multiplication_array: rows, skip_count, or total' },
+    total: { type: Type.INTEGER, description: 'REQUIRED for division_groups (divisible by groups, 2..48).' },
+    groups: { type: Type.INTEGER, description: 'REQUIRED for division_groups (2..6).' },
+    groupLabel: { type: Type.STRING, description: 'For division_groups: Basket, Bag, Box, or Friend' },
+    stage: { type: Type.STRING, description: 'For division_groups: pile, shared, or check' },
+    filled: { type: Type.INTEGER, description: 'REQUIRED for ten_frame (0..10).' },
+    added: { type: Type.INTEGER, description: 'REQUIRED for ten_frame (0..10 - filled).' },
+    secondEmoji: { type: Type.STRING, description: 'Second emoji for ten_frame added counters' },
+    start: { type: Type.INTEGER, description: 'REQUIRED for number_line starting number' },
+    jumps: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'For number_line: array of jump deltas matching the narration' },
+    min: { type: Type.INTEGER, description: 'For number_line min tick' },
+    max: { type: Type.INTEGER, description: 'For number_line max tick' },
+    tensA: { type: Type.INTEGER, description: 'For place_value: tens count of first number (0..9)' },
+    onesA: { type: Type.INTEGER, description: 'For place_value: ones count of first number (0..15)' },
+    tensB: { type: Type.INTEGER, description: 'For place_value: tens count of second number (0..9)' },
+    onesB: { type: Type.INTEGER, description: 'For place_value: ones count of second number (0..15)' },
+    operator: { type: Type.STRING, description: 'For place_value: + or -' },
+    regroup: { type: Type.BOOLEAN, description: 'For place_value: true when trading 10 ones for 1 ten' },
+    numeratorA: { type: Type.INTEGER, description: 'For fraction_bars top bar numerator' },
+    denominatorA: { type: Type.INTEGER, description: 'For fraction_bars top bar denominator' },
+    numeratorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar numerator' },
+    denominatorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar denominator' },
+    showAlignLine: { type: Type.BOOLEAN, description: 'For fraction_bars alignment guide' },
+    width: { type: Type.INTEGER, description: 'REQUIRED for area_perimeter (2..8)' },
+    height: { type: Type.INTEGER, description: 'REQUIRED for area_perimeter (2..5)' },
+    mode: { type: Type.STRING, description: 'For area_perimeter: area or perimeter' },
+    unit: { type: Type.STRING, description: 'For area_perimeter unit label like m, ft, in, cm' },
+    leftExpr: { type: Type.STRING, description: 'For balance_scale left pan' },
+    rightExpr: { type: Type.STRING, description: 'For balance_scale right pan' },
+    action: { type: Type.STRING, description: 'For balance_scale operation note' },
+    coins: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'REQUIRED for money_coins: coin/bill values in cents (1, 5, 10, 25, 100, 500) whose sum equals the narrated amount!' },
+    highlightUpTo: { type: Type.INTEGER, description: 'For money_coins: how many coins to highlight' },
+    saveAmount: { type: Type.INTEGER, description: 'REQUIRED for money_jars' },
+    spendAmount: { type: Type.INTEGER, description: 'REQUIRED for money_jars' },
+    shareAmount: { type: Type.INTEGER, description: 'REQUIRED for money_jars' },
+    highlightSide: { type: Type.STRING, description: 'For needs_vs_wants: needs, wants, or both' },
+    items: {
+      type: Type.ARRAY,
+      description: 'REQUIRED for budget_profit: labeled bars with exact dollar amounts matching narration',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label: { type: Type.STRING },
+          amount: { type: Type.NUMBER },
+          color: { type: Type.STRING },
+        },
+        required: ['label', 'amount'],
+      },
+    },
+    chunks: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'REQUIRED for word_chunks' },
+    itemEmoji: { type: Type.STRING, description: 'Single emoji matching the exact object named in the slide (e.g. 🧱 for blocks, 🍎 for apples, 🍪 for cookies, ⭐ for stars)' },
+    label: { type: Type.STRING, description: 'Short caption below diagram matching the exact numbers shown' },
   },
   required: ['type', 'label'],
 };
@@ -171,8 +201,8 @@ function buildFallbackLesson({ mode, studentName, topicTitle, contextText = '', 
           stepNumber: 1,
           heading: 'Know What You Have',
           detail: 'Count your coins or dollars carefully before making a choice.',
-          stepNarration: `Hi ${studentName}! Smart money thinkers always count how much they have first—like ten dollars in crisp bills.`,
-          visual: { type: 'money_coins', coins: [100, 100, 100, 100, 100], highlightUpTo: 5, label: 'Step 1: Count every dollar carefully!' },
+          stepNarration: `Hi ${studentName}! Smart money thinkers always count how much they have first—like two crisp five-dollar bills that add up to ten dollars.`,
+          visual: { type: 'money_coins', coins: [500, 500], highlightUpTo: 2, label: 'Step 1: $5 + $5 = $10 total!' },
         },
         {
           stepNumber: 2,
@@ -343,6 +373,7 @@ export async function generateTeacherMiniLesson({
     'You are Professor Owl, a patient, warm, beloved elementary school classroom teacher.',
     'Explain clearly out loud with 3 illustrated teaching slides BEFORE a child attempts a task.',
     'SPEECH RULES: Write teacherVoiceScript and every visualSteps[].stepNarration to sound completely natural when read aloud by ElevenLabs TTS.',
+    'STRICT ILLUSTRATION ACCURACY RULE: Every diagram field in visualSteps[].visual MUST EXACTLY match the numbers, counts, coins, and objects described in heading, detail, stepNarration, and visual.label! Never leave out rows/cols/total/groups/coins/items/itemEmoji: e.g. if you say "two rows of three toy blocks", you MUST output rows: 2, cols: 3, itemEmoji: "🧱" — NEVER omit cols or use a mismatched emoji!',
     'Spell out math symbols in words ("three times four", "twelve divided by three", "one half", "dollars", "equals") and write no markdown or asterisks in spoken scripts.',
     simpler
       ? 'The child asked for an EVEN SIMPLER explanation: use extra-simple everyday words, concrete toys/snacks, and tiny numbers (like 2x3 or 6÷2).'
@@ -373,7 +404,7 @@ Return a joyful teacher mini-lesson with lessonTitle, teacherVoiceScript (55-90 
       },
     });
 
-    const parsed = JSON.parse(response.text);
+    const parsed = validateLessonSlides(JSON.parse(response.text));
     return {
       ...parsed,
       simpler,

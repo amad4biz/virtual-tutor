@@ -21,11 +21,15 @@ export class ReadingService {
   private readonly imageCompressor = inject(HomeworkUploadService);
   private readonly dashboardService = inject(DashboardService);
 
-  getStarterPassages(gradeLevel?: number): Observable<ReadingPassage[]> {
-    const query =
-      gradeLevel !== undefined && gradeLevel !== null
-        ? `?gradeLevel=${encodeURIComponent(String(gradeLevel))}`
-        : '';
+  getStarterPassages(gradeLevel?: number, studentId?: number): Observable<ReadingPassage[]> {
+    const params: string[] = [];
+    if (gradeLevel !== undefined && gradeLevel !== null) {
+      params.push(`gradeLevel=${encodeURIComponent(String(gradeLevel))}`);
+    }
+    if (studentId !== undefined && studentId !== null && studentId > 0) {
+      params.push(`studentId=${encodeURIComponent(String(studentId))}`);
+    }
+    const query = params.length > 0 ? `?${params.join('&')}` : '';
     return this.http
       .get<{ passages: ReadingPassage[] }>(`/api/reading/passages${query}`)
       .pipe(map((res) => res.passages || []));
@@ -87,13 +91,15 @@ export class ReadingService {
   getComprehensionQuiz(
     passageTitle: string,
     passageText: string,
-    gradeLevel: number
+    gradeLevel: number,
+    fresh = false
   ): Observable<ComprehensionQuizResponse> {
     return this.http
       .post<ComprehensionQuizResponse>('/api/reading/comprehension', {
         passageTitle,
         passageText,
         gradeLevel,
+        fresh,
       })
       .pipe(retry({ count: 1, delay: 700 }));
   }

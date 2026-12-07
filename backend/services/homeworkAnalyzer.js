@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import { validateLessonSlides } from './slideVisualValidator.js';
 
 let cachedClient = null;
 
@@ -20,38 +21,65 @@ function getAiClient() {
 const slideVisualSchema = {
   type: Type.OBJECT,
   description:
-    'Optional visual classroom illustration rendered directly on the slide. Choose the type that best matches the math concept.',
+    'Visual classroom illustration strictly synchronized with the slide narration and onScreenText. Every number, count, coin value, fraction, and itemEmoji MUST match the text 1-to-1.',
   properties: {
     type: {
       type: Type.STRING,
       description:
-        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, area_perimeter, balance_scale, money_coins',
+        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, place_value, area_perimeter, balance_scale, money_coins, budget_profit',
     },
-    rows: { type: Type.INTEGER, description: 'For multiplication_array (2 to 6)' },
-    cols: { type: Type.INTEGER, description: 'For multiplication_array (2 to 7)' },
+    rows: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1 to 6)' },
+    cols: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1 to 12)' },
     highlightMode: {
       type: Type.STRING,
       description: 'For multiplication_array: rows, skip_count, or total',
     },
-    total: { type: Type.INTEGER, description: 'For division_groups total items (6 to 24)' },
-    groups: { type: Type.INTEGER, description: 'For division_groups equal baskets (2 to 6)' },
+    total: { type: Type.INTEGER, description: 'REQUIRED for division_groups total items (divisible by groups, 2 to 48)' },
+    groups: { type: Type.INTEGER, description: 'REQUIRED for division_groups equal baskets (2 to 6)' },
+    groupLabel: { type: Type.STRING, description: 'For division_groups: Basket, Bag, Box, or Friend' },
     stage: { type: Type.STRING, description: 'For division_groups: pile, shared, or check' },
-    filled: { type: Type.INTEGER, description: 'For ten_frame starting counters (1 to 9)' },
-    added: { type: Type.INTEGER, description: 'For ten_frame partner counters added (0 to 9)' },
-    start: { type: Type.INTEGER, description: 'For number_line starting number' },
-    jump: { type: Type.INTEGER, description: 'For number_line jump delta (positive or negative)' },
+    filled: { type: Type.INTEGER, description: 'REQUIRED for ten_frame starting counters (0 to 10)' },
+    added: { type: Type.INTEGER, description: 'REQUIRED for ten_frame partner counters added (0 to 10 - filled)' },
+    secondEmoji: { type: Type.STRING, description: 'Second emoji for ten_frame added counters' },
+    start: { type: Type.INTEGER, description: 'REQUIRED for number_line starting number' },
+    jumps: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'REQUIRED for number_line jump deltas (positive or negative)' },
+    min: { type: Type.INTEGER, description: 'For number_line min tick' },
+    max: { type: Type.INTEGER, description: 'For number_line max tick' },
+    tensA: { type: Type.INTEGER, description: 'For place_value tens of first number' },
+    onesA: { type: Type.INTEGER, description: 'For place_value ones of first number' },
+    tensB: { type: Type.INTEGER, description: 'For place_value tens of second number' },
+    onesB: { type: Type.INTEGER, description: 'For place_value ones of second number' },
+    operator: { type: Type.STRING, description: 'For place_value: + or -' },
+    regroup: { type: Type.BOOLEAN, description: 'For place_value regrouping' },
     numeratorA: { type: Type.INTEGER, description: 'For fraction_bars top bar numerator' },
     denominatorA: { type: Type.INTEGER, description: 'For fraction_bars top bar denominator' },
     numeratorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar numerator' },
     denominatorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar denominator' },
-    width: { type: Type.INTEGER, description: 'For area_perimeter rectangle width (2 to 8)' },
-    height: { type: Type.INTEGER, description: 'For area_perimeter rectangle height (2 to 5)' },
+    showAlignLine: { type: Type.BOOLEAN, description: 'For fraction_bars align guide' },
+    width: { type: Type.INTEGER, description: 'REQUIRED for area_perimeter rectangle width (2 to 8)' },
+    height: { type: Type.INTEGER, description: 'REQUIRED for area_perimeter rectangle height (2 to 5)' },
     mode: { type: Type.STRING, description: 'For area_perimeter: area or perimeter' },
+    unit: { type: Type.STRING, description: 'For area_perimeter unit (m, ft, in, cm)' },
     leftExpr: { type: Type.STRING, description: 'For balance_scale left pan expression' },
     rightExpr: { type: Type.STRING, description: 'For balance_scale right pan expression' },
     action: { type: Type.STRING, description: 'For balance_scale balanced operation note' },
-    itemEmoji: { type: Type.STRING, description: 'Single kid-friendly emoji like ⭐, 🍎, 🍪, 🌰' },
-    label: { type: Type.STRING, description: 'Short caption below the diagram (max 50 chars)' },
+    coins: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'REQUIRED for money_coins: values in cents matching narration' },
+    highlightUpTo: { type: Type.INTEGER, description: 'For money_coins: count of highlighted coins' },
+    items: {
+      type: Type.ARRAY,
+      description: 'REQUIRED for budget_profit bars',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label: { type: Type.STRING },
+          amount: { type: Type.NUMBER },
+          color: { type: Type.STRING },
+        },
+        required: ['label', 'amount'],
+      },
+    },
+    itemEmoji: { type: Type.STRING, description: 'Single kid-friendly emoji matching the object named in narration (e.g. 🧱, ⭐, 🍎, 🍪)' },
+    label: { type: Type.STRING, description: 'Short caption below the diagram matching the exact numbers shown (max 55 chars)' },
   },
   required: ['type', 'label'],
 };
@@ -225,6 +253,7 @@ export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel =
     'Instead, identify the underlying math skill and create 3 brand-new progressive "Twin Problems" with DIFFERENT numbers (1 Visual Warm-Up, 1 Skill Practice, and 1 Real-World Word Problem).',
     'Write 3 progressive Socratic hints that ask gentle guiding questions without spoiling their worksheet answer.',
     'Generate a 3-slide illustrated audio chalkboard lesson where every slide includes a concrete `visual` diagram specification (using small friendly example numbers different from the worksheet) and natural spoken narration for ElevenLabs TTS.',
+    'STRICT ILLUSTRATION ACCURACY RULE: Every number, count, coin, fraction, and itemEmoji in storyboard[].visual MUST EXACTLY match onScreenText, narration, and visual.label (never omit rows/cols/total/groups/coins/itemEmoji!).',
     'Use clear, warm, elementary-appropriate vocabulary with short sentences.',
   ].join(' ');
 
@@ -259,7 +288,7 @@ export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel =
     throw new Error('Gemini returned an empty response while analyzing homework.');
   }
 
-  const parsed = JSON.parse(rawText);
+  const parsed = validateLessonSlides(JSON.parse(rawText));
   parsed.conceptTag = normalizeConceptTag(parsed.conceptTag, gradeLevel);
 
   parsed.twinProblem = normalizeProblemChoice(parsed.twinProblem);

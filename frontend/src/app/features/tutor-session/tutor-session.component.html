@@ -168,6 +168,9 @@
                 {{ currentProblem()!.label }}
               </span>
             }
+            @if (session()!.isFreshSet) {
+              <span class="badge badge-green">✨ Fresh Set</span>
+            }
           </div>
 
           <div class="practice-audio-btns">
@@ -206,8 +209,8 @@
 
         <h2 class="twin-question">{{ currentProblem()!.question }}</h2>
 
-        @if (currentProblem()!.visualModelText) {
-          <pre class="visual-model" aria-label="Visual math model">{{
+        @if (currentProblem()!.visualModelText && showVisualHint()) {
+          <pre class="visual-model" aria-label="Visual math hint">{{
             currentProblem()!.visualModelText
           }}</pre>
         }
@@ -282,7 +285,15 @@
               }
 
               <div class="done-actions">
-                <a class="btn btn-primary btn-lg" routerLink="/math">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-lg"
+                  [disabled]="loadingFreshProblems()"
+                  (click)="loadFreshProblemSet()"
+                >
+                  {{ loadingFreshProblems() ? 'Loading Fresh Set...' : '🎲 Try 3 Brand-New Problems' }}
+                </button>
+                <a class="btn btn-outline btn-lg" routerLink="/math">
                   🌟 Pick Another Math Skill
                 </a>
                 <a class="btn btn-outline btn-lg" routerLink="/finance">
@@ -295,6 +306,16 @@
 
         <!-- Quiet Optional Helpers Row (Collapsed Until Needed -> Low Cognitive Load) -->
         <div class="helpers-bar">
+          @if (currentProblem()!.visualModelText) {
+            <button
+              type="button"
+              class="btn btn-outline"
+              [class.helper-active]="showVisualHint()"
+              (click)="toggleVisualHint()"
+            >
+              {{ showVisualHint() ? '🙈 Hide Visual Hint' : '👁️ Show Visual Hint' }}
+            </button>
+          }
           @if (hasMoreHints()) {
             <button type="button" class="btn btn-outline" (click)="revealNextHint()">
               💡 Need a Hint? ({{ revealedHintCount() }}/{{ session()!.socraticHints.length }})

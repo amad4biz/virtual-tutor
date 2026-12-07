@@ -7,6 +7,7 @@ import pool from '../config/mysql.js';
 import { CONCEPT_PRACTICE_PRESETS } from '../database/seedContent.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
 import { analyzeHomeworkImage } from '../services/homeworkAnalyzer.js';
+import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -288,10 +289,19 @@ router.post('/practice-concept', async (req, res, next) => {
     };
 
     const chosen = CONCEPT_PRACTICE_PRESETS[concept.concept_tag] || fallbackPreset;
-    const practiceProblems =
-      Array.isArray(chosen.practiceProblems) && chosen.practiceProblems.length > 0
-        ? chosen.practiceProblems
-        : [chosen.twinProblem];
+    const [[prevDone]] = await pool.query(
+      `SELECT COUNT(*) AS cnt
+       FROM homework_sessions
+       WHERE student_id = ? AND concept_tag = ? AND is_completed = TRUE`,
+      [studentId, concept.concept_tag]
+    );
+    const useFresh = Boolean(req.body.fresh) || Number(prevDone?.cnt || 0) > 0;
+    const practiceProblems = useFresh
+      ? generateFreshMathProblems(concept.concept_tag, concept.grade_level)
+      : Array.isArray(chosen.practiceProblems) && chosen.practiceProblems.length > 0
+      ? chosen.practiceProblems
+      : [chosen.twinProblem];
+    const primaryProblem = practiceProblems[0] || chosen.twinProblem;
 
     const [sessionResult] = await pool.query(
       `INSERT INTO homework_sessions (
@@ -302,7 +312,7 @@ router.post('/practice-concept', async (req, res, next) => {
         studentId,
         concept.concept_tag,
         chosen.detectedProblemSummary,
-        JSON.stringify(chosen.twinProblem),
+        JSON.stringify(primaryProblem),
         JSON.stringify(chosen.socraticHints),
       ]
     );
@@ -316,13 +326,75 @@ router.post('/practice-concept', async (req, res, next) => {
       gradeLevel: concept.grade_level,
       detectedProblemSummary: chosen.detectedProblemSummary,
       conceptSummary: concept.summary,
-      twinProblem: chosen.twinProblem,
+      twinProblem: primaryProblem,
       practiceProblems,
+      isFreshSet: useFresh,
       socraticHints: chosen.socraticHints,
       encouragement: chosen.encouragement,
       videoStatus: concept.video_status,
       videoUrl: concept.video_url,
       storyboard: safeJsonParse(concept.storyboard_json, []),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/homework/fresh-problems
+ * Generates 3 brand-new math practice problems for the same concept right inside an active Tutor Session,
+ * creating a fresh homework_session so solving them awards new stars and mastery!
+ */
+router.post('/fresh-problems', async (req, res, next) => {
+  try {
+    const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
+    const conceptTag = String(req.body.conceptTag || '').trim();
+    const gradeLevel = Number(req.body.gradeLevel ?? student.grade_level);
+
+    if (!conceptTag) {
+      return res.status(400).json({ error: 'conceptTag is required.' });
+    }
+
+    const [concepts] = await pool.query(
+      'SELECT concept_tag, title, grade_level, summary FROM concept_library WHERE concept_tag = ? LIMIT 1',
+      [conceptTag]
+    );
+    const concept = concepts[0];
+    const resolvedGrade = concept ? Number(concept.grade_level) : gradeLevel;
+    const preset = CONCEPT_PRACTICE_PRESETS[conceptTag];
+
+    const practiceProblems = generateFreshMathProblems(conceptTag, resolvedGrade);
+    const socraticHints = preset?.socraticHints || [
+      { stepNumber: 1, title: 'Read Carefully', hintText: 'Spot the numbers and what the question asks.', guidingQuestion: 'What are we finding?' },
+      { stepNumber: 2, title: 'Use the Helper Tool', hintText: 'Open the Helper Tool below to model the numbers visually.', guidingQuestion: 'What picture matches the problem?' },
+      { stepNumber: 3, title: 'Double-Check', hintText: 'Test your answer back in the story.', guidingQuestion: 'Does your answer make sense?' },
+    ];
+
+    let sessionId = null;
+    if (concept) {
+      const [sessionResult] = await pool.query(
+        `INSERT INTO homework_sessions (
+          student_id, concept_tag, detected_problem_summary,
+          twin_problem_json, socratic_hints_json
+        ) VALUES (?, ?, ?, ?, ?)`,
+        [
+          student.id,
+          concept.concept_tag,
+          preset?.detectedProblemSummary || concept.summary || `Fresh practice for ${concept.title}`,
+          JSON.stringify(practiceProblems[0]),
+          JSON.stringify(socraticHints),
+        ]
+      );
+      sessionId = sessionResult.insertId;
+    }
+
+    return res.status(201).json({
+      sessionId,
+      conceptTag,
+      twinProblem: practiceProblems[0],
+      practiceProblems,
+      socraticHints,
+      isFreshSet: true,
     });
   } catch (err) {
     return next(err);

@@ -243,6 +243,7 @@ export interface SlideVisualSpec {
   height?: number;
   mode?: 'area' | 'perimeter' | string;
   unit?: string;
+  hideDimensions?: boolean;
   // balance_scale
   leftExpr?: string;
   rightExpr?: string;
@@ -301,6 +302,7 @@ export interface HomeworkAnalysisResponse {
   conceptSummary: string;
   twinProblem: TwinProblem;
   practiceProblems?: TwinProblem[];
+  isFreshSet?: boolean;
   socraticHints: SocraticHint[];
   encouragement: string;
   videoStatus: VideoStatus;
@@ -350,6 +352,8 @@ export interface ReadingPassage {
   title: string;
   text: string;
   isCustomAi?: boolean;
+  readCount?: number;
+  bestAccuracyPct?: number | null;
 }
 
 export interface GeneratedStoryResponse {
@@ -417,6 +421,7 @@ export interface FinanceLesson {
   summary: string;
   storyboard: FlowStoryboardScene[];
   scenarios: FinanceScenario[];
+  isFreshSet?: boolean;
   completedCount: number;
   bestScore: number | null;
   lastCompletedAt: string | null;

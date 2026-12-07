@@ -31,8 +31,40 @@
           }
         </div>
       </div>
+    } @else if (compact() && ch.status === 'active') {
+      <!-- Compact Single-Row Horizontal Strip (Saves ~75px vertically on Reading/Math/Quests/Money) -->
+      <div class="compact-strip">
+        <div class="compact-left">
+          <span class="compact-emoji" aria-hidden="true">{{ ch.selectedPrizeEmoji || '🎁' }}</span>
+          <div class="compact-title-wrap">
+            <strong class="compact-prize-name">
+              {{ ch.selectedPrizeLabel }}
+            </strong>
+            <small class="compact-sub">
+              {{ ch.progressLabel }} • {{ ch.remainingValue }} more {{ ch.unitLabel }}
+            </small>
+          </div>
+        </div>
+
+        <div class="compact-bar-wrap">
+          <div class="prize-track compact-track">
+            <div class="prize-fill" [style.width.%]="ch.progressPct"></div>
+          </div>
+          <span class="pct-label">{{ ch.progressPct }}%</span>
+        </div>
+
+        @if (ch.prizeOptions.length > 1) {
+          <button
+            type="button"
+            class="btn btn-outline btn-compact-change"
+            (click)="changingPrize.set(true)"
+          >
+            🔄 Change
+          </button>
+        }
+      </div>
     } @else {
-      <!-- Case 2: Prize Selected -> Live Progress Countdown -->
+      <!-- Full Tracker View (Star Shop, Ready-to-Claim, or Claimed) -->
       <div class="tracker-row">
         <div class="prize-badge-box" aria-hidden="true">
           {{ ch.selectedPrizeEmoji || '🎁' }}

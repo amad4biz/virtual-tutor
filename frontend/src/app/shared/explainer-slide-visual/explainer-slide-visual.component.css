@@ -64,6 +64,14 @@
   line-height: 1;
 }
 
+.dense-row {
+  gap: 3px;
+}
+
+.dense-row .row-emoji {
+  font-size: 1rem;
+}
+
 .skip-pill {
   min-width: 34px;
   padding: 3px 8px;

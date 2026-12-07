@@ -2,14 +2,14 @@
   @if (!activeQuestType()) {
     <app-prize-tracker-banner [compact]="true" />
 
-    <!-- Quest Launcher Hub -->
+    <!-- Slim Quest Launcher Top Bar -->
     <div class="card hero-card">
-      <span class="badge badge-gold">⚡ Daily 5-Minute Skill Quests</span>
-      <h1>Ready for a Quick Quest, {{ activeStudent().name }}?</h1>
+      <div class="hero-head-row">
+        <span class="badge badge-gold">⚡ Daily 5-Minute Quests</span>
+        <h1>Ready for a Quick Quest, {{ activeStudent().name }}?</h1>
+      </div>
       <p class="hero-sub">
-        No homework sheet needed! Pick a fun 5-question quest customized for
-        <strong>{{ gradeLabel(activeStudent().gradeLevel) }}</strong> to grow your brain, earn
-        stars, and unlock badges.
+        Pick a fun 5-question quest for <strong>{{ gradeLabel(activeStudent().gradeLevel) }}</strong> to earn stars &amp; unlock badges.
       </p>
     </div>
 
@@ -177,7 +177,18 @@
             </div>
           </div>
 
-          <div class="hint-banner">💡 {{ currentMath()!.visualHint }}</div>
+          <div class="hint-toggle-row">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              (click)="showQuestHint.set(!showQuestHint())"
+            >
+              {{ showQuestHint() ? '🙈 Hide Hint' : '💡 Need a Hint?' }}
+            </button>
+          </div>
+          @if (showQuestHint()) {
+            <div class="hint-banner">💡 {{ currentMath()!.visualHint }}</div>
+          }
 
           <div class="choices-grid">
             @for (choice of currentMath()!.choices; track choice) {
@@ -255,7 +266,18 @@
             </button>
           </div>
 
-          <div class="hint-banner">💡 {{ currentSpelling()!.hint }}</div>
+          <div class="hint-toggle-row">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              (click)="showQuestHint.set(!showQuestHint())"
+            >
+              {{ showQuestHint() ? '🙈 Hide Hint' : '💡 Need a Hint?' }}
+            </button>
+          </div>
+          @if (showQuestHint()) {
+            <div class="hint-banner">💡 {{ currentSpelling()!.hint }}</div>
+          }
 
           <!-- Tappable Letter Tiles (K-2 friendly) -->
           <div class="tiles-wrap" aria-label="Tap letters to spell">
