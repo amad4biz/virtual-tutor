@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { checkDailyFeatureQuota, logAiUsage } from '../services/aiCache.js';
+import { logAppError } from '../services/errorLogger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,13 +14,119 @@ const ttsCacheDir = process.env.TTS_CACHE_DIR
 
 const ELEVENLABS_MODEL_ID = 'eleven_turbo_v2_5';
 const MAX_TEXT_LENGTH = 1200;
+const MAX_CONCURRENT_ELEVENLABS = Math.max(1, Number(process.env.ELEVENLABS_MAX_CONCURRENT || 2));
 
 const router = express.Router();
 
 /**
+ * Lightweight FIFO concurrency limiter so rapid clicks & next-sentence prefetches
+ * never trigger ElevenLabs `too_many_concurrent_requests` (HTTP 429).
+ */
+export function createConcurrencyLimiter(maxConcurrent = 2) {
+  let active = 0;
+  const queue = [];
+
+  const next = () => {
+    if (active >= maxConcurrent || queue.length === 0) return;
+    const { fn, resolve, reject } = queue.shift();
+    active += 1;
+    Promise.resolve()
+      .then(fn)
+      .then(resolve, reject)
+      .finally(() => {
+        active -= 1;
+        next();
+      });
+  };
+
+  return function runLimited(fn) {
+    return new Promise((resolve, reject) => {
+      queue.push({ fn, resolve, reject });
+      next();
+    });
+  };
+}
+
+/**
+ * Determines whether an ElevenLabs HTTP error is transient and worth retrying once.
+ * Never retries invalid API keys, validation errors, or monthly credit exhaustion.
+ */
+export function shouldRetryElevenLabsStatus(status, errBody = '') {
+  const lower = String(errBody || '').toLowerCase();
+  if (lower.includes('quota_exceeded') || lower.includes('character_limit')) {
+    return false;
+  }
+  return status === 408 || status === 429 || (status >= 500 && status <= 599);
+}
+
+const runElevenLabsSlot = createConcurrencyLimiter(MAX_CONCURRENT_ELEVENLABS);
+const inFlightSynthesis = new Map();
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function synthesizeViaElevenLabs({ endpoint, apiKey, text, voiceSettings }) {
+  const maxAttempts = 2;
+  let lastStatus = 502;
+  let lastBody = '';
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const elevenRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'xi-api-key': apiKey,
+          'Content-Type': 'application/json',
+          Accept: 'audio/mpeg',
+        },
+        body: JSON.stringify({
+          text,
+          model_id: ELEVENLABS_MODEL_ID,
+          voice_settings: voiceSettings,
+        }),
+      });
+
+      if (elevenRes.ok) {
+        return Buffer.from(await elevenRes.arrayBuffer());
+      }
+
+      lastStatus = elevenRes.status;
+      lastBody = await elevenRes.text().catch(() => '');
+
+      if (attempt < maxAttempts && shouldRetryElevenLabsStatus(lastStatus, lastBody)) {
+        await sleep(700 * attempt);
+        continue;
+      }
+
+      const err = new Error(`ElevenLabs TTS error (${lastStatus}): ${lastBody.slice(0, 240)}`);
+      err.statusCode = lastStatus;
+      err.elevenLabsBody = lastBody;
+      throw err;
+    } catch (err) {
+      if (err?.statusCode) {
+        throw err;
+      }
+      // Network/fetch transport failure -> retry once
+      if (attempt < maxAttempts) {
+        await sleep(700 * attempt);
+        continue;
+      }
+      const netErr = new Error(`ElevenLabs network error: ${err?.message || 'fetch failed'}`);
+      netErr.statusCode = 502;
+      throw netErr;
+    }
+  }
+
+  const err = new Error(`ElevenLabs TTS error (${lastStatus}): ${lastBody.slice(0, 240)}`);
+  err.statusCode = lastStatus;
+  throw err;
+}
+
+/**
  * POST /api/tts/speak
  * Synthesizes warm Tutor Balal speech via ElevenLabs (eleven_turbo_v2_5) with
- * SHA-256 disk caching so repeated words, hints, and stories cost zero extra credits.
+ * SHA-256 disk caching, in-flight deduplication, concurrency throttling, and transient retry.
  */
 router.post('/speak', async (req, res, next) => {
   try {
@@ -47,26 +154,43 @@ router.post('/speak', async (req, res, next) => {
       .digest('hex');
     const cachedFilePath = path.join(ttsCacheDir, `${cacheKey}.mp3`);
 
-    // Serve immediately from disk cache if previously generated
+    // 1. Serve immediately from disk cache if previously generated
     try {
       const cachedBuffer = await fs.readFile(cachedFilePath);
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('X-TTS-Cache', 'HIT');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
-      return res.send(cachedBuffer);
+      if (cachedBuffer.length > 0) {
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('X-TTS-Cache', 'HIT');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        return res.send(cachedBuffer);
+      }
     } catch {
-      // Cache miss -> enforce daily per-family non-cached TTS cap before calling ElevenLabs
+      // Cache miss -> check in-flight dedupe or call ElevenLabs
     }
 
-    const ttsQuota = await checkDailyFeatureQuota({
-      parentId: req.parent?.id,
-      feature: 'tts_speak',
-      maxPerDay: Number(process.env.MAX_TTS_GENERATIONS_PER_DAY || 120),
-    });
-    if (!ttsQuota.allowed) {
-      return res.status(429).json({
-        error: 'Daily custom voice synthesis limit reached; using browser voice fallback.',
+    // 2. Enforce daily per-family non-cached TTS cap (exempt Owner/Admin accounts for testing)
+    const isStaff = req.parent?.role === 'owner' || req.parent?.role === 'admin';
+    if (!isStaff && !inFlightSynthesis.has(cacheKey)) {
+      const ttsQuota = await checkDailyFeatureQuota({
+        parentId: req.parent?.id,
+        feature: 'tts_speak',
+        maxPerDay: Number(process.env.MAX_TTS_GENERATIONS_PER_DAY || 300),
       });
+      if (!ttsQuota.allowed) {
+        void logAppError({
+          severity: 'warn',
+          source: 'ai',
+          statusCode: 429,
+          method: 'POST',
+          path: '/api/tts/speak',
+          errorCode: 'TTS_DAILY_QUOTA',
+          message: `Family #${req.parent?.id} reached daily TTS limit (${ttsQuota.limit}/day).`,
+          parentId: req.parent?.id || null,
+        });
+        return res.status(429).json({
+          error: 'Daily custom voice synthesis limit reached; using browser voice fallback.',
+          code: 'TTS_DAILY_QUOTA',
+        });
+      }
     }
 
     const endpoint = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
@@ -88,39 +212,71 @@ router.post('/speak', async (req, res, next) => {
             use_speaker_boost: true,
           };
 
-    const elevenRes = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'xi-api-key': apiKey,
-        'Content-Type': 'application/json',
-        Accept: 'audio/mpeg',
-      },
-      body: JSON.stringify({
-        text,
-        model_id: ELEVENLABS_MODEL_ID,
-        voice_settings: voiceSettings,
-      }),
-    });
-
-    if (!elevenRes.ok) {
-      const errBody = await elevenRes.text().catch(() => '');
-      return res.status(elevenRes.status).json({
-        error: `ElevenLabs TTS error (${elevenRes.status}): ${errBody.slice(0, 240)}`,
+    // 3. Deduplicate concurrent identical requests & throttle concurrency to ElevenLabs
+    let synthesisPromise = inFlightSynthesis.get(cacheKey);
+    const isInitiator = !synthesisPromise;
+    if (isInitiator) {
+      synthesisPromise = runElevenLabsSlot(async () => {
+        const audioBuffer = await synthesizeViaElevenLabs({
+          endpoint,
+          apiKey,
+          text,
+          voiceSettings,
+        });
+        try {
+          await fs.writeFile(cachedFilePath, audioBuffer);
+        } catch (writeErr) {
+          void logAppError({
+            severity: 'warn',
+            source: 'ai',
+            method: 'POST',
+            path: '/api/tts/speak',
+            errorCode: 'TTS_CACHE_WRITE_FAILED',
+            message: `Failed writing TTS cache to ${ttsCacheDir}: ${writeErr?.message || writeErr}`,
+          });
+        }
+        return audioBuffer;
+      });
+      inFlightSynthesis.set(cacheKey, synthesisPromise);
+      synthesisPromise.finally(() => {
+        if (inFlightSynthesis.get(cacheKey) === synthesisPromise) {
+          inFlightSynthesis.delete(cacheKey);
+        }
       });
     }
 
-    const audioBuffer = Buffer.from(await elevenRes.arrayBuffer());
-    await fs.writeFile(cachedFilePath, audioBuffer).catch(() => {});
-    logAiUsage({
-      feature: 'tts_speak',
-      model: ELEVENLABS_MODEL_ID,
-      usageMetadata: { promptTokenCount: text.length, candidatesTokenCount: 0, totalTokenCount: text.length },
-      cacheHit: false,
-      parentId: req.parent?.id || null,
-    });
+    let audioBuffer;
+    try {
+      audioBuffer = await synthesisPromise;
+    } catch (ttsErr) {
+      const status = ttsErr?.statusCode || 502;
+      void logAppError({
+        severity: status >= 500 || status === 401 ? 'error' : 'warn',
+        source: 'ai',
+        statusCode: status,
+        method: 'POST',
+        path: '/api/tts/speak',
+        errorCode: status === 429 ? 'ELEVENLABS_429' : `ELEVENLABS_${status}`,
+        message: ttsErr?.message || 'ElevenLabs synthesis failed',
+        parentId: req.parent?.id || null,
+      });
+      return res.status(status).json({
+        error: ttsErr?.message || 'ElevenLabs TTS synthesis failed.',
+      });
+    }
+
+    if (isInitiator) {
+      logAiUsage({
+        feature: 'tts_speak',
+        model: ELEVENLABS_MODEL_ID,
+        usageMetadata: { promptTokenCount: text.length, candidatesTokenCount: 0, totalTokenCount: text.length },
+        cacheHit: false,
+        parentId: req.parent?.id || null,
+      });
+    }
 
     res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('X-TTS-Cache', 'MISS');
+    res.setHeader('X-TTS-Cache', isInitiator ? 'MISS' : 'COALESCED');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.send(audioBuffer);
   } catch (err) {

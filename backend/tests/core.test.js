@@ -10,6 +10,10 @@ import {
 } from '../middleware/auth.js';
 import { evaluateFeatureAccess } from '../middleware/featureGate.js';
 import {
+  createConcurrencyLimiter,
+  shouldRetryElevenLabsStatus,
+} from '../routes/tts.js';
+import {
   checkPinLockout,
   clearPinFailures,
   createRateLimiter,
@@ -329,4 +333,30 @@ test('errorLogger redacts secrets and classifies error sources', () => {
   assert.equal(inferErrorSource('/api/homework/analyze', 'Gemini timeout'), 'ai');
   assert.equal(inferErrorSource('/api/dashboard/students', 'ECONNREFUSED MySQL'), 'db');
   assert.equal(inferErrorSource('/api/quests/generate', 'Unexpected'), 'api');
+});
+
+test('ElevenLabs TTS concurrency limiter & retry classifier protect voice playback', async () => {
+  assert.equal(shouldRetryElevenLabsStatus(429, '{"detail":{"status":"too_many_concurrent_requests"}}'), true);
+  assert.equal(shouldRetryElevenLabsStatus(503, 'Service unavailable'), true);
+  assert.equal(shouldRetryElevenLabsStatus(429, '{"detail":{"status":"quota_exceeded"}}'), false);
+  assert.equal(shouldRetryElevenLabsStatus(401, 'Unauthorized'), false);
+
+  const runLimited = createConcurrencyLimiter(2);
+  let active = 0;
+  let maxObserved = 0;
+
+  const results = await Promise.all(
+    [1, 2, 3, 4, 5].map((n) =>
+      runLimited(async () => {
+        active += 1;
+        maxObserved = Math.max(maxObserved, active);
+        await new Promise((r) => setTimeout(r, 15));
+        active -= 1;
+        return n * 10;
+      })
+    )
+  );
+
+  assert.equal(maxObserved, 2);
+  assert.deepEqual(results, [10, 20, 30, 40, 50]);
 });

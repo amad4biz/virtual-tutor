@@ -19,7 +19,7 @@ const DEMO_PARENT_EMAIL = 'jordan.rivera@professorowl.app';
 const DEMO_PARENT_PASSWORD = process.env.DEMO_PARENT_PASSWORD || 'OwlTutor123!';
 const DEMO_PARENT_PIN = '1234';
 
-async function upgradeExistingParentsTable(connection, dbName) {
+async function upgradeExistingParentsTable(connection, dbName, seedDemoAccount = true) {
   const [cols] = await connection.query(
     `SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH
      FROM information_schema.COLUMNS
@@ -82,25 +82,27 @@ async function upgradeExistingParentsTable(connection, dbName) {
     );
   }
 
-  // Ensure seeded demo parent has hashed password + hashed 4-digit PIN
-  const [parents] = await connection.query(
-    'SELECT id, email, password_hash, pin_code FROM parents WHERE email = ? LIMIT 1',
-    [DEMO_PARENT_EMAIL]
-  );
+  if (seedDemoAccount) {
+    // Ensure seeded demo parent has hashed password + hashed 4-digit PIN (dev/demo only)
+    const [parents] = await connection.query(
+      'SELECT id, email, password_hash, pin_code FROM parents WHERE email = ? LIMIT 1',
+      [DEMO_PARENT_EMAIL]
+    );
 
-  if (parents.length > 0) {
-    const demo = parents[0];
-    const nextPasswordHash = demo.password_hash ? demo.password_hash : hashSecret(DEMO_PARENT_PASSWORD);
-    const nextPinHash = isHashedSecret(demo.pin_code)
-      ? demo.pin_code
-      : hashSecret(demo.pin_code || DEMO_PARENT_PIN);
+    if (parents.length > 0) {
+      const demo = parents[0];
+      const nextPasswordHash = demo.password_hash ? demo.password_hash : hashSecret(DEMO_PARENT_PASSWORD);
+      const nextPinHash = isHashedSecret(demo.pin_code)
+        ? demo.pin_code
+        : hashSecret(demo.pin_code || DEMO_PARENT_PIN);
 
-    if (nextPasswordHash !== demo.password_hash || nextPinHash !== demo.pin_code) {
-      await connection.query(
-        'UPDATE parents SET password_hash = ?, pin_code = ? WHERE id = ?',
-        [nextPasswordHash, nextPinHash, demo.id]
-      );
-      console.log(`🔑 Seeded demo parent credentials ready (${DEMO_PARENT_EMAIL} / ${DEMO_PARENT_PASSWORD}, PIN: ${DEMO_PARENT_PIN})`);
+      if (nextPasswordHash !== demo.password_hash || nextPinHash !== demo.pin_code) {
+        await connection.query(
+          'UPDATE parents SET password_hash = ?, pin_code = ? WHERE id = ?',
+          [nextPasswordHash, nextPinHash, demo.id]
+        );
+        console.log(`🔑 Seeded demo parent credentials ready (${DEMO_PARENT_EMAIL} / ${DEMO_PARENT_PASSWORD}, PIN: ${DEMO_PARENT_PIN})`);
+      }
     }
   }
 }
@@ -166,8 +168,17 @@ async function initDatabase() {
   const dbConfig = getDbConfig();
   const dbName = dbConfig.database;
 
+  const isProd = process.env.NODE_ENV === 'production';
+  const seedDemoAccount =
+    !isProd || String(process.env.SEED_DEMO_ACCOUNT || '').toLowerCase() === 'true';
+
+  // In production, run only DDL tables (skip seeded demo parent/student credentials)
+  const ddlAndOptionalSeed = seedDemoAccount
+    ? rawSql
+    : rawSql.split(/--\s*SEED DATA:/i)[0];
+
   // Strip hardcoded CREATE DATABASE / USE virtual_tutor_db so managed MySQL databases (e.g. Railway `railway`) work seamlessly
-  const sql = rawSql
+  const sql = ddlAndOptionalSeed
     .replace(/CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`?virtual_tutor_db`?[\s\S]*?;/i, '')
     .replace(/USE\s+`?virtual_tutor_db`?\s*;/i, '');
 
@@ -198,7 +209,7 @@ async function initDatabase() {
     await upgradeExistingStudentsTable(connection, dbName);
     await connection.query(sql);
     await connection.query(`USE \`${dbName}\``);
-    await upgradeExistingParentsTable(connection, dbName);
+    await upgradeExistingParentsTable(connection, dbName, seedDemoAccount);
     await upgradeExistingStudentsTable(connection, dbName);
     await upgradeExistingChallengesTable(connection, dbName);
     await seedK6Content(connection);

@@ -969,6 +969,11 @@ export class ReadingCoachComponent implements OnDestroy {
       this.scrollSentenceIntoView(idx);
     }
 
+    // Warm the next sentence in client cache while this sentence plays for seamless ElevenLabs chaining
+    if (idx + 1 < list.length) {
+      this.voiceService.prefetch(list[idx + 1], { style: 'teacher' });
+    }
+
     this.voiceService.speak(
       list[idx],
       () => {

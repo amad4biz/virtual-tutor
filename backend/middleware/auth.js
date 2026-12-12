@@ -45,7 +45,7 @@ export function resolveEffectiveRole(parentRow) {
   if (parentRow?.role === 'owner') return 'owner';
   if (email && adminEnv.has(email)) return 'admin';
   if (parentRow?.role === 'admin') return 'admin';
-  if (Number(parentRow?.id) === 1 && !parentRow?.role) return 'owner';
+  if (process.env.NODE_ENV !== 'production' && Number(parentRow?.id) === 1 && !parentRow?.role) return 'owner';
   return 'parent';
 }
 
