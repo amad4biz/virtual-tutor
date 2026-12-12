@@ -115,6 +115,12 @@ export const routes: Routes = [
     title: 'Owner & Admin Console — Tutor Balal',
   },
   {
+    path: 'about',
+    loadComponent: () =>
+      import('./features/about-page/about-page.component').then((m) => m.AboutPageComponent),
+    title: 'About Me — Why I Built Tutor Balal',
+  },
+  {
     path: 'legal/privacy',
     loadComponent: () =>
       import('./features/legal-page/legal-page.component').then((m) => m.LegalPageComponent),

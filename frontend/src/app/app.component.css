@@ -80,6 +80,12 @@
   min-width: 0;
 }
 
+.public-header-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .nav-pill {
   display: inline-flex;
   align-items: center;

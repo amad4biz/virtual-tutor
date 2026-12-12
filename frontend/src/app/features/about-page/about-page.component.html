@@ -1,0 +1,80 @@
+<section class="about-page">
+  <article class="card about-hero">
+    <div class="about-topbar">
+      <a class="btn btn-outline btn-sm" [routerLink]="isAuthenticated() ? '/profiles' : '/'">
+        ← {{ isAuthenticated() ? 'Back to App' : 'Back to Home' }}
+      </a>
+      <span class="badge badge-gold">💛 Built by a Parent, for Families</span>
+    </div>
+
+    <div class="hero-row">
+      <div class="hero-text">
+        <h1>Why I Built Tutor Balal</h1>
+        <p class="lead">
+          Hi, I’m Thierno — a dad of two elementary school kids. I built Tutor Balal to help my own children read out loud, practice math and spelling every day, and grow into confident, independent learners.
+        </p>
+      </div>
+      <div class="hero-owl" aria-hidden="true">
+        <app-owl-mascot [equippedItem]="'classic_cap'" [size]="86" />
+      </div>
+    </div>
+
+    <div class="story-body">
+      <p>
+        Like so many parents of elementary students, I saw firsthand how hard it is to find learning tools that truly help kids practice. Most apps either turned into distracting games full of ads, or gave away homework answers without teaching how to solve the problem.
+      </p>
+      <p>
+        What my two kids really needed was simple: a calm, encouraging study buddy that listens patiently while they read out loud, celebrates their effort, practices their weekly spelling words, and guides them through math step by step when they get stuck.
+      </p>
+      <p>
+        So I started building <strong>Tutor Balal</strong> at home for my two children. Watching them light up when they nailed a tricky reading passage, earned stars toward a family prize, or finally understood fractions on their own inspired me to share it with other families too.
+      </p>
+    </div>
+  </article>
+
+  <div class="pillars-grid">
+    @for (item of pillars; track item.title) {
+      <article class="card pillar-card">
+        <span class="pillar-emoji" aria-hidden="true">{{ item.emoji }}</span>
+        <h2>{{ item.title }}</h2>
+        <p class="muted">{{ item.body }}</p>
+      </article>
+    }
+  </div>
+
+  <article class="card signature-card">
+    <div class="signature-copy">
+      <h2>A Note to Fellow Parents</h2>
+      <p>
+        Every feature in Tutor Balal was shaped around real evenings helping two elementary learners read, practice, and stay curious. If you have feedback, ideas, or a skill your child is working on in school, I would genuinely love to hear from you.
+      </p>
+      <p class="sig-line">
+        — <strong>Thierno Amadou</strong>, Dad of Two &amp; Creator of Tutor Balal (Balal Poulo)<br />
+        <a href="mailto:tutor@balalpoulo.com">tutor&#64;balalpoulo.com</a>
+      </p>
+    </div>
+
+    <div class="signature-ctas">
+      @if (!isAuthenticated()) {
+        <a class="btn btn-primary btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
+          {{ paymentsEnabled() ? '✨ Start ' + trialDays() + '-Day Free Trial' : '✨ Create Free Family Account' }}
+        </a>
+        <a class="btn btn-outline btn-lg" routerLink="/auth">
+          🔑 Parent Sign In
+        </a>
+      } @else {
+        <a class="btn btn-primary btn-lg" routerLink="/profiles">
+          🚀 Continue Learning
+        </a>
+      }
+    </div>
+  </article>
+
+  <footer class="about-footer">
+    <a routerLink="/">Home</a>
+    <span>·</span>
+    <a routerLink="/legal/privacy">Children’s Privacy (COPPA)</a>
+    <span>·</span>
+    <a routerLink="/legal/terms">Terms of Service</a>
+  </footer>
+</section>
