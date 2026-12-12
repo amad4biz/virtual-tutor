@@ -93,6 +93,14 @@ export class ParentDashboardComponent implements OnInit {
   readonly newChildGrade = signal<number>(2);
   readonly newChildEmoji = signal<string>('🐻');
   readonly newChildColor = signal<string>('#0F766E');
+
+  // Edit active child profile state (name, grade, avatar, color)
+  readonly showEditChildForm = signal<boolean>(false);
+  readonly editChildName = signal<string>('');
+  readonly editChildEmoji = signal<string>('🦉');
+  readonly editChildColor = signal<string>('#2563EB');
+  readonly isSavingChildProfile = signal<boolean>(false);
+  readonly childProfileMessage = signal<string | null>(null);
   readonly isSavingChild = signal<boolean>(false);
 
   // Confirm Remove Child PIN Modal state
@@ -197,19 +205,25 @@ export class ParentDashboardComponent implements OnInit {
       if (current?.id > 0) {
         this.editChildGrade.set(current.gradeLevel);
       }
-      if (unlocked && current?.id > 0) {
-        const loadKey = `${current.id}:${current.gradeLevel}:${current.starsTotal}:${current.currentStreakDays}`;
-        if (loadKey !== this.lastDashboardLoadKey) {
-          this.lastDashboardLoadKey = loadKey;
-          this.loadAnalytics(current.id);
-          this.loadSpellingStats(current.id);
-        }
+      if (unlocked) {
         if (!this.emailPrefsLoaded) {
           this.emailPrefsLoaded = true;
           this.loadEmailPreferences();
           this.loadBillingStatus();
         }
-      } else if (!unlocked) {
+        if (current?.id > 0) {
+          const loadKey = `${current.id}:${current.gradeLevel}:${current.starsTotal}:${current.currentStreakDays}`;
+          if (loadKey !== this.lastDashboardLoadKey) {
+            this.lastDashboardLoadKey = loadKey;
+            this.loadAnalytics(current.id);
+            this.loadSpellingStats(current.id);
+          }
+        } else {
+          this.lastDashboardLoadKey = '';
+          this.analytics.set(null);
+          this.spellingStats.set(null);
+        }
+      } else {
         this.lastDashboardLoadKey = '';
         this.emailPrefsLoaded = false;
       }
@@ -524,8 +538,59 @@ export class ParentDashboardComponent implements OnInit {
       });
   }
 
+  openEditChildForm(): void {
+    const current = this.activeStudent();
+    if (!current || current.id <= 0) return;
+    if (this.showEditChildForm()) {
+      this.showEditChildForm.set(false);
+      return;
+    }
+    this.editChildName.set(current.name);
+    this.editChildGrade.set(current.gradeLevel);
+    this.editChildEmoji.set(current.avatarEmoji || '🦉');
+    this.editChildColor.set(current.avatarColor || '#2563EB');
+    this.childProfileMessage.set(null);
+    this.showAddChildForm.set(false);
+    this.showEditChildForm.set(true);
+  }
+
+  saveActiveChildProfile(): void {
+    const current = this.activeStudent();
+    const trimmed = this.editChildName().trim();
+    if (!current || current.id <= 0 || this.isSavingChildProfile()) return;
+    if (!trimmed) {
+      this.errorMessage.set('Please enter your child’s first name.');
+      return;
+    }
+
+    this.isSavingChildProfile.set(true);
+    this.errorMessage.set(null);
+    this.childProfileMessage.set(null);
+
+    this.dashboardService
+      .updateStudent(current.id, {
+        name: trimmed,
+        gradeLevel: this.editChildGrade(),
+        avatarEmoji: this.editChildEmoji(),
+        avatarColor: this.editChildColor(),
+      })
+      .subscribe({
+        next: (updated) => {
+          this.isSavingChildProfile.set(false);
+          this.showEditChildForm.set(false);
+          this.childProfileMessage.set(
+            `Updated ${updated.name}’s profile (${this.gradeLabel(updated.gradeLevel)}).`
+          );
+        },
+        error: (err) => {
+          this.isSavingChildProfile.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not update child profile.');
+        },
+      });
+  }
+
   openRemoveChildModal(): void {
-    if (this.students().length <= 1) return;
+    if (this.activeStudent().id <= 0) return;
     this.removeConfirmPin.set('');
     this.removeConfirmError.set(null);
     this.showRemoveChildModal.set(true);
@@ -540,7 +605,7 @@ export class ParentDashboardComponent implements OnInit {
 
   confirmRemoveActiveChild(): void {
     const current = this.activeStudent();
-    if (this.students().length <= 1 || this.isRemovingChild()) return;
+    if (current.id <= 0 || this.isRemovingChild()) return;
 
     const pin = this.removeConfirmPin().trim();
     if (!/^\d{4}$/.test(pin)) {

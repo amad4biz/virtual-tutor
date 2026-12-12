@@ -213,17 +213,19 @@ router.post('/register', authFormLimiter, async (req, res, next) => {
     );
     const parentId = parentRes.insertId;
 
-    const childName = String(firstChild?.name || '').trim() || `${name.split(/\s+/)[0]}'s Learner`;
-    const childGrade = Number(firstChild?.gradeLevel ?? 3);
-    const safeGrade = !Number.isNaN(childGrade) && childGrade >= 0 && childGrade <= 6 ? childGrade : 3;
-    const childEmoji = String(firstChild?.avatarEmoji || '🦉').slice(0, 16);
-    const childColor = String(firstChild?.avatarColor || '#2563EB').slice(0, 20);
+    const rawChildName = String(firstChild?.name || '').trim();
+    if (rawChildName) {
+      const childGrade = Number(firstChild?.gradeLevel ?? 3);
+      const safeGrade = !Number.isNaN(childGrade) && childGrade >= 0 && childGrade <= 6 ? childGrade : 3;
+      const childEmoji = String(firstChild?.avatarEmoji || '🦉').slice(0, 16);
+      const childColor = String(firstChild?.avatarColor || '#2563EB').slice(0, 20);
 
-    await conn.query(
-      `INSERT INTO students (parent_id, name, grade_level, avatar_emoji, avatar_color, stars_total, current_streak_days)
-       VALUES (?, ?, ?, ?, ?, 0, 0)`,
-      [parentId, childName.slice(0, 80), safeGrade, childEmoji, childColor]
-    );
+      await conn.query(
+        `INSERT INTO students (parent_id, name, grade_level, avatar_emoji, avatar_color, stars_total, current_streak_days)
+         VALUES (?, ?, ?, ?, ?, 0, 0)`,
+        [parentId, rawChildName.slice(0, 80), safeGrade, childEmoji, childColor]
+      );
+    }
 
     await conn.commit();
 

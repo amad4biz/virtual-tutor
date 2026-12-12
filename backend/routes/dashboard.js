@@ -44,14 +44,27 @@ router.get('/students', async (req, res, next) => {
 /**
  * POST /api/dashboard/students
  * Creates a new child profile under the authenticated parent.
+ * First-child onboarding (0 existing children) is allowed without a PIN token;
+ * adding additional children requires an unlocked Parent PIN session.
  */
-router.post('/students', requireParentPin, async (req, res, next) => {
+router.post('/students', async (req, res, next) => {
   try {
+    const parentId = req.parent.id;
+    const [[childCnt]] = await pool.query('SELECT COUNT(*) AS cnt FROM students WHERE parent_id = ?', [parentId]);
+    const existingCount = Number(childCnt?.cnt || 0);
+
+    if (existingCount > 0) {
+      const pinGatePassed = await new Promise((resolve) => {
+        requireParentPin(req, res, () => resolve(true));
+        if (res.headersSent) resolve(false);
+      });
+      if (!pinGatePassed || res.headersSent) return;
+    }
+
     const name = String(req.body.name || '').trim();
     const gradeLevel = Number(req.body.gradeLevel ?? 3);
     const avatarEmoji = String(req.body.avatarEmoji || '🦉').slice(0, 16);
     const avatarColor = String(req.body.avatarColor || '#2563EB').slice(0, 20);
-    const parentId = req.parent.id;
 
     if (!name || name.length > 80) {
       return res.status(400).json({ error: 'Please enter a child name (1 to 80 characters).' });
@@ -62,8 +75,7 @@ router.post('/students', requireParentPin, async (req, res, next) => {
 
     const [[parentRow]] = await pool.query('SELECT id, email, role FROM parents WHERE id = ? LIMIT 1', [parentId]);
     const sub = await getSubscriptionStatus(parentId, resolveEffectiveRole(parentRow || req.parent));
-    const [[childCnt]] = await pool.query('SELECT COUNT(*) AS cnt FROM students WHERE parent_id = ?', [parentId]);
-    if (Number(childCnt?.cnt || 0) >= sub.maxChildren) {
+    if (existingCount >= sub.maxChildren) {
       return res.status(403).json({
         error: `Your current plan supports up to ${sub.maxChildren} child profiles. Upgrade to Family Pro in the Parent Dashboard to add up to 6 children.`,
       });
@@ -175,14 +187,6 @@ router.delete('/students/:id', requireParentPin, async (req, res, next) => {
     clearPinFailures(req.parent.id);
 
     const target = await resolveOwnedStudent(req.params.id, req.parent.id);
-
-    const [countRows] = await pool.query(
-      'SELECT COUNT(*) AS total FROM students WHERE parent_id = ?',
-      [req.parent.id]
-    );
-    if (countRows[0].total <= 1) {
-      return res.status(400).json({ error: 'At least one child profile must remain in your family account.' });
-    }
 
     await pool.query('DELETE FROM students WHERE id = ? AND parent_id = ?', [
       target.id,

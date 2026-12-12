@@ -1,35 +1,123 @@
 <section class="picker-page">
   <div class="card picker-hero">
-    <span class="badge badge-blue">🦉 {{ parent()?.name || 'Family' }}’s Learning Space</span>
-    <h1>Who’s Learning Today?</h1>
-    <p class="hero-sub">
-      Tap your avatar to save all your math stars, streaks, and reading progress to your own profile!
-    </p>
+    <span class="badge badge-blue">
+      {{ isStaff() ? '🛡️' : '👨‍👩‍👧' }} {{ parent()?.name || 'Family' }}’s Account
+    </span>
 
-    <div class="profiles-grid">
-      @for (child of students(); track child.id) {
-        <button
-          type="button"
-          class="profile-card"
-          [class.current]="child.id === activeStudent().id"
-          (click)="chooseChild(child)"
-        >
-          <span class="big-avatar" [style.background]="child.avatarColor">
-            {{ child.avatarEmoji }}
-          </span>
-          <strong class="child-name">{{ child.name }}</strong>
-          <span class="badge badge-blue">{{ gradeLabel(child.gradeLevel) }}</span>
-          <div class="mini-stats">
-            <span>⭐ {{ child.starsTotal }}</span>
-            <span>🔥 {{ child.currentStreakDays }}d</span>
-          </div>
-          <span class="tap-cta">Let’s Learn →</span>
-        </button>
+    @if (students().length > 0) {
+      <h1>Who’s Learning Today?</h1>
+      <p class="hero-sub">
+        Tap a child’s avatar to save all math stars, streaks, and reading progress to their own profile!
+      </p>
+
+      <div class="profiles-grid">
+        @for (child of students(); track child.id) {
+          <button
+            type="button"
+            class="profile-card"
+            [class.current]="child.id === activeStudent().id"
+            (click)="chooseChild(child)"
+          >
+            <span class="big-avatar" [style.background]="child.avatarColor">
+              {{ child.avatarEmoji }}
+            </span>
+            <strong class="child-name">{{ child.name }}</strong>
+            <span class="badge badge-blue">{{ gradeLabel(child.gradeLevel) }}</span>
+            <div class="mini-stats">
+              <span>⭐ {{ child.starsTotal }}</span>
+              <span>🔥 {{ child.currentStreakDays }}d</span>
+            </div>
+            <span class="tap-cta">Let’s Learn →</span>
+          </button>
+        }
+      </div>
+    } @else if (loadingStudents()) {
+      <h1>Loading Learner Profiles...</h1>
+    } @else {
+      <h1>Add Your First Child Profile</h1>
+      <p class="hero-sub">
+        You’re signed in as the parent (<strong>{{ parent()?.name }}</strong>). Add a learner profile for your child so their stars, grade level, and reading progress stay separate from your parent account!
+      </p>
+
+      @if (errorMessage()) {
+        <div class="alert alert-error" role="alert">
+          <span aria-hidden="true">⚠️</span>
+          <span>{{ errorMessage() }}</span>
+        </div>
       }
-    </div>
+
+      <form class="first-child-form" (ngSubmit)="createFirstChild()">
+        <div class="form-row">
+          <div class="field">
+            <label for="onboardingChildName">Child’s First Name</label>
+            <input
+              id="onboardingChildName"
+              name="childName"
+              type="text"
+              class="input-control"
+              placeholder="e.g., Maya or Noah"
+              maxlength="80"
+              [ngModel]="childName()"
+              (ngModelChange)="childName.set($event)"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="onboardingChildGrade">Grade Level (K–6)</label>
+            <select
+              id="onboardingChildGrade"
+              name="childGrade"
+              class="input-control"
+              [ngModel]="childGrade()"
+              (ngModelChange)="childGrade.set(+$event)"
+            >
+              @for (g of grades; track g.value) {
+                <option [value]="g.value">{{ g.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="picker-swatches">
+          <span class="swatch-label">Pick Avatar &amp; Color</span>
+          <div class="swatch-row">
+            @for (emoji of avatarChoices; track emoji) {
+              <button
+                type="button"
+                class="emoji-btn"
+                [class.selected]="childEmoji() === emoji"
+                (click)="childEmoji.set(emoji)"
+              >
+                {{ emoji }}
+              </button>
+            }
+          </div>
+          <div class="swatch-row">
+            @for (color of colorChoices; track color) {
+              <button
+                type="button"
+                class="color-btn"
+                [style.background]="color"
+                [class.selected]="childColor() === color"
+                [attr.aria-label]="'Avatar color ' + color"
+                (click)="childColor.set(color)"
+              ></button>
+            }
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" [disabled]="isCreating()">
+          {{ isCreating() ? 'Creating Profile...' : '🚀 Create Child Profile & Start Learning' }}
+        </button>
+      </form>
+    }
 
     <div class="picker-footer">
-      <a class="btn btn-outline" routerLink="/parents">👨‍👩‍👧 Manage Children &amp; Parent Dashboard</a>
+      <a class="btn btn-outline" routerLink="/parents">👨‍👩‍👧 Parent Dashboard</a>
+      @if (isStaff()) {
+        <a class="btn btn-outline" routerLink="/admin">🛡️ Owner &amp; Admin Console</a>
+      }
       <button type="button" class="btn btn-outline" (click)="signOut()">🚪 Sign Out</button>
     </div>
   </div>

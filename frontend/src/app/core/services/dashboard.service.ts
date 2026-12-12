@@ -49,6 +49,7 @@ export class DashboardService {
   readonly students = signal<StudentProfile[]>([]);
   readonly activeStudentId = signal<number>(0);
   readonly loadingStudents = signal<boolean>(false);
+  readonly studentsLoaded = signal<boolean>(false);
   readonly apiOfflineNotice = signal<string | null>(null);
 
   private currentParentId = 0;
@@ -64,6 +65,7 @@ export class DashboardService {
     if (!isSameStudentList(this.students(), list)) {
       this.students.set(list);
     }
+    this.studentsLoaded.set(true);
     this.apiOfflineNotice.set(null);
 
     if (list.length === 0) {
@@ -84,6 +86,7 @@ export class DashboardService {
     this.currentParentId = 0;
     this.students.set([]);
     this.activeStudentId.set(0);
+    this.studentsLoaded.set(false);
     this.apiOfflineNotice.set(null);
   }
 
@@ -164,6 +167,8 @@ export class DashboardService {
           const remaining = this.students();
           if (remaining.length > 0 && this.activeStudentId() === deletedId) {
             this.selectStudent(remaining[0].id);
+          } else if (remaining.length === 0) {
+            this.activeStudentId.set(0);
           }
         })
       );

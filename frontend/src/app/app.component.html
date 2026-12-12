@@ -1,7 +1,11 @@
 <div class="app-shell" [class.unauth-shell]="!isAuthenticated()">
   <header class="top-header">
     <div class="header-inner">
-      <a class="brand" [routerLink]="isAuthenticated() ? '/math' : '/'" aria-label="Tutor Balal Home">
+      <a
+        class="brand"
+        [routerLink]="isAuthenticated() ? (hasChildProfile() ? '/math' : (isStaff() ? '/admin' : '/profiles')) : '/'"
+        aria-label="Tutor Balal Home"
+      >
         <span class="owl-badge" aria-hidden="true">
           <app-owl-mascot
             [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
@@ -69,32 +73,49 @@
           }
         </nav>
 
-        <!-- Active Student Reward Pills -->
-        <div class="student-hud" aria-label="Active Learner Stats">
-          <a class="student-chip" routerLink="/profiles" title="Switch who is learning today">
-            <span class="student-avatar" [style.background]="activeStudent().avatarColor">
-              {{ activeStudent().avatarEmoji }}
+        <!-- Active Learner HUD (shown on learning views) OR Parent/Admin Account Chip -->
+        <div class="student-hud" aria-label="Active Account">
+          @if (showLearnerHud()) {
+            <a class="student-chip" routerLink="/profiles" title="Switch who is learning today">
+              <span class="student-avatar" [style.background]="activeStudent().avatarColor">
+                {{ activeStudent().avatarEmoji }}
+              </span>
+              <span class="student-meta">
+                <strong>{{ activeStudent().name }}</strong>
+                <small>{{ gradeLabel(activeStudent().gradeLevel) }} • Switch</small>
+              </span>
+            </a>
+            <a class="hud-pill hud-stars" routerLink="/rewards" title="Open Star Shop & Trophy Shelf">
+              ⭐ {{ activeStudent().starsBalance ?? activeStudent().starsTotal }}
+            </a>
+            <span class="hud-pill hud-streak" title="Daily learning streak">
+              🔥 {{ activeStudent().currentStreakDays }}d
             </span>
-            <span class="student-meta">
-              <strong>{{ activeStudent().name }}</strong>
-              <small>{{ gradeLabel(activeStudent().gradeLevel) }} • Switch</small>
-            </span>
-          </a>
-          <a class="hud-pill hud-stars" routerLink="/rewards" title="Open Star Shop & Trophy Shelf">
-            ⭐ {{ activeStudent().starsBalance ?? activeStudent().starsTotal }}
-          </a>
-          <span class="hud-pill hud-streak" title="Daily learning streak">
-            🔥 {{ activeStudent().currentStreakDays }}d
-          </span>
-          <button
-            type="button"
-            class="sound-toggle-btn"
-            [attr.aria-label]="soundMuted() ? 'Unmute praise voices and chimes' : 'Mute praise voices and chimes'"
-            [title]="soundMuted() ? 'Unmute cheers & chimes' : 'Mute cheers & chimes'"
-            (click)="voiceService.toggleMute()"
-          >
-            {{ soundMuted() ? '🔇' : '🔊' }}
-          </button>
+            <button
+              type="button"
+              class="sound-toggle-btn"
+              [attr.aria-label]="soundMuted() ? 'Unmute praise voices and chimes' : 'Mute praise voices and chimes'"
+              [title]="soundMuted() ? 'Unmute cheers & chimes' : 'Mute cheers & chimes'"
+              (click)="voiceService.toggleMute()"
+            >
+              {{ soundMuted() ? '🔇' : '🔊' }}
+            </button>
+          } @else {
+            <a class="student-chip parent-mode-chip" routerLink="/profiles" title="Manage learner profiles">
+              <span class="student-avatar parent-mode-avatar">
+                {{ isStaff() ? '🛡️' : '👨‍👩‍👧' }}
+              </span>
+              <span class="student-meta">
+                <strong>{{ parent()?.name || 'Parent' }}</strong>
+                <small>{{ parentRoleLabel() }} Account</small>
+              </span>
+            </a>
+            @if (!hasChildProfile()) {
+              <a class="hud-pill hud-add-child" routerLink="/profiles" title="Add a child learner profile">
+                ➕ Add Child
+              </a>
+            }
+          }
         </div>
       }
     </div>

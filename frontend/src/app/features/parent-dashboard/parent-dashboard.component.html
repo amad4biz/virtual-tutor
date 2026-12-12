@@ -218,15 +218,114 @@
         </div>
 
         <div class="switcher-actions">
+          @if (activeStudent().id > 0) {
+            <button
+              type="button"
+              class="btn btn-outline"
+              (click)="openEditChildForm()"
+            >
+              {{ showEditChildForm() ? '✖️ Cancel Edit' : '✏️ Edit Child' }}
+            </button>
+          }
           <button
             type="button"
             class="btn btn-primary"
-            (click)="showAddChildForm.set(!showAddChildForm())"
+            (click)="showEditChildForm.set(false); showAddChildForm.set(!showAddChildForm())"
           >
             {{ showAddChildForm() ? '✖️ Close Form' : '➕ Add Child' }}
           </button>
         </div>
       </div>
+
+      @if (childProfileMessage()) {
+        <div class="alert alert-success" role="status">
+          <span aria-hidden="true">✅</span>
+          <span>{{ childProfileMessage() }}</span>
+        </div>
+      }
+
+      @if (students().length === 0) {
+        <div class="alert alert-info" role="status">
+          <span aria-hidden="true">👧</span>
+          <span>
+            No child profiles added yet. Click <strong>➕ Add Child</strong> above to create a learner profile for your child!
+          </span>
+        </div>
+      }
+
+      @if (showEditChildForm() && activeStudent().id > 0) {
+        <form class="add-child-form" (ngSubmit)="saveActiveChildProfile()">
+          <h3>✏️ Edit {{ activeStudent().name }}’s Profile</h3>
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="editChildNameInput">Child’s First Name</label>
+              <input
+                id="editChildNameInput"
+                name="editChildName"
+                type="text"
+                class="input-control"
+                maxlength="80"
+                [ngModel]="editChildName()"
+                (ngModelChange)="editChildName.set($event)"
+                required
+              />
+            </div>
+            <div>
+              <label class="field-label" for="editChildProfileGrade">Grade Level</label>
+              <select
+                id="editChildProfileGrade"
+                name="editChildProfileGrade"
+                class="input-control"
+                [ngModel]="editChildGrade()"
+                (ngModelChange)="editChildGrade.set(+$event)"
+              >
+                @for (g of grades; track g.value) {
+                  <option [value]="g.value">{{ g.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="picker-row">
+            <div>
+              <span class="field-label">Avatar</span>
+              <div class="swatch-row">
+                @for (emoji of avatarChoices; track emoji) {
+                  <button
+                    type="button"
+                    class="emoji-swatch"
+                    [class.selected]="editChildEmoji() === emoji"
+                    (click)="editChildEmoji.set(emoji)"
+                  >
+                    {{ emoji }}
+                  </button>
+                }
+              </div>
+            </div>
+            <div>
+              <span class="field-label">Color</span>
+              <div class="swatch-row">
+                @for (color of colorChoices; track color) {
+                  <button
+                    type="button"
+                    class="color-swatch"
+                    [style.background]="color"
+                    [class.selected]="editChildColor() === color"
+                    [attr.aria-label]="'Avatar color ' + color"
+                    (click)="editChildColor.set(color)"
+                  ></button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <button type="submit" class="btn btn-primary" [disabled]="isSavingChildProfile()">
+              {{ isSavingChildProfile() ? 'Saving...' : '💾 Save Child Profile' }}
+            </button>
+          </div>
+        </form>
+      }
 
       <div class="child-chips" role="tablist" aria-label="Child profiles">
         @for (child of students(); track child.id) {
@@ -1118,7 +1217,7 @@
           {{ isExportingData() ? 'Preparing Download...' : '📥 Download Family Data (JSON)' }}
         </button>
 
-        @if (students().length > 1) {
+        @if (activeStudent().id > 0) {
           <button type="button" class="btn btn-outline" (click)="openRemoveChildModal()">
             🗑️ Remove {{ activeStudent().name }}’s Profile
           </button>

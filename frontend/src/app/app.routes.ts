@@ -5,6 +5,7 @@ import {
   featureRouteGuard,
   guestGuard,
   landingGuard,
+  requireChildGuard,
 } from './core/guards/auth.guard';
 
 export const routes: Routes = [
@@ -44,7 +45,7 @@ export const routes: Routes = [
       import('./features/homework-snapper/homework-snapper.component').then(
         (m) => m.HomeworkSnapperComponent
       ),
-    canActivate: [authGuard, featureRouteGuard('math')],
+    canActivate: [authGuard, requireChildGuard, featureRouteGuard('math')],
     title: 'Math Helper — Tutor Balal',
   },
   {
@@ -53,7 +54,7 @@ export const routes: Routes = [
       import('./features/tutor-session/tutor-session.component').then(
         (m) => m.TutorSessionComponent
       ),
-    canActivate: [authGuard, featureRouteGuard('math')],
+    canActivate: [authGuard, requireChildGuard, featureRouteGuard('math')],
     title: 'Tutor Session — Tutor Balal',
   },
   {
@@ -62,28 +63,28 @@ export const routes: Routes = [
       import('./features/reading-coach/reading-coach.component').then(
         (m) => m.ReadingCoachComponent
       ),
-    canActivate: [authGuard, featureRouteGuard('reading')],
+    canActivate: [authGuard, requireChildGuard, featureRouteGuard('reading')],
     title: 'Reading Coach — Tutor Balal',
   },
   {
     path: 'quests',
     loadComponent: () =>
       import('./features/daily-quests/daily-quests.component').then((m) => m.DailyQuestsComponent),
-    canActivate: [authGuard, featureRouteGuard('quests')],
+    canActivate: [authGuard, requireChildGuard, featureRouteGuard('quests')],
     title: 'Daily Quests — Tutor Balal',
   },
   {
     path: 'finance',
     loadComponent: () =>
       import('./features/finance-hub/finance-hub.component').then((m) => m.FinanceHubComponent),
-    canActivate: [authGuard, featureRouteGuard('finance')],
+    canActivate: [authGuard, requireChildGuard, featureRouteGuard('finance')],
     title: 'Money Smarts — Tutor Balal',
   },
   {
     path: 'rewards',
     loadComponent: () =>
       import('./features/rewards-hub/rewards-hub.component').then((m) => m.RewardsHubComponent),
-    canActivate: [authGuard, featureRouteGuard('rewards')],
+    canActivate: [authGuard, requireChildGuard, featureRouteGuard('rewards')],
     title: 'Star Shop & Badges — Tutor Balal',
   },
   {

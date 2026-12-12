@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, effect, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { formatGradeLabel } from './core/models/tutor.models';
 import { AuthService } from './core/services/auth.service';
 import { ChallengesService } from './core/services/challenges.service';
@@ -33,18 +34,41 @@ export class AppComponent implements OnInit {
   readonly dashboardService = inject(DashboardService);
   readonly voiceService = inject(VoiceService);
   readonly platformConfig = inject(PlatformConfigService);
+  private readonly router = inject(Router);
   private readonly challengesService = inject(ChallengesService);
   private readonly homeworkService = inject(HomeworkUploadService);
   private readonly teacherExplainer = inject(TeacherExplainerService);
 
   readonly isAuthenticated = this.authService.isAuthenticated;
+  readonly parent = this.authService.parent;
   readonly activeStudent = this.dashboardService.activeStudent;
   readonly apiOfflineNotice = this.dashboardService.apiOfflineNotice;
   readonly soundMuted = this.voiceService.soundMuted;
+  readonly currentUrl = signal<string>(this.router.url || '/');
 
   readonly isStaff = computed<boolean>(() => {
     const role = this.authService.parent()?.role;
     return role === 'owner' || role === 'admin';
+  });
+
+  readonly hasChildProfile = computed<boolean>(
+    () => this.dashboardService.students().length > 0 && this.activeStudent().id > 0
+  );
+
+  readonly isParentOrAdminRoute = computed<boolean>(() => {
+    const url = this.currentUrl();
+    return url.startsWith('/parents') || url.startsWith('/admin') || url.startsWith('/profiles');
+  });
+
+  readonly showLearnerHud = computed<boolean>(
+    () => this.hasChildProfile() && !this.isParentOrAdminRoute()
+  );
+
+  readonly parentRoleLabel = computed<string>(() => {
+    const role = this.parent()?.role;
+    if (role === 'owner') return 'Owner';
+    if (role === 'admin') return 'Admin';
+    return 'Parent';
   });
 
   private lastStudentKey = '';
@@ -93,6 +117,10 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.router.events
+      .pipe(filter((ev): ev is NavigationEnd => ev instanceof NavigationEnd))
+      .subscribe((ev) => this.currentUrl.set(ev.urlAfterRedirects || ev.url));
+
     this.platformConfig.loadConfig().subscribe();
     if (this.authService.isAuthenticated()) {
       this.authService.refreshMe().subscribe();

@@ -98,3 +98,75 @@
   gap: 12px;
   margin-top: 8px;
 }
+
+.first-child-form {
+  width: 100%;
+  max-width: 560px;
+  background: #ffffff;
+  border: 2px solid #bfdbfe;
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label,
+.swatch-label {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.picker-swatches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.emoji-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: #f8fafc;
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+
+.emoji-btn.selected {
+  border-color: var(--primary);
+  background: #dbeafe;
+}
+
+.color-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 2px var(--border);
+  cursor: pointer;
+}
+
+.color-btn.selected {
+  box-shadow: 0 0 0 3px #0f172a;
+}
