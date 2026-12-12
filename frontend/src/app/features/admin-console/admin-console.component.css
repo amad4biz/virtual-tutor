@@ -66,6 +66,14 @@
   color: #dc2626;
 }
 
+.kpi-tile strong.kpi-success {
+  color: #059669;
+}
+
+.kpi-tile strong.kpi-warn {
+  color: #d97706;
+}
+
 .admin-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -115,6 +123,11 @@
 
 .pill-danger {
   background: #dc2626;
+  color: #ffffff;
+}
+
+.pill-warn {
+  background: #d97706;
   color: #ffffff;
 }
 
@@ -473,5 +486,128 @@
 .log-error {
   margin: 4px 0 0;
   color: #b91c1c;
+  font-size: 0.82rem;
+}
+
+/* Usage & Approvals Dashboard */
+.approval-queue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+}
+
+.gate-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #f0f9ff;
+  border-color: #93c5fd;
+}
+
+.usage-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.breakdown-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+  gap: 2px;
+}
+
+.seg-bar {
+  min-width: 6px;
+}
+
+.bar-active {
+  background: #10b981;
+}
+
+.bar-cooling {
+  background: #f59e0b;
+}
+
+.bar-inactive {
+  background: #94a3b8;
+}
+
+.bar-pending {
+  background: #2563eb;
+}
+
+.bar-rejected {
+  background: #ef4444;
+}
+
+.breakdown-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.breakdown-legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+.usage-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.segment-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill-filter {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink-secondary);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pill-filter.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.row-pending {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.row-rejected {
+  background: #fef2f2;
+  border-color: #fecaca;
+  opacity: 0.88;
+}
+
+.usage-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   font-size: 0.82rem;
 }

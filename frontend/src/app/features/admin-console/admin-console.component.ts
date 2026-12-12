@@ -4,9 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import {
+  ActivitySegment,
+  AdminEngagementStats,
   AdminFamilyRow,
   AdminOverviewResponse,
   AppErrorLogItem,
+  ApprovalStatus,
   EmailUpdateFrequency,
   ModuleAccessTier,
   ModuleDefinition,
@@ -16,7 +19,8 @@ import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PlatformConfigService } from '../../core/services/platform-config.service';
 
-export type AdminTab = 'features' | 'errors' | 'emails' | 'families';
+export type AdminTab = 'usage' | 'features' | 'errors' | 'emails' | 'families';
+export type UsageSegmentFilter = 'all' | ActivitySegment;
 
 @Component({
   selector: 'app-admin-console',
@@ -32,12 +36,18 @@ export class AdminConsoleComponent implements OnInit {
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly parent = this.authService.parent;
-  readonly activeTab = signal<AdminTab>('features');
+  readonly activeTab = signal<AdminTab>('usage');
 
   readonly overview = signal<AdminOverviewResponse | null>(null);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
+
+  // Usage & Approvals filters
+  readonly usageSegmentFilter = signal<UsageSegmentFilter>('all');
+  readonly usageSearchQuery = signal<string>('');
+  readonly updatingApprovalId = signal<number | null>(null);
+  readonly deletingFamilyId = signal<number | null>(null);
 
   // Feature & Payment controls
   readonly isSavingConfig = signal<boolean>(false);
@@ -90,9 +100,52 @@ export class AdminConsoleComponent implements OnInit {
   readonly paymentsEnabled = computed<boolean>(() =>
     Boolean(this.platformConfig()?.paymentsEnabled)
   );
+  readonly requireApprovalWhenFree = computed<boolean>(
+    () => this.platformConfig()?.requireApprovalWhenFree !== false
+  );
+  readonly approvalGateActive = computed<boolean>(
+    () => !this.paymentsEnabled() && this.requireApprovalWhenFree()
+  );
   readonly enforcePaywall = computed<boolean>(() =>
     Boolean(this.platformConfig()?.enforcePaywall)
   );
+  readonly engagement = computed<AdminEngagementStats>(() => {
+    const stats = this.overview()?.engagementStats;
+    if (stats) return stats;
+    const total = this.overview()?.families.length || 0;
+    return {
+      totalSignups: total,
+      approvedFamilies: total,
+      pendingApprovalCount: 0,
+      rejectedCount: 0,
+      active7dCount: 0,
+      coolingCount: 0,
+      notUsingCount: total,
+      neverStartedCount: total,
+      signupsLast7d: 0,
+      signupsLast30d: 0,
+    };
+  });
+  readonly activeRatePct = computed<number>(() => {
+    const approved = this.engagement().approvedFamilies;
+    return approved > 0 ? Math.round((this.engagement().active7dCount / approved) * 100) : 0;
+  });
+  readonly pendingFamilies = computed<AdminFamilyRow[]>(() =>
+    (this.overview()?.families || []).filter((f) => f.activitySegment === 'pending')
+  );
+  readonly filteredUsageFamilies = computed<AdminFamilyRow[]>(() => {
+    const all = this.overview()?.families || [];
+    const seg = this.usageSegmentFilter();
+    const q = this.usageSearchQuery().trim().toLowerCase();
+    return all.filter((f) => {
+      if (seg !== 'all' && f.activitySegment !== seg) return false;
+      if (q) {
+        const hay = `${f.name} ${f.email} ${f.studentNames || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
   readonly globalEmailEnabled = computed<boolean>(() =>
     Boolean(this.overview()?.globalEmailSettings.emailSendingEnabled)
   );
@@ -162,8 +215,19 @@ export class AdminConsoleComponent implements OnInit {
     this.savePlatformConfig(
       { paymentsEnabled: next },
       next
-        ? '💳 Payments are now ENABLED. Parents can see plans and upgrade in the Parent Dashboard.'
-        : '🆓 Payments are now OFF. All enabled modules are free and upgrade prompts are hidden.'
+        ? '💳 Payments are now ENABLED. Public pricing cards are visible and new signups are auto-approved.'
+        : '🆓 Payments are now OFF. Public pricing is hidden and free-mode approval rules apply.'
+    );
+  }
+
+  toggleRequireApprovalWhenFree(): void {
+    if (this.isSavingConfig()) return;
+    const next = !this.requireApprovalWhenFree();
+    this.savePlatformConfig(
+      { requireApprovalWhenFree: next },
+      next
+        ? '🛡️ Free-mode account approval gate is ON. New signups will wait for your approval before signing in.'
+        : '🔓 Free-mode account approval gate is OFF. New signups can sign in immediately.'
     );
   }
 
@@ -212,6 +276,7 @@ export class AdminConsoleComponent implements OnInit {
     patch: {
       paymentsEnabled?: boolean;
       enforcePaywall?: boolean;
+      requireApprovalWhenFree?: boolean;
       trialDays?: number;
       modules?: Record<string, { enabled?: boolean; access?: ModuleAccessTier }>;
     },
@@ -514,6 +579,94 @@ export class AdminConsoleComponent implements OnInit {
         this.errorMessage.set(err?.error?.error || 'Could not update account role.');
       },
     });
+  }
+
+  setFamilyApproval(family: AdminFamilyRow, status: ApprovalStatus): void {
+    if (this.updatingApprovalId() !== null) return;
+    this.updatingApprovalId.set(family.parentId);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService.updateFamilyApproval(family.parentId, status).subscribe({
+      next: () => {
+        this.updatingApprovalId.set(null);
+        this.noticeMessage.set(
+          status === 'approved'
+            ? `✅ Approved ${family.name} (${family.email}). They can now sign in and use Tutor Balal.`
+            : status === 'rejected'
+              ? `🚫 Rejected ${family.name} (${family.email}). Access is blocked.`
+              : `⏳ Moved ${family.name} back to Pending Approval.`
+        );
+        this.loadOverview();
+      },
+      error: (err) => {
+        this.updatingApprovalId.set(null);
+        this.errorMessage.set(err?.error?.error || 'Could not update account approval status.');
+      },
+    });
+  }
+
+  deleteSpamFamily(family: AdminFamilyRow): void {
+    if (!this.isOwner() || family.role === 'owner' || this.deletingFamilyId() !== null) return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Permanently delete ${family.name} (${family.email}) and any child profiles? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    this.deletingFamilyId.set(family.parentId);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService.deleteFamily(family.parentId).subscribe({
+      next: () => {
+        this.deletingFamilyId.set(null);
+        this.noticeMessage.set(`🗑️ Deleted account ${family.name} (${family.email}).`);
+        this.loadOverview();
+      },
+      error: (err) => {
+        this.deletingFamilyId.set(null);
+        this.errorMessage.set(err?.error?.error || 'Could not delete account.');
+      },
+    });
+  }
+
+  segmentPct(count: number): number {
+    const total = this.engagement().totalSignups;
+    return total > 0 ? Math.round((count / total) * 100) : 0;
+  }
+
+  formatRelativeTime(iso?: string | null): string {
+    if (!iso) return 'Never';
+    const ms = new Date(iso).getTime();
+    if (!Number.isFinite(ms)) return 'Never';
+    const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60_000));
+    if (diffMin < 2) return 'Just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 30) return `${diffDay}d ago`;
+    const diffMo = Math.floor(diffDay / 30);
+    return `${diffMo}mo ago`;
+  }
+
+  segmentLabel(family: AdminFamilyRow): string {
+    switch (family.activitySegment) {
+      case 'pending':
+        return '⏳ Pending Approval';
+      case 'rejected':
+        return '🚫 Rejected';
+      case 'active':
+        return '🟢 Active (7d)';
+      case 'cooling':
+        return '🟡 Cooling Off';
+      default:
+        return family.neverStarted ? '⚪ Never Started' : '⚪ Dormant 30d+';
+    }
   }
 
   closePreview(): void {

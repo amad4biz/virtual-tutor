@@ -36,29 +36,47 @@
     <!-- Top Platform KPIs -->
     <div class="kpi-grid">
       <div class="card kpi-tile">
-        <span class="kpi-label">Payments</span>
-        <strong>{{ paymentsEnabled() ? (enforcePaywall() ? 'ON (Enforced)' : 'ON (Soft)') : 'OFF (All Free)' }}</strong>
-        <small class="muted">{{ data.stripeStatus?.configured ? 'Stripe keys ready' : 'Add Stripe keys to charge' }}</small>
+        <span class="kpi-label">Total Signups</span>
+        <strong>{{ engagement().totalSignups }}</strong>
+        <small class="muted">+{{ engagement().signupsLast7d }} in last 7d • {{ data.platformStats.totalStudents }} kids</small>
+      </div>
+      <div class="card kpi-tile">
+        <span class="kpi-label">Actively Using (7d)</span>
+        <strong class="kpi-success">{{ engagement().active7dCount }}</strong>
+        <small class="muted">{{ activeRatePct() }}% of approved families</small>
+      </div>
+      <div class="card kpi-tile">
+        <span class="kpi-label">Signed Up — Not Using</span>
+        <strong>{{ engagement().notUsingCount }}</strong>
+        <small class="muted">{{ engagement().neverStartedCount }} never started • {{ engagement().coolingCount }} cooling off</small>
+      </div>
+      <div class="card kpi-tile">
+        <span class="kpi-label">Pending Approval</span>
+        <strong [class.kpi-warn]="engagement().pendingApprovalCount > 0">{{ engagement().pendingApprovalCount }}</strong>
+        <small class="muted">{{ approvalGateActive() ? '🛡️ Free-mode gate ON' : (paymentsEnabled() ? 'Auto (Payments ON)' : 'Gate OFF') }}</small>
       </div>
       <div class="card kpi-tile">
         <span class="kpi-label">Open Errors (24h)</span>
         <strong [class.kpi-danger]="openErrors24h() > 0">{{ openErrors24h() }}</strong>
         <small class="muted">{{ totalOpenErrors() }} total unresolved</small>
       </div>
-      <div class="card kpi-tile">
-        <span class="kpi-label">Families</span>
-        <strong>{{ data.platformStats.totalFamilies }}</strong>
-        <small class="muted">{{ data.platformStats.totalStudents }} child profiles</small>
-      </div>
-      <div class="card kpi-tile">
-        <span class="kpi-label">AI Cache Savings (30d)</span>
-        <strong>{{ data.platformStats.aiCacheHitRatePct }}%</strong>
-        <small class="muted">{{ data.platformStats.aiTokens30d | number }} tokens total</small>
-      </div>
     </div>
 
     <!-- Console Section Tabs -->
     <nav class="admin-tabs" role="tablist" aria-label="Admin Console Sections">
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab() === 'usage'"
+        [attr.aria-selected]="activeTab() === 'usage'"
+        (click)="selectTab('usage')"
+      >
+        📊 Usage &amp; Approvals
+        @if (engagement().pendingApprovalCount > 0) {
+          <span class="tab-pill pill-warn">{{ engagement().pendingApprovalCount }}</span>
+        }
+      </button>
       <button
         type="button"
         role="tab"
@@ -103,6 +121,273 @@
         👨‍👩‍👧 Families ({{ data.platformStats.totalFamilies }})
       </button>
     </nav>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: USAGE & APPROVALS                                            -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'usage') {
+      <!-- Pending Approval Queue / Gate Banner -->
+      @if (pendingFamilies().length > 0) {
+        <article class="card approval-queue-card">
+          <div class="card-head">
+            <div>
+              <span class="badge badge-gold">⏳ Action Needed • {{ pendingFamilies().length }} Waiting</span>
+              <h2>Pending Account Approvals</h2>
+              <p class="muted">
+                These families signed up while Payments are OFF and cannot access AI lessons or sign in until you approve them.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="isSavingConfig()"
+              (click)="toggleRequireApprovalWhenFree()"
+            >
+              {{ requireApprovalWhenFree() ? '🛡️ Approval Gate: ON' : '🔓 Approval Gate: OFF' }}
+            </button>
+          </div>
+
+          <div class="family-list">
+            @for (fam of pendingFamilies(); track fam.parentId) {
+              <div class="family-row row-pending">
+                <div class="family-info">
+                  <div class="family-title-row">
+                    <strong>{{ fam.name }}</strong>
+                    <span class="badge badge-gold">⏳ Pending Approval</span>
+                    <small class="muted">Signed up {{ fam.createdAt | date: 'medium' }}</small>
+                  </div>
+                  <p class="muted family-sub">
+                    {{ fam.email }} • {{ fam.studentCount }} {{ fam.studentCount === 1 ? 'child' : 'children' }}
+                    @if (fam.studentNames) { ({{ fam.studentNames }}) }
+                  </p>
+                </div>
+
+                <div class="family-controls">
+                  <button
+                    type="button"
+                    class="btn btn-success btn-sm"
+                    [disabled]="updatingApprovalId() === fam.parentId"
+                    (click)="setFamilyApproval(fam, 'approved')"
+                  >
+                    ✅ Approve
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    [disabled]="updatingApprovalId() === fam.parentId"
+                    (click)="setFamilyApproval(fam, 'rejected')"
+                  >
+                    🚫 Reject
+                  </button>
+                  @if (isOwner()) {
+                    <button
+                      type="button"
+                      class="btn btn-danger btn-sm"
+                      [disabled]="deletingFamilyId() === fam.parentId"
+                      (click)="deleteSpamFamily(fam)"
+                    >
+                      🗑️ Delete Spam
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </article>
+      } @else {
+        <article class="card gate-status-bar">
+          <div>
+            <strong>
+              @if (approvalGateActive()) {
+                🛡️ Free-Mode Approval Gate is ON — no accounts waiting
+              } @else if (paymentsEnabled()) {
+                💳 Payments Mode Active — signups are auto-approved
+              } @else {
+                🔓 Free-Mode Approval Gate is OFF — signups enter immediately
+              }
+            </strong>
+            <p class="muted small-meta">
+              @if (approvalGateActive()) {
+                New free signups are automatically held here for your 1-click approval before they can use AI or voice credits.
+              } @else if (paymentsEnabled()) {
+                When you turn Payments OFF again, approval protection will apply automatically if enabled.
+              } @else {
+                Turn the gate ON to review new free accounts and block spam bots.
+              }
+            </p>
+          </div>
+          @if (!paymentsEnabled()) {
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-outline]="requireApprovalWhenFree()"
+              [class.btn-primary]="!requireApprovalWhenFree()"
+              [disabled]="isSavingConfig()"
+              (click)="toggleRequireApprovalWhenFree()"
+            >
+              {{ requireApprovalWhenFree() ? 'Turn Approval Gate OFF' : '🛡️ Turn Approval Gate ON' }}
+            </button>
+          }
+        </article>
+      }
+
+      <!-- Visual Engagement Breakdown Bar -->
+      <article class="card usage-summary-card">
+        <div class="card-head">
+          <div>
+            <h2>📈 Signup &amp; Usage Breakdown</h2>
+            <p class="muted">
+              Tracks real learning activity across Math, Reading, Quests, and Money Smarts plus returning logins.
+            </p>
+          </div>
+          <span class="muted small-meta">
+            Last 30d signups: <strong>{{ engagement().signupsLast30d }}</strong> • AI Cache Hit Rate: <strong>{{ data.platformStats.aiCacheHitRatePct }}%</strong>
+          </span>
+        </div>
+
+        @if (engagement().totalSignups > 0) {
+          <div class="breakdown-bar" role="img" aria-label="Family engagement breakdown">
+            @if (engagement().active7dCount > 0) {
+              <div class="seg-bar bar-active" [style.width.%]="segmentPct(engagement().active7dCount)" title="Actively Using (7d)"></div>
+            }
+            @if (engagement().coolingCount > 0) {
+              <div class="seg-bar bar-cooling" [style.width.%]="segmentPct(engagement().coolingCount)" title="Cooling Off (8-30d)"></div>
+            }
+            @if (engagement().notUsingCount > 0) {
+              <div class="seg-bar bar-inactive" [style.width.%]="segmentPct(engagement().notUsingCount)" title="Signed Up — Not Using"></div>
+            }
+            @if (engagement().pendingApprovalCount > 0) {
+              <div class="seg-bar bar-pending" [style.width.%]="segmentPct(engagement().pendingApprovalCount)" title="Pending Approval"></div>
+            }
+            @if (engagement().rejectedCount > 0) {
+              <div class="seg-bar bar-rejected" [style.width.%]="segmentPct(engagement().rejectedCount)" title="Rejected"></div>
+            }
+          </div>
+
+          <div class="breakdown-legend">
+            <span><i class="dot bar-active"></i> Actively Using (7d): <strong>{{ engagement().active7dCount }}</strong></span>
+            <span><i class="dot bar-cooling"></i> Cooling Off (8–30d): <strong>{{ engagement().coolingCount }}</strong></span>
+            <span><i class="dot bar-inactive"></i> Not Using: <strong>{{ engagement().notUsingCount }}</strong> ({{ engagement().neverStartedCount }} never started)</span>
+            <span><i class="dot bar-pending"></i> Pending: <strong>{{ engagement().pendingApprovalCount }}</strong></span>
+            <span><i class="dot bar-rejected"></i> Rejected: <strong>{{ engagement().rejectedCount }}</strong></span>
+          </div>
+        }
+
+        <!-- Segment Filters & Search -->
+        <div class="usage-toolbar">
+          <div class="segment-pills" role="group" aria-label="Filter families by engagement">
+            <button type="button" class="pill-filter" [class.active]="usageSegmentFilter() === 'all'" (click)="usageSegmentFilter.set('all')">
+              All ({{ engagement().totalSignups }})
+            </button>
+            <button type="button" class="pill-filter" [class.active]="usageSegmentFilter() === 'pending'" (click)="usageSegmentFilter.set('pending')">
+              ⏳ Pending ({{ engagement().pendingApprovalCount }})
+            </button>
+            <button type="button" class="pill-filter" [class.active]="usageSegmentFilter() === 'active'" (click)="usageSegmentFilter.set('active')">
+              🟢 Active ({{ engagement().active7dCount }})
+            </button>
+            <button type="button" class="pill-filter" [class.active]="usageSegmentFilter() === 'not_using'" (click)="usageSegmentFilter.set('not_using')">
+              ⚪ Not Using ({{ engagement().notUsingCount }})
+            </button>
+            <button type="button" class="pill-filter" [class.active]="usageSegmentFilter() === 'cooling'" (click)="usageSegmentFilter.set('cooling')">
+              🟡 Cooling ({{ engagement().coolingCount }})
+            </button>
+            <button type="button" class="pill-filter" [class.active]="usageSegmentFilter() === 'rejected'" (click)="usageSegmentFilter.set('rejected')">
+              🚫 Rejected ({{ engagement().rejectedCount }})
+            </button>
+          </div>
+
+          <input
+            type="search"
+            class="input-control search-input"
+            placeholder="Search name, email, or child..."
+            [ngModel]="usageSearchQuery()"
+            (ngModelChange)="usageSearchQuery.set($event)"
+          />
+        </div>
+
+        @if (filteredUsageFamilies().length === 0) {
+          <div class="empty-logs">
+            <strong>No families match this filter</strong>
+            <p class="muted">Try switching segment pills or clearing your search query.</p>
+          </div>
+        } @else {
+          <div class="family-list">
+            @for (fam of filteredUsageFamilies(); track fam.parentId) {
+              <div
+                class="family-row"
+                [class.row-pending]="fam.activitySegment === 'pending'"
+                [class.row-rejected]="fam.activitySegment === 'rejected'"
+              >
+                <div class="family-info">
+                  <div class="family-title-row">
+                    <strong>{{ fam.name }}</strong>
+                    <span
+                      class="badge"
+                      [class.badge-green]="fam.activitySegment === 'active'"
+                      [class.badge-gold]="fam.activitySegment === 'cooling' || fam.activitySegment === 'pending'"
+                      [class.badge-coral]="fam.activitySegment === 'rejected'"
+                      [class.badge-blue]="fam.activitySegment === 'not_using'"
+                    >
+                      {{ segmentLabel(fam) }}
+                    </span>
+                    @if (fam.role !== 'parent') {
+                      <span class="badge badge-gold">{{ fam.role }}</span>
+                    }
+                  </div>
+
+                  <p class="muted family-sub">
+                    {{ fam.email }} • Signed up {{ fam.createdAt | date: 'mediumDate' }} •
+                    {{ fam.studentCount }} {{ fam.studentCount === 1 ? 'child' : 'children' }}
+                    @if (fam.studentNames) { ({{ fam.studentNames }}) }
+                  </p>
+
+                  <div class="usage-metrics muted">
+                    <span>📚 <strong>{{ fam.sessions7d }}</strong> lessons (7d) / <strong>{{ fam.totalSessions }}</strong> total</span>
+                    <span>•</span>
+                    <span>🕒 Last active: <strong>{{ formatRelativeTime(fam.lastActivityAt) }}</strong></span>
+                  </div>
+                </div>
+
+                @if (fam.role === 'parent') {
+                  <div class="family-controls">
+                    @if (fam.approvalStatus !== 'approved') {
+                      <button
+                        type="button"
+                        class="btn btn-success btn-sm"
+                        [disabled]="updatingApprovalId() === fam.parentId"
+                        (click)="setFamilyApproval(fam, 'approved')"
+                      >
+                        ✅ Approve
+                      </button>
+                    }
+                    @if (fam.approvalStatus !== 'rejected') {
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        [disabled]="updatingApprovalId() === fam.parentId"
+                        (click)="setFamilyApproval(fam, 'rejected')"
+                      >
+                        🚫 Block
+                      </button>
+                    }
+                    @if (isOwner()) {
+                      <button
+                        type="button"
+                        class="btn btn-danger btn-sm"
+                        [disabled]="deletingFamilyId() === fam.parentId"
+                        (click)="deleteSpamFamily(fam)"
+                      >
+                        🗑️ Delete
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </article>
+    }
 
     <!-- =================================================================== -->
     <!-- TAB 1: FEATURES & PAYMENTS                                          -->
@@ -179,6 +464,27 @@
               </button>
             </div>
           </form>
+
+          <div class="meta-pill">
+            <span class="meta-label">Free-Mode Anti-Spam Approval</span>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="isSavingConfig()"
+              (click)="toggleRequireApprovalWhenFree()"
+            >
+              {{ requireApprovalWhenFree() ? '🛡️ Require Approval When Free: ON' : '🔓 Require Approval When Free: OFF' }}
+            </button>
+            <small class="muted">
+              @if (paymentsEnabled()) {
+                Auto-paused while Payments are ON (paying/trial signups enter immediately).
+              } @else if (requireApprovalWhenFree()) {
+                New free signups wait in Usage &amp; Approvals before using AI/voice.
+              } @else {
+                New free signups can sign in right away.
+              }
+            </small>
+          </div>
 
           <div class="meta-pill">
             <span class="meta-label">Stripe Readiness</span>

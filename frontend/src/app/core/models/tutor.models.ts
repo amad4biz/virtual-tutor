@@ -1,16 +1,21 @@
 export type UserRole = 'parent' | 'admin' | 'owner';
+export type ApprovalStatus = 'approved' | 'pending' | 'rejected';
+export type ActivitySegment = 'pending' | 'active' | 'cooling' | 'not_using' | 'rejected';
 
 export interface ParentAccount {
   id: number;
   email: string;
   name: string;
   role?: UserRole;
+  approvalStatus?: ApprovalStatus;
   emailVerified?: boolean;
   createdAt?: string;
 }
 
 export interface AuthResponse {
-  token: string;
+  token?: string;
+  pendingApproval?: boolean;
+  message?: string;
   parent: ParentAccount;
   students: StudentProfile[];
 }
@@ -21,6 +26,7 @@ export interface RegisterPayload {
   password: string;
   pinCode: string;
   coppaConsent: boolean;
+  website?: string;
   firstChild?: {
     name: string;
     gradeLevel: number;
@@ -683,6 +689,7 @@ export interface ModuleDefinition {
 export interface PlatformFeatureConfig {
   paymentsEnabled: boolean;
   enforcePaywall: boolean;
+  requireApprovalWhenFree?: boolean;
   trialDays: number;
   modules: Record<string, ModuleFeatureState>;
   definitions?: ModuleDefinition[];
@@ -724,12 +731,36 @@ export interface AdminErrorLogsResponse {
   errors: AppErrorLogItem[];
 }
 
+export interface AdminEngagementStats {
+  totalSignups: number;
+  approvedFamilies: number;
+  pendingApprovalCount: number;
+  rejectedCount: number;
+  active7dCount: number;
+  coolingCount: number;
+  notUsingCount: number;
+  neverStartedCount: number;
+  signupsLast7d: number;
+  signupsLast30d: number;
+}
+
 export interface AdminFamilyRow {
   parentId: number;
   name: string;
   email: string;
   role: UserRole;
+  approvalStatus: ApprovalStatus;
+  approvedAt?: string | null;
+  rejectionReason?: string | null;
   createdAt: string;
+  lastLoginAt?: string | null;
+  lastLearningAt?: string | null;
+  lastActivityAt?: string | null;
+  sessions7d: number;
+  sessions30d: number;
+  totalSessions: number;
+  neverStarted: boolean;
+  activitySegment: ActivitySegment;
   studentCount: number;
   studentNames: string;
   subscription?: {
@@ -752,6 +783,7 @@ export interface AdminOverviewResponse {
   moduleDefinitions?: ModuleDefinition[];
   providerStatus: EmailProviderStatus;
   stripeStatus?: StripeConfigStatus;
+  engagementStats?: AdminEngagementStats;
   platformStats: {
     totalFamilies: number;
     totalStudents: number;

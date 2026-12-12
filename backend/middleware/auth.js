@@ -3,6 +3,9 @@ import pool from '../config/mysql.js';
 
 let warnedFallbackSecret = false;
 let parentRoleColumnEnsured = false;
+let parentApprovalColumnsEnsured = false;
+const parentAccessCache = new Map();
+const PARENT_ACCESS_CACHE_TTL_MS = 10_000;
 
 function parseEmailList(raw) {
   return new Set(
@@ -11,6 +14,78 @@ function parseEmailList(raw) {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean)
   );
+}
+
+export function getOwnerNotificationEmails() {
+  return Array.from(parseEmailList(process.env.OWNER_EMAILS));
+}
+
+export function invalidateParentAccessCache(parentId = null) {
+  if (parentId === null || parentId === undefined) {
+    parentAccessCache.clear();
+  } else {
+    parentAccessCache.delete(Number(parentId));
+  }
+}
+
+export async function ensureParentApprovalColumns() {
+  if (parentApprovalColumnsEnsured) return;
+  await ensureParentRoleColumn();
+  try {
+    const [cols] = await pool.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parents'
+         AND COLUMN_NAME IN ('approval_status', 'last_login_at')`
+    );
+    const existing = new Set(cols.map((c) => c.COLUMN_NAME));
+    if (!existing.has('approval_status')) {
+      await pool.query(
+        `ALTER TABLE parents
+         ADD COLUMN approval_status ENUM('approved', 'pending', 'rejected') NOT NULL DEFAULT 'approved' AFTER role,
+         ADD COLUMN approved_at TIMESTAMP NULL AFTER approval_status,
+         ADD COLUMN approved_by INT UNSIGNED NULL AFTER approved_at,
+         ADD COLUMN rejection_reason VARCHAR(255) NULL AFTER approved_by,
+         ADD COLUMN last_login_at TIMESTAMP NULL AFTER rejection_reason`
+      );
+    } else if (!existing.has('last_login_at')) {
+      await pool.query(
+        `ALTER TABLE parents
+         ADD COLUMN last_login_at TIMESTAMP NULL AFTER rejection_reason`
+      );
+    }
+    parentApprovalColumnsEnsured = true;
+  } catch {
+    // Non-fatal if DB isn't ready yet
+  }
+}
+
+async function getParentAccessState(parentId) {
+  const id = Number(parentId);
+  const now = Date.now();
+  const cached = parentAccessCache.get(id);
+  if (cached && now - cached.at < PARENT_ACCESS_CACHE_TTL_MS) {
+    return cached.state;
+  }
+
+  await ensureParentApprovalColumns();
+  const [rows] = await pool.query(
+    'SELECT id, email, name, role, approval_status FROM parents WHERE id = ? LIMIT 1',
+    [id]
+  );
+  const state =
+    rows.length === 0
+      ? null
+      : {
+          id: rows[0].id,
+          email: rows[0].email,
+          name: rows[0].name,
+          role: resolveEffectiveRole(rows[0]),
+          approvalStatus: rows[0].approval_status || 'approved',
+        };
+
+  parentAccessCache.set(id, { state, at: now });
+  return state;
 }
 
 export async function ensureParentRoleColumn() {
@@ -166,10 +241,11 @@ export function requireParentPin(req, res, next) {
 }
 
 /**
- * Express middleware: requires a valid Authorization: Bearer <JWT> header
- * and populates req.parent = { id, email, name }.
+ * Express middleware: requires a valid Authorization: Bearer <JWT> header,
+ * verifies live account approval status for non-staff accounts,
+ * and populates req.parent = { id, email, name, role }.
  */
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   if (!header.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Authentication required. Please sign in as a parent.' });
@@ -180,20 +256,47 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Authentication token is missing.' });
   }
 
+  let payload;
   try {
-    const payload = jwt.verify(token, getJwtSecret());
-    const parentId = Number(payload.sub);
-    if (!Number.isInteger(parentId) || parentId <= 0) {
-      return res.status(401).json({ error: 'Invalid authentication token.' });
-    }
-    req.parent = {
-      id: parentId,
-      email: String(payload.email || ''),
-      name: String(payload.name || ''),
-    };
-    return next();
+    payload = jwt.verify(token, getJwtSecret());
   } catch {
     return res.status(401).json({ error: 'Your session expired. Please sign in again.' });
+  }
+
+  const parentId = Number(payload.sub);
+  if (!Number.isInteger(parentId) || parentId <= 0) {
+    return res.status(401).json({ error: 'Invalid authentication token.' });
+  }
+
+  try {
+    const access = await getParentAccessState(parentId);
+    if (!access) {
+      return res.status(401).json({ error: 'Account no longer exists. Please sign in again.' });
+    }
+    if (access.role !== 'owner' && access.role !== 'admin') {
+      if (access.approvalStatus === 'pending') {
+        return res.status(403).json({
+          code: 'ACCOUNT_PENDING_APPROVAL',
+          error: 'Your family account is waiting for admin approval. You will be able to sign in as soon as it is approved.',
+        });
+      }
+      if (access.approvalStatus === 'rejected') {
+        return res.status(403).json({
+          code: 'ACCOUNT_REJECTED',
+          error: 'This account does not have access to Tutor Balal. Contact tutor@balalpoulo.com if you believe this is a mistake.',
+        });
+      }
+    }
+
+    req.parent = {
+      id: parentId,
+      email: access.email || String(payload.email || ''),
+      name: access.name || String(payload.name || ''),
+      role: access.role,
+    };
+    return next();
+  } catch (err) {
+    return next(err);
   }
 }
 

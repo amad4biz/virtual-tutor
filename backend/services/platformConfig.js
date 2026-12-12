@@ -116,6 +116,7 @@ export function getDefaultPlatformConfig() {
   return {
     paymentsEnabled: envPaywall,
     enforcePaywall: envPaywall,
+    requireApprovalWhenFree: true,
     trialDays: envTrialDays,
     modules,
     updatedAt: null,
@@ -131,6 +132,13 @@ export function sanitizePlatformConfigPatch(current, patch = {}) {
   const rawEnforce =
     patch.enforcePaywall !== undefined ? Boolean(patch.enforcePaywall) : Boolean(base.enforcePaywall);
   const nextEnforcePaywall = nextPaymentsEnabled ? rawEnforce : false;
+
+  const nextRequireApprovalWhenFree =
+    patch.requireApprovalWhenFree !== undefined
+      ? Boolean(patch.requireApprovalWhenFree)
+      : base.requireApprovalWhenFree !== undefined
+      ? Boolean(base.requireApprovalWhenFree)
+      : true;
 
   const rawTrialDays =
     patch.trialDays !== undefined ? Number(patch.trialDays) : Number(base.trialDays || 7);
@@ -157,6 +165,7 @@ export function sanitizePlatformConfigPatch(current, patch = {}) {
   return {
     paymentsEnabled: nextPaymentsEnabled,
     enforcePaywall: nextEnforcePaywall,
+    requireApprovalWhenFree: nextRequireApprovalWhenFree,
     trialDays: nextTrialDays,
     modules: nextModules,
     updatedAt: base.updatedAt || null,
@@ -240,6 +249,7 @@ export async function updatePlatformConfig(patch = {}, updatedBy = null) {
   const payloadToStore = {
     paymentsEnabled: next.paymentsEnabled,
     enforcePaywall: next.enforcePaywall,
+    requireApprovalWhenFree: next.requireApprovalWhenFree,
     trialDays: next.trialDays,
     modules: next.modules,
   };

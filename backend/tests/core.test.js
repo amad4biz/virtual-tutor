@@ -9,6 +9,7 @@ import {
   signParentPinToken,
 } from '../middleware/auth.js';
 import { evaluateFeatureAccess } from '../middleware/featureGate.js';
+import { classifyFamilyEngagement } from '../routes/admin.js';
 import {
   createConcurrencyLimiter,
   shouldRetryElevenLabsStatus,
@@ -359,4 +360,86 @@ test('ElevenLabs TTS concurrency limiter & retry classifier protect voice playba
 
   assert.equal(maxObserved, 2);
   assert.deepEqual(results, [10, 20, 30, 40, 50]);
+});
+
+test('requireApprovalWhenFree defaults ON and engagement classifier segments families accurately', () => {
+  const defaults = getDefaultPlatformConfig();
+  assert.equal(defaults.requireApprovalWhenFree, true);
+
+  const turnedOff = sanitizePlatformConfigPatch(defaults, { requireApprovalWhenFree: false });
+  assert.equal(turnedOff.requireApprovalWhenFree, false);
+
+  const now = Date.parse('2026-12-12T18:00:00Z');
+  const twoDaysAgo = new Date(now - 2 * 86_400_000).toISOString();
+  const fifteenDaysAgo = new Date(now - 15 * 86_400_000).toISOString();
+  const fortyDaysAgo = new Date(now - 40 * 86_400_000).toISOString();
+
+  assert.equal(
+    classifyFamilyEngagement({ approvalStatus: 'pending', role: 'parent', nowMs: now }),
+    'pending'
+  );
+  assert.equal(
+    classifyFamilyEngagement({ approvalStatus: 'rejected', role: 'parent', nowMs: now }),
+    'rejected'
+  );
+  // Owner always bypasses pending/rejected
+  assert.equal(
+    classifyFamilyEngagement({
+      approvalStatus: 'pending',
+      role: 'owner',
+      sessions7d: 2,
+      totalSessions: 2,
+      lastActivityAt: twoDaysAgo,
+      nowMs: now,
+    }),
+    'active'
+  );
+  // Active within 7 days
+  assert.equal(
+    classifyFamilyEngagement({
+      approvalStatus: 'approved',
+      sessions7d: 3,
+      sessions30d: 3,
+      totalSessions: 3,
+      lastActivityAt: twoDaysAgo,
+      nowMs: now,
+    }),
+    'active'
+  );
+  // Signed up and logged in once, but 0 lessons ever -> not_using
+  assert.equal(
+    classifyFamilyEngagement({
+      approvalStatus: 'approved',
+      sessions7d: 0,
+      sessions30d: 0,
+      totalSessions: 0,
+      lastActivityAt: twoDaysAgo,
+      nowMs: now,
+    }),
+    'not_using'
+  );
+  // Used 15 days ago -> cooling
+  assert.equal(
+    classifyFamilyEngagement({
+      approvalStatus: 'approved',
+      sessions7d: 0,
+      sessions30d: 2,
+      totalSessions: 5,
+      lastActivityAt: fifteenDaysAgo,
+      nowMs: now,
+    }),
+    'cooling'
+  );
+  // Dormant >30 days -> not_using
+  assert.equal(
+    classifyFamilyEngagement({
+      approvalStatus: 'approved',
+      sessions7d: 0,
+      sessions30d: 0,
+      totalSessions: 5,
+      lastActivityAt: fortyDaysAgo,
+      nowMs: now,
+    }),
+    'not_using'
+  );
 });

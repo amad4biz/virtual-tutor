@@ -173,8 +173,39 @@
             ← Back to Sign In
           </button>
         </form>
+      } @else if (pendingApprovalMessage()) {
+        <div class="alert alert-info" role="status" style="flex-direction:column;align-items:flex-start;gap:10px;padding:18px;">
+          <strong style="font-size:1.05rem;">⏳ Account Submitted — Waiting for Approval</strong>
+          <p style="margin:0;line-height:1.5;">{{ pendingApprovalMessage() }}</p>
+          <p style="margin:0;font-size:.88rem;opacity:.85;">
+            Once approved, simply return here and sign in with <strong>{{ regEmail() }}</strong>.
+          </p>
+          <button type="button" class="btn btn-primary btn-block" (click)="setMode('login')">
+            🔑 Go to Parent Sign In
+          </button>
+        </div>
       } @else {
         <form class="auth-form" (ngSubmit)="submitRegister()">
+          @if (requireApprovalWhenFree()) {
+            <div class="alert alert-info" style="font-size:.86rem;padding:10px 12px;">
+              <span aria-hidden="true">🛡️</span>
+              <span><strong>Free Early Access:</strong> New accounts are briefly reviewed by our team before activation to keep Tutor Balal spam-free.</span>
+            </div>
+          }
+
+          <!-- Anti-bot honeypot field (hidden from real users) -->
+          <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;" aria-hidden="true">
+            <label for="regWebsite">Website</label>
+            <input
+              id="regWebsite"
+              name="website"
+              type="text"
+              tabindex="-1"
+              autocomplete="off"
+              [ngModel]="honeypotWebsite()"
+              (ngModelChange)="honeypotWebsite.set($event)"
+            />
+          </div>
           <div class="two-col">
             <div>
               <label class="field-label" for="regName">Parent Name</label>

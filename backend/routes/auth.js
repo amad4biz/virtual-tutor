@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 import express from 'express';
 import pool from '../config/mysql.js';
 import {
+  ensureParentApprovalColumns,
   ensureParentRoleColumn,
+  getOwnerNotificationEmails,
+  invalidateParentAccessCache,
   requireAuth,
   resolveEffectiveRole,
   signParentPinToken,
@@ -21,6 +24,7 @@ import {
 } from '../services/billingService.js';
 import { sendEmail } from '../services/emailSender.js';
 import { escapeHtml } from '../services/parentReportBuilder.js';
+import { getPlatformConfig } from '../services/platformConfig.js';
 import { mapStudentRow } from '../services/rewardsEngine.js';
 import { hashSecret, isHashedSecret, verifySecret } from '../utils/password.js';
 
@@ -35,6 +39,13 @@ const authFormLimiter = createRateLimiter({
   message: 'Too many sign-in or recovery attempts. Please wait a few minutes and try again.',
 });
 
+const registerLimiter = createRateLimiter({
+  windowMs: 60 * 60_000,
+  max: Number(process.env.REGISTER_RATE_LIMIT_PER_HOUR || 5),
+  keyPrefix: 'auth_register',
+  message: 'Too many account signups from this network. Please wait an hour or contact tutor@balalpoulo.com.',
+});
+
 const pinRouteLimiter = createRateLimiter({
   windowMs: 15 * 60_000,
   max: Number(process.env.PIN_IP_LIMIT_PER_15M || 30),
@@ -45,6 +56,7 @@ const pinRouteLimiter = createRateLimiter({
 async function ensureAuthHygieneSchema() {
   if (authHygieneEnsured) return;
   await ensureParentRoleColumn();
+  await ensureParentApprovalColumns();
   try {
     const [cols] = await pool.query(
       `SELECT COLUMN_NAME
@@ -152,9 +164,30 @@ function mapParent(row) {
     email: row.email,
     name: row.name,
     role: resolveEffectiveRole(row),
+    approvalStatus: row.approval_status || 'approved',
     emailVerified: Boolean(row.email_verified),
     createdAt: row.created_at,
   };
+}
+
+async function notifyOwnerOfPendingSignup(parent, childCount) {
+  const ownerEmails = getOwnerNotificationEmails();
+  if (ownerEmails.length === 0) return;
+  const adminUrl = `${getAppBaseUrl()}/admin`;
+  await sendEmail({
+    to: ownerEmails,
+    subject: `🛡️ New Tutor Balal signup waiting for approval: ${parent.name}`,
+    html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
+      <h2>🛡️ New Family Account Pending Approval</h2>
+      <p><strong>${escapeHtml(parent.name)}</strong> (${escapeHtml(parent.email)}) just requested free access to Tutor Balal${childCount > 0 ? ` with ${childCount} child profile` : ''}.</p>
+      <p style="margin:24px 0;">
+        <a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
+          Review &amp; Approve in Admin Console
+        </a>
+      </p>
+    </div>`,
+    text: `New Tutor Balal signup pending approval: ${parent.name} (${parent.email}). Review at ${adminUrl}`,
+  });
 }
 
 function mapStudent(row) {
@@ -164,11 +197,17 @@ function mapStudent(row) {
 /**
  * POST /api/auth/register
  * Registers a new parent account (and optionally creates their first child profile).
+ * When Payments are OFF and requireApprovalWhenFree is ON, new non-staff accounts enter 'pending' review.
  */
-router.post('/register', authFormLimiter, async (req, res, next) => {
+router.post('/register', registerLimiter, async (req, res, next) => {
   await ensureAuthHygieneSchema();
   const conn = await pool.getConnection();
   try {
+    // Honeypot anti-bot check (real users never fill this hidden input)
+    if (String(req.body.website || '').trim()) {
+      return res.status(400).json({ error: 'Unable to process registration request.' });
+    }
+
     const name = String(req.body.name || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
@@ -199,6 +238,14 @@ router.post('/register', authFormLimiter, async (req, res, next) => {
       return res.status(409).json({ error: 'An account with this email already exists. Try signing in instead.' });
     }
 
+    const platformConfig = await getPlatformConfig();
+    const initialRole = resolveEffectiveRole({ email, role: 'parent' });
+    const needsApproval =
+      !platformConfig.paymentsEnabled &&
+      platformConfig.requireApprovalWhenFree !== false &&
+      initialRole === 'parent';
+    const approvalStatus = needsApproval ? 'pending' : 'approved';
+
     await conn.beginTransaction();
 
     const passwordHash = hashSecret(password);
@@ -207,9 +254,19 @@ router.post('/register', authFormLimiter, async (req, res, next) => {
     const [parentRes] = await conn.query(
       `INSERT INTO parents (
          email, name, password_hash, pin_code,
+         approval_status, approved_at, last_login_at,
          coppa_consent_at, coppa_consent_version, coppa_consent_ip
-       ) VALUES (?, ?, ?, ?, NOW(), '2026-01', ?)`,
-      [email, name, passwordHash, pinHash, getClientIp(req).slice(0, 64)]
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), '2026-01', ?)`,
+      [
+        email,
+        name,
+        passwordHash,
+        pinHash,
+        approvalStatus,
+        needsApproval ? null : new Date(),
+        needsApproval ? null : new Date(),
+        getClientIp(req).slice(0, 64),
+      ]
     );
     const parentId = parentRes.insertId;
 
@@ -228,9 +285,10 @@ router.post('/register', authFormLimiter, async (req, res, next) => {
     }
 
     await conn.commit();
+    invalidateParentAccessCache(parentId);
 
     const [[parentRow]] = await conn.query(
-      'SELECT id, email, name, role, email_verified, created_at FROM parents WHERE id = ?',
+      'SELECT id, email, name, role, approval_status, email_verified, created_at FROM parents WHERE id = ?',
       [parentId]
     );
     const [studentRows] = await conn.query(
@@ -239,13 +297,24 @@ router.post('/register', authFormLimiter, async (req, res, next) => {
     );
 
     const parent = mapParent(parentRow);
-    const token = signParentToken(parent);
-
-    // Provision 7-day free trial and send verification email
     await ensureFamilyTrial(parent.id, parent.role).catch(() => {});
+
+    if (needsApproval) {
+      notifyOwnerOfPendingSignup(parent, studentRows.length).catch(() => {});
+      return res.status(201).json({
+        pendingApproval: true,
+        message:
+          'Your family account request has been received! Tutor Balal is currently in free early access — your account will be activated as soon as an admin approves it.',
+        parent,
+        students: studentRows.map(mapStudent),
+      });
+    }
+
+    const token = signParentToken(parent);
     sendVerificationEmail(parent).catch(() => {});
 
     return res.status(201).json({
+      pendingApproval: false,
       token,
       parent,
       students: studentRows.map(mapStudent),
@@ -273,7 +342,7 @@ router.post('/login', authFormLimiter, async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, email_verified, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
+      'SELECT id, email, name, role, approval_status, rejection_reason, email_verified, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
       [email]
     );
     if (rows.length === 0 || !verifySecret(password, rows[0].password_hash)) {
@@ -281,6 +350,25 @@ router.post('/login', authFormLimiter, async (req, res, next) => {
     }
 
     const parent = mapParent(rows[0]);
+    if (parent.role !== 'owner' && parent.role !== 'admin') {
+      if (parent.approvalStatus === 'pending') {
+        return res.status(403).json({
+          code: 'ACCOUNT_PENDING_APPROVAL',
+          error:
+            'Your family account is waiting for admin approval. You will be able to sign in as soon as it is approved!',
+        });
+      }
+      if (parent.approvalStatus === 'rejected') {
+        return res.status(403).json({
+          code: 'ACCOUNT_REJECTED',
+          error:
+            'This account does not have access to Tutor Balal. Please contact tutor@balalpoulo.com if you believe this is a mistake.',
+        });
+      }
+    }
+
+    await pool.query('UPDATE parents SET last_login_at = NOW() WHERE id = ?', [parent.id]).catch(() => {});
+
     const [studentRows] = await pool.query(
       'SELECT * FROM students WHERE parent_id = ? ORDER BY id ASC',
       [parent.id]
@@ -305,11 +393,16 @@ router.get('/me', requireAuth, async (req, res, next) => {
   try {
     await ensureAuthHygieneSchema();
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, email_verified, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, approval_status, last_login_at, email_verified, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
     if (rows.length === 0) {
       return res.status(401).json({ error: 'Parent account no longer exists.' });
+    }
+
+    const lastLoginMs = rows[0].last_login_at ? new Date(rows[0].last_login_at).getTime() : 0;
+    if (!lastLoginMs || Date.now() - lastLoginMs > 3600_000) {
+      await pool.query('UPDATE parents SET last_login_at = NOW() WHERE id = ?', [req.parent.id]).catch(() => {});
     }
 
     const [studentRows] = await pool.query(

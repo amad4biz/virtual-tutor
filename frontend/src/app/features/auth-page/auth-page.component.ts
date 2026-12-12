@@ -20,6 +20,7 @@ export class AuthPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly paymentsEnabled = this.platformConfig.paymentsEnabled;
+  readonly requireApprovalWhenFree = this.platformConfig.requireApprovalWhenFree;
   readonly trialDays = this.platformConfig.trialDays;
 
   readonly enableDemoMode = environment.enableDemoMode;
@@ -27,6 +28,7 @@ export class AuthPageComponent implements OnInit {
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
+  readonly pendingApprovalMessage = signal<string | null>(null);
 
   // Login form state
   readonly loginEmail = signal<string>('');
@@ -43,6 +45,7 @@ export class AuthPageComponent implements OnInit {
   readonly regPassword = signal<string>('');
   readonly regPinCode = signal<string>('1234');
   readonly coppaConsent = signal<boolean>(false);
+  readonly honeypotWebsite = signal<string>('');
   readonly childName = signal<string>('');
   readonly childGrade = signal<number>(3);
   readonly childEmoji = signal<string>('🦊');
@@ -75,6 +78,7 @@ export class AuthPageComponent implements OnInit {
     this.mode.set(next);
     this.errorMessage.set(null);
     this.successMessage.set(null);
+    this.pendingApprovalMessage.set(null);
   }
 
   submitForgotPassword(): void {
@@ -188,6 +192,7 @@ export class AuthPageComponent implements OnInit {
     }
 
     this.isSubmitting.set(true);
+    this.pendingApprovalMessage.set(null);
     this.authService
       .register({
         name,
@@ -195,6 +200,7 @@ export class AuthPageComponent implements OnInit {
         password,
         pinCode,
         coppaConsent: true,
+        website: this.honeypotWebsite(),
         firstChild: firstChildName
           ? {
               name: firstChildName,
@@ -205,8 +211,16 @@ export class AuthPageComponent implements OnInit {
           : undefined,
       })
       .subscribe({
-        next: () => {
+        next: (res) => {
           this.isSubmitting.set(false);
+          if (res.pendingApproval) {
+            this.pendingApprovalMessage.set(
+              res.message ||
+                'Your family account request has been submitted! You will be able to sign in as soon as an admin approves it.'
+            );
+            this.regPassword.set('');
+            return;
+          }
           this.router.navigate(['/profiles']);
         },
         error: (err) => {

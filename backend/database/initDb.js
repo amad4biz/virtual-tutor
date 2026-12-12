@@ -74,6 +74,23 @@ async function upgradeExistingParentsTable(connection, dbName, seedDemoAccount =
     );
   }
 
+  if (!colMap.has('approval_status')) {
+    console.log('🛡️  Upgrading parents table: adding approval_status and last_login_at columns...');
+    await connection.query(
+      `ALTER TABLE parents
+       ADD COLUMN approval_status ENUM('approved', 'pending', 'rejected') NOT NULL DEFAULT 'approved' AFTER role,
+       ADD COLUMN approved_at TIMESTAMP NULL AFTER approval_status,
+       ADD COLUMN approved_by INT UNSIGNED NULL AFTER approved_at,
+       ADD COLUMN rejection_reason VARCHAR(255) NULL AFTER approved_by,
+       ADD COLUMN last_login_at TIMESTAMP NULL AFTER rejection_reason`
+    );
+  } else if (!colMap.has('last_login_at')) {
+    await connection.query(
+      `ALTER TABLE parents
+       ADD COLUMN last_login_at TIMESTAMP NULL AFTER rejection_reason`
+    );
+  }
+
   const pinCol = colMap.get('pin_code');
   if (pinCol && Number(pinCol.CHARACTER_MAXIMUM_LENGTH || 0) < 200) {
     console.log('🔐 Upgrading parents table: widening pin_code column for hashed PINs...');

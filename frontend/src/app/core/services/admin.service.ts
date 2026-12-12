@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AdminErrorLogsResponse,
   AdminOverviewResponse,
+  ApprovalStatus,
   EmailProviderStatus,
   GlobalEmailSettings,
   ModuleDefinition,
@@ -39,6 +40,7 @@ export class AdminService {
   updatePlatformConfig(patch: {
     paymentsEnabled?: boolean;
     enforcePaywall?: boolean;
+    requireApprovalWhenFree?: boolean;
     trialDays?: number;
     modules?: Record<string, { enabled?: boolean; access?: 'free' | 'paid' }>;
   }): Observable<AdminConfigResponse> {
@@ -123,6 +125,24 @@ export class AdminService {
     return this.http.patch<{ parentId: number; role: UserRole }>(
       `/api/admin/users/${parentId}/role`,
       { role }
+    );
+  }
+
+  updateFamilyApproval(
+    parentId: number,
+    status: ApprovalStatus,
+    reason?: string
+  ): Observable<{ parentId: number; approvalStatus: ApprovalStatus; rejectionReason: string | null }> {
+    return this.http.patch<{
+      parentId: number;
+      approvalStatus: ApprovalStatus;
+      rejectionReason: string | null;
+    }>(`/api/admin/families/${parentId}/approval`, { status, reason });
+  }
+
+  deleteFamily(parentId: number): Observable<{ deleted: boolean; parentId: number }> {
+    return this.http.delete<{ deleted: boolean; parentId: number }>(
+      `/api/admin/families/${parentId}`
     );
   }
 }

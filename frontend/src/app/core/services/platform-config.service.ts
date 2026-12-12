@@ -10,6 +10,7 @@ import {
 const DEFAULT_CONFIG: PlatformFeatureConfig = {
   paymentsEnabled: false,
   enforcePaywall: false,
+  requireApprovalWhenFree: true,
   trialDays: 7,
   modules: {
     math: { enabled: true, access: 'free' },
@@ -37,6 +38,9 @@ export class PlatformConfigService {
   readonly loaded = signal<boolean>(false);
 
   readonly paymentsEnabled = computed<boolean>(() => Boolean(this.config().paymentsEnabled));
+  readonly requireApprovalWhenFree = computed<boolean>(
+    () => !this.paymentsEnabled() && this.config().requireApprovalWhenFree !== false
+  );
   readonly trialDays = computed<number>(() => this.config().trialDays || 7);
   readonly enforcePaywall = computed<boolean>(
     () => Boolean(this.config().paymentsEnabled && this.config().enforcePaywall)

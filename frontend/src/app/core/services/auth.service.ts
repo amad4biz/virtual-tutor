@@ -59,6 +59,7 @@ export class AuthService {
   }
 
   private persistSession(res: AuthResponse): void {
+    if (!res.token) return;
     this.token.set(res.token);
     this.parent.set(res.parent);
     try {
@@ -82,8 +83,10 @@ export class AuthService {
   register(payload: RegisterPayload): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/register', payload).pipe(
       tap((res) => {
-        this.lockParentDashboard();
-        this.persistSession(res);
+        if (!res.pendingApproval && res.token) {
+          this.lockParentDashboard();
+          this.persistSession(res);
+        }
       })
     );
   }
