@@ -87,6 +87,24 @@ export class AdminService {
     }>('/api/admin/settings/email', payload);
   }
 
+  sendAdminTestEmail(to?: string): Observable<{
+    provider: string;
+    status: 'sent' | 'preview';
+    to: string;
+    messageId: string | null;
+    note?: string;
+    providerStatus: EmailProviderStatus;
+  }> {
+    return this.http.post<{
+      provider: string;
+      status: 'sent' | 'preview';
+      to: string;
+      messageId: string | null;
+      note?: string;
+      providerStatus: EmailProviderStatus;
+    }>('/api/admin/settings/email-test', to ? { to } : {});
+  }
+
   updateFamilyEmailPreferences(
     parentId: number,
     payload: Partial<ParentEmailPreferences>

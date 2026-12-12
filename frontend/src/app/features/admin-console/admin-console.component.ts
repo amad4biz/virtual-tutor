@@ -69,6 +69,7 @@ export class AdminConsoleComponent implements OnInit {
 
   // Global email controls
   readonly isSavingGlobal = signal<boolean>(false);
+  readonly isSendingTestEmail = signal<boolean>(false);
   readonly maxManualPerDay = signal<number>(5);
   readonly previewPeriodDays = signal<number>(7);
 
@@ -667,6 +668,35 @@ export class AdminConsoleComponent implements OnInit {
       default:
         return family.neverStarted ? '⚪ Never Started' : '⚪ Dormant 30d+';
     }
+  }
+
+  sendTestEmailToMe(): void {
+    if (this.isSendingTestEmail()) return;
+    this.isSendingTestEmail.set(true);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService.sendAdminTestEmail().subscribe({
+      next: (res) => {
+        this.isSendingTestEmail.set(false);
+        if (res.status === 'sent') {
+          this.noticeMessage.set(
+            `✅ Live test email sent to ${res.to} via ${res.provider.toUpperCase()}! Check your inbox.`
+          );
+        } else {
+          this.noticeMessage.set(
+            res.note ||
+              `🧪 Preview mode only (${res.to}). Add EMAIL_PROVIDER=resend, RESEND_API_KEY, and EMAIL_FROM in Railway to deliver live emails.`
+          );
+        }
+      },
+      error: (err) => {
+        this.isSendingTestEmail.set(false);
+        this.errorMessage.set(
+          err?.error?.error || 'Test email failed. Check Error Logs for Resend/SMTP details.'
+        );
+      },
+    });
   }
 
   closePreview(): void {

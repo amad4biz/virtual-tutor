@@ -834,6 +834,14 @@
             @if (!data.providerStatus.configured) {
               <small class="muted">Add RESEND_API_KEY &amp; EMAIL_FROM in Railway for live delivery</small>
             }
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="isSendingTestEmail()"
+              (click)="sendTestEmailToMe()"
+            >
+              {{ isSendingTestEmail() ? 'Sending test...' : '🧪 Send Test Email to Me' }}
+            </button>
           </div>
 
           <div class="meta-pill">

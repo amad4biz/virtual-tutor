@@ -347,6 +347,44 @@ router.put('/settings/email', async (req, res, next) => {
 });
 
 /**
+ * POST /api/admin/settings/email-test
+ * Sends a quick live connectivity test email to the signed-in admin (or specified email).
+ */
+router.post('/settings/email-test', async (req, res, next) => {
+  try {
+    const targetEmail = String(req.body?.to || req.parent?.email || '').trim().toLowerCase();
+    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      return res.status(400).json({ error: 'Valid recipient email is required.' });
+    }
+    const providerStatus = getEmailProviderStatus();
+    const sentAt = new Date().toISOString();
+    const result = await sendEmail({
+      to: [targetEmail],
+      subject: '🦉 Tutor Balal — Live Email Delivery Test',
+      html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
+        <h2>✅ Tutor Balal Email Delivery Is Live!</h2>
+        <p>This test email was triggered from your <strong>Admin Console</strong> at <code>${escapeHtml(sentAt)}</code>.</p>
+        <p style="color:#475569;font-size:14px;">
+          Provider: <strong>${escapeHtml(providerStatus.provider)}</strong><br/>
+          From: <code>${escapeHtml(providerStatus.fromAddress)}</code>
+          ${providerStatus.replyTo ? `<br/>Reply-To: <code>${escapeHtml(providerStatus.replyTo)}</code>` : ''}
+        </p>
+        <p style="color:#64748b;font-size:13px;">Verification, password reset, approval alerts, welcome emails, and parent digests are ready to deliver.</p>
+      </div>`,
+      text: `Tutor Balal email delivery test succeeded at ${sentAt} via ${providerStatus.provider} (From: ${providerStatus.fromAddress}).`,
+    });
+
+    return res.json({
+      ...result,
+      to: targetEmail,
+      providerStatus,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
  * PUT /api/admin/families/:parentId/email
  * Enables/disables or updates email preferences for a specific family.
  */

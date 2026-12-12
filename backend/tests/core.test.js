@@ -22,7 +22,7 @@ import {
   securityHeaders,
 } from '../middleware/security.js';
 import { getPlanCatalog, verifyStripeWebhookSignature } from '../services/billingService.js';
-import { parseRecipientEmails } from '../services/emailSender.js';
+import { getEmailProviderStatus, parseRecipientEmails } from '../services/emailSender.js';
 import { inferErrorSource, redactSensitiveText } from '../services/errorLogger.js';
 import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
@@ -442,4 +442,22 @@ test('requireApprovalWhenFree defaults ON and engagement classifier segments fam
     }),
     'not_using'
   );
+});
+
+test('getEmailProviderStatus exposes replyTo and preview fallback cleanly', () => {
+  const prevReply = process.env.EMAIL_REPLY_TO;
+  const prevProv = process.env.EMAIL_PROVIDER;
+  process.env.EMAIL_REPLY_TO = 'tutor@balalpoulo.com';
+  process.env.EMAIL_PROVIDER = 'preview';
+  try {
+    const status = getEmailProviderStatus();
+    assert.equal(status.provider, 'preview');
+    assert.equal(status.configured, false);
+    assert.equal(status.replyTo, 'tutor@balalpoulo.com');
+  } finally {
+    if (prevReply === undefined) delete process.env.EMAIL_REPLY_TO;
+    else process.env.EMAIL_REPLY_TO = prevReply;
+    if (prevProv === undefined) delete process.env.EMAIL_PROVIDER;
+    else process.env.EMAIL_PROVIDER = prevProv;
+  }
 });
