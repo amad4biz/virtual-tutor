@@ -117,14 +117,14 @@
             <h2>Payments &amp; Paywall Master Controls</h2>
             <p class="muted">
               @if (paymentsEnabled()) {
-                Billing plans and upgrade buttons are visible in the Parent Dashboard.
+                Public pricing cards on the landing page and billing/upgrade buttons in the Parent Dashboard are visible.
                 @if (enforcePaywall()) {
                   Modules marked <strong>Paid</strong> are locked for expired-trial families until they upgrade.
                 } @else {
                   Paywall enforcement is <strong>OFF</strong> — all enabled modules remain accessible while families can still upgrade voluntarily.
                 }
               } @else {
-                Payments are completely turned OFF. Upgrade banners are hidden and every enabled module is free for all families.
+                Payments are completely turned OFF. Public pricing cards, free-trial labels, and upgrade banners are hidden, and every enabled module is free for all families.
               }
             </p>
           </div>

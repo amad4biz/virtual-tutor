@@ -37,6 +37,7 @@ export class PlatformConfigService {
   readonly loaded = signal<boolean>(false);
 
   readonly paymentsEnabled = computed<boolean>(() => Boolean(this.config().paymentsEnabled));
+  readonly trialDays = computed<number>(() => this.config().trialDays || 7);
   readonly enforcePaywall = computed<boolean>(
     () => Boolean(this.config().paymentsEnabled && this.config().enforcePaywall)
   );

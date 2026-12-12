@@ -10,7 +10,7 @@
 
       <div class="hero-ctas">
         <a class="btn btn-primary btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
-          ✨ Start 7-Day Free Trial
+          {{ paymentsEnabled() ? '✨ Start ' + trialDays() + '-Day Free Trial' : '✨ Create Free Family Account' }}
         </a>
         <a class="btn btn-outline btn-lg" routerLink="/auth">
           🔑 Parent Sign In
@@ -86,58 +86,60 @@
     </ul>
   </div>
 
-  <!-- Simple Family Pricing -->
-  <div class="section-block" id="pricing">
-    <div class="section-header">
-      <span class="badge badge-gold">💳 Simple Family Pricing</span>
-      <h2>One Plan Covers Your Whole Family</h2>
-      <p class="muted">Start with a 7-day free trial. Cancel anytime in 1 click.</p>
-    </div>
+  <!-- Simple Family Pricing (shown only when Payments are enabled in Admin Console) -->
+  @if (paymentsEnabled()) {
+    <div class="section-block" id="pricing">
+      <div class="section-header">
+        <span class="badge badge-gold">💳 Simple Family Pricing</span>
+        <h2>One Plan Covers Your Whole Family</h2>
+        <p class="muted">Start with a {{ trialDays() }}-day free trial. Cancel anytime in 1 click.</p>
+      </div>
 
-    <div class="pricing-grid">
-      <article class="card price-card">
-        <span class="badge badge-blue">Flexible Monthly</span>
-        <h3>Family Pro Monthly</h3>
-        <div class="price-row">
-          <strong>$12.99</strong>
-          <span>/ month</span>
-        </div>
-        <ul class="price-list">
-          <li>✅ Up to 6 K–6 child profiles</li>
-          <li>✅ Unlimited deterministic math, quests &amp; money lessons</li>
-          <li>✅ Homework Snapper, Read-Aloud Coach &amp; AI Stories</li>
-          <li>✅ Parent Dashboard + Prize Challenges</li>
-        </ul>
-        <a class="btn btn-outline btn-lg btn-block" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
-          Start 7-Day Free Trial
-        </a>
-      </article>
+      <div class="pricing-grid">
+        <article class="card price-card">
+          <span class="badge badge-blue">Flexible Monthly</span>
+          <h3>Family Pro Monthly</h3>
+          <div class="price-row">
+            <strong>$12.99</strong>
+            <span>/ month</span>
+          </div>
+          <ul class="price-list">
+            <li>✅ Up to 6 K–6 child profiles</li>
+            <li>✅ Unlimited deterministic math, quests &amp; money lessons</li>
+            <li>✅ Homework Snapper, Read-Aloud Coach &amp; AI Stories</li>
+            <li>✅ Parent Dashboard + Prize Challenges</li>
+          </ul>
+          <a class="btn btn-outline btn-lg btn-block" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
+            Start {{ trialDays() }}-Day Free Trial
+          </a>
+        </article>
 
-      <article class="card price-card price-featured">
-        <span class="badge badge-green">⭐ Most Popular • Save 36%</span>
-        <h3>Family Pro Annual</h3>
-        <div class="price-row">
-          <strong>$99</strong>
-          <span>/ year ($8.25/mo)</span>
-        </div>
-        <ul class="price-list">
-          <li>✅ Everything in Family Pro Monthly</li>
-          <li>✅ Up to 6 K–6 child profiles included</li>
-          <li>✅ Weekly Parent Progress Email Digests</li>
-          <li>✅ All upcoming K–6 skills &amp; updates included</li>
-        </ul>
-        <a class="btn btn-primary btn-lg btn-block" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
-          🚀 Start 7-Day Free Trial
-        </a>
-      </article>
+        <article class="card price-card price-featured">
+          <span class="badge badge-green">⭐ Most Popular • Save 36%</span>
+          <h3>Family Pro Annual</h3>
+          <div class="price-row">
+            <strong>$99</strong>
+            <span>/ year ($8.25/mo)</span>
+          </div>
+          <ul class="price-list">
+            <li>✅ Everything in Family Pro Monthly</li>
+            <li>✅ Up to 6 K–6 child profiles included</li>
+            <li>✅ Weekly Parent Progress Email Digests</li>
+            <li>✅ All upcoming K–6 skills &amp; updates included</li>
+          </ul>
+          <a class="btn btn-primary btn-lg btn-block" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
+            🚀 Start {{ trialDays() }}-Day Free Trial
+          </a>
+        </article>
+      </div>
     </div>
-  </div>
+  }
 
   <!-- FAQ -->
   <div class="card faq-card">
     <h2>❓ Frequently Asked Questions</h2>
     <div class="faq-list">
-      @for (item of faqs; track item.q; let i = $index) {
+      @for (item of faqs(); track item.q; let i = $index) {
         <div class="faq-item">
           <button type="button" class="faq-q" (click)="toggleFaq(i)">
             <span>{{ item.q }}</span>

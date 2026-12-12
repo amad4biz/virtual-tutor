@@ -304,7 +304,13 @@
           </label>
 
           <button type="submit" class="btn btn-success btn-lg btn-block" [disabled]="isSubmitting()">
-            {{ isSubmitting() ? 'Creating Family Account...' : '✅ Start 7-Day Free Trial & Create Account' }}
+            @if (isSubmitting()) {
+              Creating Family Account...
+            } @else if (paymentsEnabled()) {
+              ✅ Start {{ trialDays() }}-Day Free Trial &amp; Create Account
+            } @else {
+              ✅ Create Free Family Account
+            }
           </button>
         </form>
       }

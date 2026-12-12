@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
+import { PlatformConfigService } from '../../core/services/platform-config.service';
 
 @Component({
   selector: 'app-auth-page',
@@ -14,8 +15,12 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class AuthPageComponent implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly platformConfig = inject(PlatformConfigService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+
+  readonly paymentsEnabled = this.platformConfig.paymentsEnabled;
+  readonly trialDays = this.platformConfig.trialDays;
 
   readonly enableDemoMode = environment.enableDemoMode;
   readonly mode = signal<'login' | 'register' | 'forgot' | 'reset'>('login');

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PlatformConfigService } from '../../core/services/platform-config.service';
 
 @Component({
   selector: 'app-landing-page',
@@ -10,6 +11,10 @@ import { RouterLink } from '@angular/router';
   styleUrl: './landing-page.component.css',
 })
 export class LandingPageComponent {
+  private readonly platformConfig = inject(PlatformConfigService);
+
+  readonly paymentsEnabled = this.platformConfig.paymentsEnabled;
+  readonly trialDays = this.platformConfig.trialDays;
   readonly openFaqIndex = signal<number | null>(0);
 
   readonly features = [
@@ -39,7 +44,7 @@ export class LandingPageComponent {
     },
   ];
 
-  readonly faqs = [
+  readonly faqs = computed(() => [
     {
       q: 'Will Tutor Balal just give my child the homework answer?',
       a: 'Never! Tutor Balal uses Socratic hints and Twin Problems with different numbers so your child actually learns how to solve their worksheet independently.',
@@ -52,11 +57,16 @@ export class LandingPageComponent {
       q: 'Is Tutor Balal safe and private for kids under 13?',
       a: 'Yes. There are zero ads, zero chat rooms, and zero behavioral trackers. Worksheet photos and read-aloud clips are processed transiently and deleted immediately. Parents can export or delete all family data anytime.',
     },
-    {
-      q: 'How many children are included in one Family Pro subscription?',
-      a: 'One Family Pro plan covers up to 6 children (Grades K–6), each with their own avatar, locked grade level, stars, streaks, and Parent Dashboard analytics.',
-    },
-  ];
+    this.paymentsEnabled()
+      ? {
+          q: 'How many children are included in one Family Pro subscription?',
+          a: 'One Family Pro plan covers up to 6 children (Grades K–6), each with their own avatar, locked grade level, stars, streaks, and Parent Dashboard analytics.',
+        }
+      : {
+          q: 'How many children can I add to one family account?',
+          a: 'One family account supports up to 6 children (Grades K–6), each with their own avatar, locked grade level, stars, streaks, and Parent Dashboard analytics.',
+        },
+  ]);
 
   toggleFaq(idx: number): void {
     this.openFaqIndex.update((cur) => (cur === idx ? null : idx));
