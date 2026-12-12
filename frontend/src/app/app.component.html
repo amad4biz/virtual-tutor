@@ -17,35 +17,56 @@
       @if (isAuthenticated()) {
         <!-- Desktop Navigation -->
         <nav class="desktop-nav" aria-label="Primary Navigation">
-          <a
-            class="nav-pill"
-            routerLink="/math"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{ exact: false }"
-          >
-            <span aria-hidden="true">🧮</span>
-            <span>Math</span>
-          </a>
-          <a class="nav-pill" routerLink="/reading" routerLinkActive="active">
-            <span aria-hidden="true">📖</span>
-            <span>Reading</span>
-          </a>
-          <a class="nav-pill" routerLink="/quests" routerLinkActive="active">
-            <span aria-hidden="true">⚡</span>
-            <span>Quests</span>
-          </a>
-          <a class="nav-pill" routerLink="/finance" routerLinkActive="active">
-            <span aria-hidden="true">💰</span>
-            <span>Money</span>
-          </a>
-          <a class="nav-pill" routerLink="/rewards" routerLinkActive="active">
-            <span aria-hidden="true">🛍️</span>
-            <span>Shop</span>
-          </a>
+          @if (showNavModule('math')) {
+            <a
+              class="nav-pill"
+              routerLink="/math"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: false }"
+            >
+              <span aria-hidden="true">🧮</span>
+              <span>Math</span>
+              @if (showProTag('math')) { <small aria-label="Pro">👑</small> }
+            </a>
+          }
+          @if (showNavModule('reading')) {
+            <a class="nav-pill" routerLink="/reading" routerLinkActive="active">
+              <span aria-hidden="true">📖</span>
+              <span>Reading</span>
+              @if (showProTag('reading')) { <small aria-label="Pro">👑</small> }
+            </a>
+          }
+          @if (showNavModule('quests')) {
+            <a class="nav-pill" routerLink="/quests" routerLinkActive="active">
+              <span aria-hidden="true">⚡</span>
+              <span>Quests</span>
+              @if (showProTag('quests')) { <small aria-label="Pro">👑</small> }
+            </a>
+          }
+          @if (showNavModule('finance')) {
+            <a class="nav-pill" routerLink="/finance" routerLinkActive="active">
+              <span aria-hidden="true">💰</span>
+              <span>Money</span>
+              @if (showProTag('finance')) { <small aria-label="Pro">👑</small> }
+            </a>
+          }
+          @if (showNavModule('rewards')) {
+            <a class="nav-pill" routerLink="/rewards" routerLinkActive="active">
+              <span aria-hidden="true">🛍️</span>
+              <span>Shop</span>
+              @if (showProTag('rewards')) { <small aria-label="Pro">👑</small> }
+            </a>
+          }
           <a class="nav-pill" routerLink="/parents" routerLinkActive="active">
             <span aria-hidden="true">👨‍👩‍👧</span>
             <span>Parents</span>
           </a>
+          @if (isStaff()) {
+            <a class="nav-pill" routerLink="/admin" routerLinkActive="active">
+              <span aria-hidden="true">🛡️</span>
+              <span>Admin</span>
+            </a>
+          }
         </nav>
 
         <!-- Active Student Reward Pills -->
@@ -98,37 +119,53 @@
   </main>
 
   @if (isAuthenticated()) {
-    <!-- Mobile Bottom Navigation Bar (5 large >= 54px touch targets) -->
+    <!-- Mobile Bottom Navigation Bar (large >= 54px touch targets) -->
     <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
-      <a
-        class="bottom-tab"
-        routerLink="/math"
-        routerLinkActive="active"
-        [routerLinkActiveOptions]="{ exact: false }"
-      >
-        <span class="tab-icon" aria-hidden="true">🧮</span>
-        <span class="tab-label">Math</span>
-      </a>
-      <a class="bottom-tab" routerLink="/reading" routerLinkActive="active">
-        <span class="tab-icon" aria-hidden="true">📖</span>
-        <span class="tab-label">Reading</span>
-      </a>
-      <a class="bottom-tab" routerLink="/quests" routerLinkActive="active">
-        <span class="tab-icon" aria-hidden="true">⚡</span>
-        <span class="tab-label">Quests</span>
-      </a>
-      <a class="bottom-tab" routerLink="/finance" routerLinkActive="active">
-        <span class="tab-icon" aria-hidden="true">💰</span>
-        <span class="tab-label">Money</span>
-      </a>
-      <a class="bottom-tab" routerLink="/rewards" routerLinkActive="active">
-        <span class="tab-icon" aria-hidden="true">🛍️</span>
-        <span class="tab-label">Shop</span>
-      </a>
+      @if (showNavModule('math')) {
+        <a
+          class="bottom-tab"
+          routerLink="/math"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: false }"
+        >
+          <span class="tab-icon" aria-hidden="true">🧮</span>
+          <span class="tab-label">Math</span>
+        </a>
+      }
+      @if (showNavModule('reading')) {
+        <a class="bottom-tab" routerLink="/reading" routerLinkActive="active">
+          <span class="tab-icon" aria-hidden="true">📖</span>
+          <span class="tab-label">Reading</span>
+        </a>
+      }
+      @if (showNavModule('quests')) {
+        <a class="bottom-tab" routerLink="/quests" routerLinkActive="active">
+          <span class="tab-icon" aria-hidden="true">⚡</span>
+          <span class="tab-label">Quests</span>
+        </a>
+      }
+      @if (showNavModule('finance')) {
+        <a class="bottom-tab" routerLink="/finance" routerLinkActive="active">
+          <span class="tab-icon" aria-hidden="true">💰</span>
+          <span class="tab-label">Money</span>
+        </a>
+      }
+      @if (showNavModule('rewards')) {
+        <a class="bottom-tab" routerLink="/rewards" routerLinkActive="active">
+          <span class="tab-icon" aria-hidden="true">🛍️</span>
+          <span class="tab-label">Shop</span>
+        </a>
+      }
       <a class="bottom-tab" routerLink="/parents" routerLinkActive="active">
         <span class="tab-icon" aria-hidden="true">👨‍👩‍👧</span>
         <span class="tab-label">Parents</span>
       </a>
+      @if (isStaff()) {
+        <a class="bottom-tab" routerLink="/admin" routerLinkActive="active">
+          <span class="tab-icon" aria-hidden="true">🛡️</span>
+          <span class="tab-label">Admin</span>
+        </a>
+      }
     </nav>
   }
 </div>

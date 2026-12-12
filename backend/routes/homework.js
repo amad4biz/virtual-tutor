@@ -6,6 +6,7 @@ import multer from 'multer';
 import pool from '../config/mysql.js';
 import { CONCEPT_PRACTICE_PRESETS } from '../database/seedContent.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
+import { requireFeature } from '../middleware/featureGate.js';
 import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { analyzeHomeworkImage } from '../services/homeworkAnalyzer.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
@@ -45,7 +46,7 @@ function safeJsonParse(value, fallback = null) {
  * Accepts a compressed homework image upload, analyzes it via Gemini 2.5 Flash Vision,
  * checks concept_library cache, enqueues a BullMQ video job on cache miss, and saves the session.
  */
-router.post('/analyze', upload.single('image'), async (req, res, next) => {
+router.post('/analyze', requireFeature('ai_homework_scan'), upload.single('image'), async (req, res, next) => {
   const tempFilePath = req.file?.path;
   try {
     if (!req.file) {
@@ -178,7 +179,7 @@ router.post('/analyze', upload.single('image'), async (req, res, next) => {
  * Starts an instant Twin Problem session from an already-cached concept in concept_library
  * (great for practicing seeded concepts or reviewing past skills without uploading a new photo).
  */
-router.post('/practice-concept', async (req, res, next) => {
+router.post('/practice-concept', requireFeature('math'), async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const studentId = student.id;
@@ -367,7 +368,7 @@ router.post('/practice-concept', async (req, res, next) => {
  * Generates 3 brand-new math practice problems for the same concept right inside an active Tutor Session,
  * creating a fresh homework_session so solving them awards new stars and mastery!
  */
-router.post('/fresh-problems', async (req, res, next) => {
+router.post('/fresh-problems', requireFeature('math'), async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const conceptTag = String(req.body.conceptTag || '').trim();

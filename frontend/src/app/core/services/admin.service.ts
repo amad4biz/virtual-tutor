@@ -1,16 +1,26 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  AdminErrorLogsResponse,
   AdminOverviewResponse,
   EmailProviderStatus,
   GlobalEmailSettings,
+  ModuleDefinition,
   ParentEmailPreferences,
   ParentEmailPreferencesResponse,
   ParentEmailPreviewResponse,
   ParentEmailSendResponse,
+  PlatformFeatureConfig,
+  StripeConfigStatus,
   UserRole,
 } from '../models/tutor.models';
+
+export interface AdminConfigResponse {
+  platformConfig: PlatformFeatureConfig;
+  moduleDefinitions: ModuleDefinition[];
+  stripeStatus: StripeConfigStatus;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -20,6 +30,50 @@ export class AdminService {
 
   getOverview(): Observable<AdminOverviewResponse> {
     return this.http.get<AdminOverviewResponse>('/api/admin/overview');
+  }
+
+  getPlatformConfig(): Observable<AdminConfigResponse> {
+    return this.http.get<AdminConfigResponse>('/api/admin/config');
+  }
+
+  updatePlatformConfig(patch: {
+    paymentsEnabled?: boolean;
+    enforcePaywall?: boolean;
+    trialDays?: number;
+    modules?: Record<string, { enabled?: boolean; access?: 'free' | 'paid' }>;
+  }): Observable<AdminConfigResponse> {
+    return this.http.put<AdminConfigResponse>('/api/admin/config', patch);
+  }
+
+  getErrorLogs(filters?: {
+    severity?: string;
+    source?: string;
+    resolved?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Observable<AdminErrorLogsResponse> {
+    let params = new HttpParams();
+    if (filters?.severity) params = params.set('severity', filters.severity);
+    if (filters?.source) params = params.set('source', filters.source);
+    if (filters?.resolved) params = params.set('resolved', filters.resolved);
+    if (filters?.search) params = params.set('search', filters.search);
+    if (filters?.limit) params = params.set('limit', String(filters.limit));
+    if (filters?.offset) params = params.set('offset', String(filters.offset));
+    return this.http.get<AdminErrorLogsResponse>('/api/admin/errors', { params });
+  }
+
+  resolveErrorLog(id: number, resolved: boolean): Observable<{ id: number; resolved: boolean }> {
+    return this.http.patch<{ id: number; resolved: boolean }>(
+      `/api/admin/errors/${id}/resolve`,
+      { resolved }
+    );
+  }
+
+  clearErrorLogs(mode: 'resolved' | 'all' = 'resolved'): Observable<{ deletedCount: number; mode: string }> {
+    return this.http.delete<{ deletedCount: number; mode: string }>('/api/admin/errors', {
+      params: new HttpParams().set('mode', mode),
+    });
   }
 
   updateGlobalEmailSettings(

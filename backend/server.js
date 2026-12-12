@@ -4,10 +4,14 @@ import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import pool, { testDbConnection } from './config/mysql.js';
-import { requireAdmin, requireAuth } from './middleware/auth.js';
+import { getJwtSecret, requireAdmin, requireAuth } from './middleware/auth.js';
+import { requireFeature } from './middleware/featureGate.js';
 import { createRateLimiter, securityHeaders } from './middleware/security.js';
 import { ensureEmailTables, startEmailScheduler } from './services/emailScheduler.js';
+import { inferErrorSource, logAppError } from './services/errorLogger.js';
+import { MODULE_DEFINITIONS, getPlatformConfig } from './services/platformConfig.js';
 import { verifyUnsubscribeToken } from './services/parentReportBuilder.js';
 import adminRouter from './routes/admin.js';
 import authRouter from './routes/auth.js';
@@ -109,6 +113,62 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api', globalApiLimiter);
 
+const clientErrorLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 20,
+  keyPrefix: 'client-err',
+  message: 'Too many error reports submitted.',
+});
+
+// Public lightweight feature & payment flags for Angular UI rendering
+app.get('/api/config/features', async (_req, res, next) => {
+  try {
+    const config = await getPlatformConfig();
+    return res.json({
+      ...config,
+      definitions: MODULE_DEFINITIONS,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Frontend uncaught runtime error collector (persists into app_error_logs for Admin Console)
+app.post('/api/client-errors', clientErrorLimiter, async (req, res) => {
+  let parentId = null;
+  const authHeader = String(req.headers.authorization || '');
+  if (authHeader.startsWith('Bearer ')) {
+    try {
+      const payload = jwt.verify(authHeader.slice(7).trim(), getJwtSecret());
+      const parsedId = Number(payload?.sub);
+      if (Number.isInteger(parsedId) && parsedId > 0) parentId = parsedId;
+    } catch {
+      // Ignore expired/invalid tokens on error telemetry
+    }
+  }
+
+  const body = req.body || {};
+  const message = String(body.message || '').trim();
+  if (!message) {
+    return res.status(400).json({ error: 'message is required.' });
+  }
+
+  await logAppError({
+    severity: body.severity === 'warn' ? 'warn' : 'error',
+    source: 'frontend',
+    statusCode: body.statusCode ? Number(body.statusCode) : null,
+    method: body.method || 'UI',
+    path: body.path || req.headers.referer || '/',
+    errorCode: body.errorCode || 'CLIENT_ERROR',
+    message,
+    stack: body.stack || null,
+    parentId,
+    userAgent: req.headers['user-agent'] || null,
+  });
+
+  return res.status(202).json({ logged: true });
+});
+
 // 1-click signed email unsubscribe (public link from parent digest footer)
 app.get('/api/dashboard/email-unsubscribe', async (req, res) => {
   const parentId = verifyUnsubscribeToken(req.query.token);
@@ -146,16 +206,16 @@ app.get('/api/dashboard/email-unsubscribe', async (req, res) => {
 app.use('/api/auth', authRouter);
 app.use('/api/billing', billingRouter);
 app.use('/api/homework', requireAuth, homeworkRouter);
-app.use('/api/concepts', requireAuth, conceptsRouter);
+app.use('/api/concepts', requireAuth, requireFeature('math'), conceptsRouter);
 app.use('/api/reading', readingRouter);
 app.use('/api/dashboard', requireAuth, dashboardRouter);
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
-app.use('/api/quests', requireAuth, questsRouter);
-app.use('/api/rewards', requireAuth, rewardsRouter);
-app.use('/api/challenges', requireAuth, challengesRouter);
-app.use('/api/finance', requireAuth, financeRouter);
-app.use('/api/tts', requireAuth, ttsRouter);
-app.use('/api/tutor', requireAuth, tutorRouter);
+app.use('/api/quests', requireAuth, requireFeature('quests'), questsRouter);
+app.use('/api/rewards', requireAuth, requireFeature('rewards'), rewardsRouter);
+app.use('/api/challenges', requireAuth, requireFeature('rewards'), challengesRouter);
+app.use('/api/finance', requireAuth, requireFeature('finance'), financeRouter);
+app.use('/api/tts', requireAuth, requireFeature('elevenlabs_voice'), ttsRouter);
+app.use('/api/tutor', requireAuth, requireFeature('ai_mini_lesson'), tutorRouter);
 
 // 404 for unknown API paths
 app.use('/api', (_req, res) => {
@@ -184,9 +244,26 @@ if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
 }
 
 // Centralized error handler
-app.use((err, _req, res, _next) => {
+app.use((err, req, res, _next) => {
   const status = err.statusCode || (err.name === 'MulterError' ? 400 : 500);
   console.error(`[API Error ${status}]`, err.message);
+
+  // Persist server/integration/DB/rate-limit errors to app_error_logs for the Admin Console
+  if (status >= 500 || status === 429) {
+    void logAppError({
+      severity: status >= 500 ? 'error' : 'warn',
+      source: inferErrorSource(req.originalUrl || req.path, err.message),
+      statusCode: status,
+      method: req.method,
+      path: req.originalUrl || req.path,
+      errorCode: err.code || err.name || `HTTP_${status}`,
+      message: err.message || 'Unhandled server error',
+      stack: err.stack || null,
+      parentId: req.parent?.id || null,
+      userAgent: req.headers?.['user-agent'] || null,
+    });
+  }
+
   res.status(status).json({
     error: err.message || 'Something went wrong on the Tutor Balal server.',
   });

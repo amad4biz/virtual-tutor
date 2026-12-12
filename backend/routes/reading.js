@@ -5,6 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import pool from '../config/mysql.js';
 import { requireAuth, resolveOwnedStudent } from '../middleware/auth.js';
+import { requireFeature } from '../middleware/featureGate.js';
 import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { evaluateReadingAudio } from '../services/readingEvaluator.js';
 import {
@@ -88,7 +89,7 @@ const router = express.Router();
  * Returns reading passages from MySQL filtered strictly to the student's profile grade level
  * (including curated global K-6 passages + private AI stories created by this family).
  */
-router.get('/passages', requireAuth, async (req, res, next) => {
+router.get('/passages', requireAuth, requireFeature('reading'), async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
     const gradeLevel = Number(student.grade_level);
@@ -162,7 +163,7 @@ router.get('/passages', requireAuth, async (req, res, next) => {
  * Creates a brand-new grade-calibrated AI story for the active student and saves it
  * to reading_passages scoped strictly to this family.
  */
-router.post('/generate-story', requireAuth, async (req, res, next) => {
+router.post('/generate-story', requireAuth, requireFeature('ai_story_maker'), async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const topic = String(req.body.topic || 'Adventure').trim().slice(0, 60);
@@ -233,7 +234,7 @@ router.post('/generate-story', requireAuth, async (req, res, next) => {
  * POST /api/reading/scan-page
  * Runs Gemini 2.5 Flash Vision OCR on a photographed storybook page and returns clean readable text.
  */
-router.post('/scan-page', requireAuth, imageUpload.single('image'), async (req, res, next) => {
+router.post('/scan-page', requireAuth, requireFeature('reading'), imageUpload.single('image'), async (req, res, next) => {
   const tempFilePath = req.file?.path;
   try {
     if (!req.file) {
@@ -273,7 +274,7 @@ router.post('/scan-page', requireAuth, imageUpload.single('image'), async (req, 
  * Evaluates a student's read-aloud audio blob via Gemini 2.5 Flash Audio,
  * saves reading_sessions, tracks the single focus phonics gap, and awards stars.
  */
-router.post('/evaluate', requireAuth, audioUpload.single('audio'), async (req, res, next) => {
+router.post('/evaluate', requireAuth, requireFeature('reading'), audioUpload.single('audio'), async (req, res, next) => {
   const tempFilePath = req.file?.path;
   try {
     if (!req.file) {
@@ -385,7 +386,7 @@ router.post('/evaluate', requireAuth, audioUpload.single('audio'), async (req, r
  * POST /api/reading/define-word
  * Kid-friendly dictionary definition & syllable breakdown for any tapped story word.
  */
-router.post('/define-word', requireAuth, async (req, res, next) => {
+router.post('/define-word', requireAuth, requireFeature('reading'), async (req, res, next) => {
   try {
     const word = String(req.body.word || '').trim();
     const contextSentence = String(req.body.contextSentence || '').trim();
@@ -407,7 +408,7 @@ router.post('/define-word', requireAuth, async (req, res, next) => {
  * POST /api/reading/comprehension
  * Generates 2 kid-friendly comprehension questions for the current reading passage.
  */
-router.post('/comprehension', requireAuth, async (req, res, next) => {
+router.post('/comprehension', requireAuth, requireFeature('reading'), async (req, res, next) => {
   try {
     const passageTitle = String(req.body.passageTitle || 'Story Passage').trim();
     const passageText = String(req.body.passageText || '').trim();
@@ -431,7 +432,7 @@ router.post('/comprehension', requireAuth, async (req, res, next) => {
  * POST /api/reading/comprehension/complete
  * Awards bonus stars (+3) and checks the Story Detective badge after a comprehension quiz.
  */
-router.post('/comprehension/complete', requireAuth, async (req, res, next) => {
+router.post('/comprehension/complete', requireAuth, requireFeature('reading'), async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const scoreCorrect = Math.max(0, Number(req.body.scoreCorrect || 0));

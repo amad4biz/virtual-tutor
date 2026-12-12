@@ -5,9 +5,9 @@
       <span class="badge badge-blue">
         🛡️ {{ isOwner() ? 'Owner Console' : 'Admin Console' }}
       </span>
-      <h1>Platform Email &amp; Family Controls</h1>
+      <h1>Tutor Balal Control Center</h1>
       <p class="muted">
-        Signed in as <strong>{{ parent()?.name }}</strong> ({{ parent()?.email }}) • Turn global email sending ON/OFF, manage family preferences, and audit deliveries.
+        Signed in as <strong>{{ parent()?.name }}</strong> ({{ parent()?.email }}) • Control payments, Free/Paid modules, error logs, emails, and families.
       </p>
     </div>
     <div class="header-actions">
@@ -33,101 +33,22 @@
   }
 
   @if (overview(); as data) {
-    <!-- Master Email Sending Switch -->
-    <article class="card master-switch-card" [class.switch-on]="globalEmailEnabled()" [class.switch-off]="!globalEmailEnabled()">
-      <div class="master-top">
-        <div>
-          <span class="badge" [class.badge-green]="globalEmailEnabled()" [class.badge-coral]="!globalEmailEnabled()">
-            {{ globalEmailEnabled() ? '🟢 Email Sending: ON' : '🔴 Email Sending: OFF' }}
-          </span>
-          <h2>Global Email Sending Master Switch</h2>
-          <p class="muted">
-            @if (globalEmailEnabled()) {
-              Progress update emails are enabled across the platform. Families who opted in will receive scheduled digests, and admins can send updates now.
-            } @else {
-              All scheduled and manual progress emails are paused platform-wide. Parents can still opt in so they’re ready when you turn sending ON.
-            }
-          </p>
-        </div>
-
-        <button
-          type="button"
-          class="btn btn-lg master-toggle-btn"
-          [class.btn-danger]="globalEmailEnabled()"
-          [class.btn-success]="!globalEmailEnabled()"
-          [disabled]="isSavingGlobal()"
-          (click)="toggleGlobalEmailSending()"
-        >
-          @if (isSavingGlobal()) {
-            <span>Saving...</span>
-          } @else if (globalEmailEnabled()) {
-            <span>⏸️ Turn Email Sending OFF</span>
-          } @else {
-            <span>▶️ Turn Email Sending ON</span>
-          }
-        </button>
-      </div>
-
-      <div class="master-meta-row">
-        <div class="meta-pill">
-          <span class="meta-label">Provider</span>
-          <strong>
-            {{ data.providerStatus.configured ? '✅ ' + data.providerStatus.provider.toUpperCase() : '🧪 Preview Mode' }}
-          </strong>
-          @if (!data.providerStatus.configured) {
-            <small class="muted">Add RESEND_API_KEY &amp; EMAIL_FROM in .env for live delivery</small>
-          }
-        </div>
-
-        <div class="meta-pill">
-          <span class="meta-label">Auto Scheduler (Daily/Weekly)</span>
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            [disabled]="isSavingGlobal()"
-            (click)="toggleGlobalScheduler()"
-          >
-            {{ schedulerEnabled() ? '✅ Scheduler Active (Turn Off)' : '⏸️ Scheduler Paused (Turn On)' }}
-          </button>
-        </div>
-
-        <form class="meta-pill cap-form" (ngSubmit)="saveMaxManualCap()">
-          <label class="meta-label" for="maxManualInput">Daily Manual Cap / Family</label>
-          <div class="cap-row">
-            <input
-              id="maxManualInput"
-              name="maxManual"
-              type="number"
-              min="1"
-              max="50"
-              class="input-control cap-input"
-              [ngModel]="maxManualPerDay()"
-              (ngModelChange)="maxManualPerDay.set(+$event)"
-            />
-            <button type="submit" class="btn btn-outline btn-sm" [disabled]="isSavingGlobal()">
-              Save
-            </button>
-          </div>
-        </form>
-      </div>
-    </article>
-
-    <!-- Platform KPIs -->
+    <!-- Top Platform KPIs -->
     <div class="kpi-grid">
+      <div class="card kpi-tile">
+        <span class="kpi-label">Payments</span>
+        <strong>{{ paymentsEnabled() ? (enforcePaywall() ? 'ON (Enforced)' : 'ON (Soft)') : 'OFF (All Free)' }}</strong>
+        <small class="muted">{{ data.stripeStatus?.configured ? 'Stripe keys ready' : 'Add Stripe keys to charge' }}</small>
+      </div>
+      <div class="card kpi-tile">
+        <span class="kpi-label">Open Errors (24h)</span>
+        <strong [class.kpi-danger]="openErrors24h() > 0">{{ openErrors24h() }}</strong>
+        <small class="muted">{{ totalOpenErrors() }} total unresolved</small>
+      </div>
       <div class="card kpi-tile">
         <span class="kpi-label">Families</span>
         <strong>{{ data.platformStats.totalFamilies }}</strong>
         <small class="muted">{{ data.platformStats.totalStudents }} child profiles</small>
-      </div>
-      <div class="card kpi-tile">
-        <span class="kpi-label">Opted Into Emails</span>
-        <strong>{{ data.platformStats.optedInFamilies }} / {{ data.platformStats.totalFamilies }}</strong>
-        <small class="muted">Active family subscribers</small>
-      </div>
-      <div class="card kpi-tile">
-        <span class="kpi-label">Emails Sent (30d)</span>
-        <strong>{{ data.platformStats.emailsSent30d }}</strong>
-        <small class="muted">0 AI tokens used</small>
       </div>
       <div class="card kpi-tile">
         <span class="kpi-label">AI Cache Savings (30d)</span>
@@ -136,156 +57,670 @@
       </div>
     </div>
 
-    <!-- Families Management Card -->
-    <article class="card families-card">
-      <div class="card-head">
-        <div>
-          <h2>👨‍👩‍👧 Families &amp; Per-Family Email Controls</h2>
-          <p class="muted">
-            Turn progress emails ON/OFF per family, preview what their report looks like, or send an immediate update.
-          </p>
-        </div>
-        <div class="period-picker">
-          <label class="meta-label" for="adminPeriodSelect">Preview / Send Window</label>
-          <select
-            id="adminPeriodSelect"
-            class="input-control"
-            [ngModel]="previewPeriodDays()"
-            (ngModelChange)="previewPeriodDays.set(+$event)"
-          >
-            <option [value]="7">Last 7 Days</option>
-            <option [value]="1">Last 24 Hours</option>
-            <option [value]="14">Last 14 Days</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="family-list">
-        @for (family of data.families; track family.parentId) {
-          <div class="family-row">
-            <div class="family-info">
-              <div class="family-title-row">
-                <strong>{{ family.name }}</strong>
-                <span
-                  class="badge"
-                  [class.badge-gold]="family.role === 'owner'"
-                  [class.badge-blue]="family.role === 'admin'"
-                  [class.badge-teal]="family.role === 'parent'"
-                >
-                  {{ family.role }}
-                </span>
-                <span
-                  class="badge"
-                  [class.badge-green]="family.emailPreferences.enabled"
-                  [class.badge-coral]="!family.emailPreferences.enabled"
-                >
-                  {{ family.emailPreferences.enabled ? '📧 Opted In (' + family.emailPreferences.frequency + ')' : '🔕 Opted Out' }}
-                </span>
-              </div>
-              <p class="muted family-sub">
-                {{ family.emailPreferences.recipientEmails }} •
-                {{ family.studentCount }} {{ family.studentCount === 1 ? 'child' : 'children' }}
-                @if (family.studentNames) {
-                  ({{ family.studentNames }})
-                }
-              </p>
-            </div>
-
-            <div class="family-controls">
-              <select
-                class="input-control freq-select"
-                [attr.aria-label]="'Email frequency for ' + family.name"
-                [ngModel]="family.emailPreferences.enabled ? family.emailPreferences.frequency : 'off'"
-                [disabled]="busyFamilyId() === family.parentId"
-                (ngModelChange)="changeFamilyFrequency(family, $event)"
-              >
-                <option value="off">Off</option>
-                <option value="weekly">Weekly</option>
-                <option value="daily">Daily</option>
-              </select>
-
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                [disabled]="previewingFamilyId() === family.parentId"
-                (click)="previewFamilyEmail(family)"
-              >
-                {{ previewingFamilyId() === family.parentId ? 'Loading...' : '👁️ Preview' }}
-              </button>
-
-              <button
-                type="button"
-                class="btn btn-teal btn-sm"
-                [disabled]="!globalEmailEnabled() || sendingFamilyId() === family.parentId"
-                [title]="globalEmailEnabled() ? 'Send progress email now' : 'Turn Global Email Sending ON first'"
-                (click)="sendFamilyEmailNow(family)"
-              >
-                {{ sendingFamilyId() === family.parentId ? 'Sending...' : '📤 Send Now' }}
-              </button>
-
-              @if (isOwner() && family.role !== 'owner') {
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  [disabled]="updatingRoleId() === family.parentId"
-                  (click)="toggleAdminRole(family)"
-                >
-                  {{ family.role === 'admin' ? 'Remove Admin' : '🛡️ Make Admin' }}
-                </button>
-              }
-            </div>
-          </div>
+    <!-- Console Section Tabs -->
+    <nav class="admin-tabs" role="tablist" aria-label="Admin Console Sections">
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab() === 'features'"
+        [attr.aria-selected]="activeTab() === 'features'"
+        (click)="selectTab('features')"
+      >
+        🎛️ Features &amp; Payments
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab() === 'errors'"
+        [attr.aria-selected]="activeTab() === 'errors'"
+        (click)="selectTab('errors')"
+      >
+        🚨 Error Logs
+        @if (totalOpenErrors() > 0) {
+          <span class="tab-pill pill-danger">{{ totalOpenErrors() }}</span>
         }
-      </div>
-    </article>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab() === 'emails'"
+        [attr.aria-selected]="activeTab() === 'emails'"
+        (click)="selectTab('emails')"
+      >
+        📧 Emails &amp; Reports
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab() === 'families'"
+        [attr.aria-selected]="activeTab() === 'families'"
+        (click)="selectTab('families')"
+      >
+        👨‍👩‍👧 Families ({{ data.platformStats.totalFamilies }})
+      </button>
+    </nav>
 
-    <!-- Live Sandboxed Email Preview -->
-    @if (showPreview() && previewHtml()) {
-      <article class="card preview-card">
-        <div class="preview-head">
+    <!-- =================================================================== -->
+    <!-- TAB 1: FEATURES & PAYMENTS                                          -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'features') {
+      <article class="card master-switch-card" [class.switch-on]="paymentsEnabled()" [class.switch-off]="!paymentsEnabled()">
+        <div class="master-top">
           <div>
-            <span class="badge badge-blue">👁️ Email Preview • {{ previewFamilyName() }}</span>
-            <strong>{{ previewSubject() }}</strong>
+            <span class="badge" [class.badge-green]="paymentsEnabled()" [class.badge-blue]="!paymentsEnabled()">
+              {{ paymentsEnabled() ? '💳 Payments: ENABLED' : '🆓 Payments: OFF (Free Mode)' }}
+            </span>
+            <h2>Payments &amp; Paywall Master Controls</h2>
+            <p class="muted">
+              @if (paymentsEnabled()) {
+                Billing plans and upgrade buttons are visible in the Parent Dashboard.
+                @if (enforcePaywall()) {
+                  Modules marked <strong>Paid</strong> are locked for expired-trial families until they upgrade.
+                } @else {
+                  Paywall enforcement is <strong>OFF</strong> — all enabled modules remain accessible while families can still upgrade voluntarily.
+                }
+              } @else {
+                Payments are completely turned OFF. Upgrade banners are hidden and every enabled module is free for all families.
+              }
+            </p>
           </div>
-          <button type="button" class="btn btn-outline btn-sm" (click)="closePreview()">
-            ✖️ Close Preview
+
+          <button
+            type="button"
+            class="btn btn-lg master-toggle-btn"
+            [class.btn-danger]="paymentsEnabled()"
+            [class.btn-success]="!paymentsEnabled()"
+            [disabled]="isSavingConfig()"
+            (click)="togglePaymentsEnabled()"
+          >
+            @if (isSavingConfig()) {
+              <span>Saving...</span>
+            } @else if (paymentsEnabled()) {
+              <span>🆓 Turn Payments OFF</span>
+            } @else {
+              <span>💳 Enable Payments</span>
+            }
           </button>
         </div>
-        <iframe
-          class="preview-frame"
-          title="Admin Email Digest Preview"
-          sandbox=""
-          [srcdoc]="previewHtml()"
-        ></iframe>
+
+        <div class="master-meta-row">
+          <div class="meta-pill">
+            <span class="meta-label">Paywall Enforcement</span>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="isSavingConfig() || !paymentsEnabled()"
+              (click)="toggleEnforcePaywall()"
+            >
+              {{ enforcePaywall() ? '🔒 Enforced on Paid Modules (Turn Off)' : '🔓 Soft Mode — No Locks (Enforce)' }}
+            </button>
+            <small class="muted">Owner &amp; Admin accounts always bypass locks for testing.</small>
+          </div>
+
+          <form class="meta-pill cap-form" (ngSubmit)="saveTrialDays()">
+            <label class="meta-label" for="trialDaysInput">Free Trial Days (New Families)</label>
+            <div class="cap-row">
+              <input
+                id="trialDaysInput"
+                name="trialDays"
+                type="number"
+                min="1"
+                max="30"
+                class="input-control cap-input"
+                [ngModel]="trialDaysInput()"
+                (ngModelChange)="trialDaysInput.set(+$event)"
+              />
+              <button type="submit" class="btn btn-outline btn-sm" [disabled]="isSavingConfig()">
+                Save
+              </button>
+            </div>
+          </form>
+
+          <div class="meta-pill">
+            <span class="meta-label">Stripe Readiness</span>
+            <strong>{{ data.stripeStatus?.configured ? '✅ Keys Configured' : '⚙️ Not Configured Yet' }}</strong>
+            <small class="muted">
+              Webhook: {{ data.stripeStatus?.webhookConfigured ? '✅ Ready' : 'Not set' }}
+            </small>
+          </div>
+        </div>
+      </article>
+
+      <!-- Core Learning Modules -->
+      <article class="card features-card">
+        <div class="card-head">
+          <div>
+            <h2>🧩 Learning Modules (Enable / Disable &amp; Free / Paid)</h2>
+            <p class="muted">
+              Disabled modules are hidden from family navigation and blocked on the API. Paid modules require Family Pro when Payments + Paywall Enforcement are ON.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-list">
+          @for (mod of coreModules(); track mod.key) {
+            <div class="feature-row" [class.feature-disabled]="!isModuleEnabled(mod.key)">
+              <div class="feature-info">
+                <div class="feature-title-row">
+                  <span class="feature-icon" aria-hidden="true">{{ mod.icon }}</span>
+                  <strong>{{ mod.label }}</strong>
+                  <span class="badge" [class.badge-green]="isModuleEnabled(mod.key)" [class.badge-coral]="!isModuleEnabled(mod.key)">
+                    {{ isModuleEnabled(mod.key) ? 'Enabled' : 'Disabled' }}
+                  </span>
+                  <span class="badge" [class.badge-gold]="getModuleAccess(mod.key) === 'paid'" [class.badge-teal]="getModuleAccess(mod.key) === 'free'">
+                    {{ getModuleAccess(mod.key) === 'paid' ? '👑 Paid' : '🆓 Free' }}
+                  </span>
+                </div>
+                <p class="muted feature-desc">{{ mod.description }}</p>
+              </div>
+
+              <div class="feature-controls">
+                <div class="tier-segment" role="group" [attr.aria-label]="'Pricing tier for ' + mod.label">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    [class.active]="getModuleAccess(mod.key) === 'free'"
+                    [disabled]="isSavingConfig()"
+                    (click)="setModuleAccess(mod, 'free')"
+                  >
+                    Free
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn seg-paid"
+                    [class.active]="getModuleAccess(mod.key) === 'paid'"
+                    [disabled]="isSavingConfig()"
+                    (click)="setModuleAccess(mod, 'paid')"
+                  >
+                    Paid
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class.btn-outline]="isModuleEnabled(mod.key)"
+                  [class.btn-success]="!isModuleEnabled(mod.key)"
+                  [disabled]="isSavingConfig()"
+                  (click)="toggleModuleEnabled(mod)"
+                >
+                  {{ isModuleEnabled(mod.key) ? 'Disable' : 'Enable' }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </article>
+
+      <!-- AI & Voice Sub-Features -->
+      <article class="card features-card">
+        <div class="card-head">
+          <div>
+            <h2>🤖 AI &amp; Voice Feature Toggles</h2>
+            <p class="muted">
+              Fine-tune cost-bearing AI &amp; ElevenLabs voice features independently from the core learning modules.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-list">
+          @for (mod of aiFeatures(); track mod.key) {
+            <div class="feature-row" [class.feature-disabled]="!isModuleEnabled(mod.key)">
+              <div class="feature-info">
+                <div class="feature-title-row">
+                  <span class="feature-icon" aria-hidden="true">{{ mod.icon }}</span>
+                  <strong>{{ mod.label }}</strong>
+                  <span class="badge" [class.badge-green]="isModuleEnabled(mod.key)" [class.badge-coral]="!isModuleEnabled(mod.key)">
+                    {{ isModuleEnabled(mod.key) ? 'Enabled' : 'Disabled' }}
+                  </span>
+                  <span class="badge" [class.badge-gold]="getModuleAccess(mod.key) === 'paid'" [class.badge-teal]="getModuleAccess(mod.key) === 'free'">
+                    {{ getModuleAccess(mod.key) === 'paid' ? '👑 Paid' : '🆓 Free' }}
+                  </span>
+                </div>
+                <p class="muted feature-desc">{{ mod.description }}</p>
+              </div>
+
+              <div class="feature-controls">
+                <div class="tier-segment" role="group" [attr.aria-label]="'Pricing tier for ' + mod.label">
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    [class.active]="getModuleAccess(mod.key) === 'free'"
+                    [disabled]="isSavingConfig()"
+                    (click)="setModuleAccess(mod, 'free')"
+                  >
+                    Free
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn seg-paid"
+                    [class.active]="getModuleAccess(mod.key) === 'paid'"
+                    [disabled]="isSavingConfig()"
+                    (click)="setModuleAccess(mod, 'paid')"
+                  >
+                    Paid
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class.btn-outline]="isModuleEnabled(mod.key)"
+                  [class.btn-success]="!isModuleEnabled(mod.key)"
+                  [disabled]="isSavingConfig()"
+                  (click)="toggleModuleEnabled(mod)"
+                >
+                  {{ isModuleEnabled(mod.key) ? 'Disable' : 'Enable' }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
       </article>
     }
 
-    <!-- Global Delivery History -->
-    <article class="card logs-card">
-      <h2>📜 Recent Email Delivery Log (All Families)</h2>
-      @if (data.recentLogs.length === 0) {
-        <p class="muted">No progress emails have been sent or previewed yet.</p>
-      } @else {
-        <ul class="logs-list">
-          @for (log of data.recentLogs; track log.id) {
-            <li>
-              <div>
-                <strong>
-                  {{ log.status === 'sent' ? '✅ Sent' : log.status === 'preview' ? '👁️ Preview' : '⚠️ Failed' }}
-                </strong>
-                <span>
-                  — {{ log.parentName }} ({{ log.recipientEmails }}) • {{ log.periodDays }}d • {{ log.triggerType }} • {{ log.provider }}
-                </span>
-                @if (log.errorMessage) {
-                  <p class="log-error">{{ log.errorMessage }}</p>
+    <!-- =================================================================== -->
+    <!-- TAB 2: ERROR LOGS                                                   -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'errors') {
+      <article class="card logs-card">
+        <div class="card-head">
+          <div>
+            <h2>🚨 Application Error Logs</h2>
+            <p class="muted">
+              Automatically captures backend 5xx/429 errors, AI/DB/billing failures, and uncaught browser crashes (secrets &amp; tokens scrubbed).
+            </p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-outline btn-sm" [disabled]="isLoadingErrors()" (click)="loadErrorLogs()">
+              🔄 Reload Logs
+            </button>
+            @if (isOwner()) {
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                [disabled]="isClearingErrors()"
+                (click)="clearResolvedErrors()"
+              >
+                🧹 Clear Resolved
+              </button>
+            }
+          </div>
+        </div>
+
+        <form class="error-filters" (ngSubmit)="loadErrorLogs()">
+          <select
+            class="input-control"
+            name="statusFilter"
+            aria-label="Filter by status"
+            [ngModel]="errorResolvedFilter()"
+            (ngModelChange)="errorResolvedFilter.set($event); loadErrorLogs()"
+          >
+            <option value="false">Open Only</option>
+            <option value="">All Statuses</option>
+            <option value="true">Resolved Only</option>
+          </select>
+
+          <select
+            class="input-control"
+            name="sourceFilter"
+            aria-label="Filter by source"
+            [ngModel]="errorSourceFilter()"
+            (ngModelChange)="errorSourceFilter.set($event); loadErrorLogs()"
+          >
+            <option value="">All Sources</option>
+            <option value="api">API</option>
+            <option value="frontend">Frontend</option>
+            <option value="ai">AI / TTS</option>
+            <option value="db">Database</option>
+            <option value="billing">Billing / Stripe</option>
+            <option value="email">Email</option>
+          </select>
+
+          <select
+            class="input-control"
+            name="severityFilter"
+            aria-label="Filter by severity"
+            [ngModel]="errorSeverityFilter()"
+            (ngModelChange)="errorSeverityFilter.set($event); loadErrorLogs()"
+          >
+            <option value="">All Severities</option>
+            <option value="error">Error</option>
+            <option value="warn">Warning</option>
+            <option value="fatal">Fatal</option>
+          </select>
+
+          <input
+            type="search"
+            class="input-control search-input"
+            name="errorSearch"
+            placeholder="Search message, path, or code..."
+            [ngModel]="errorSearchQuery()"
+            (ngModelChange)="errorSearchQuery.set($event)"
+          />
+
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="isLoadingErrors()">
+            Search
+          </button>
+        </form>
+
+        @if (isLoadingErrors()) {
+          <p class="muted">Loading error logs...</p>
+        } @else if (errorLogs().length === 0) {
+          <div class="empty-logs">
+            <strong>✅ No matching error logs!</strong>
+            <p class="muted">Everything looks healthy for the selected filters.</p>
+          </div>
+        } @else {
+          <p class="muted small-meta">Showing {{ errorLogs().length }} of {{ totalErrorLogs() }} matching log(s)</p>
+          <div class="error-list">
+            @for (item of errorLogs(); track item.id) {
+              <div class="error-row" [class.error-resolved]="item.resolved">
+                <div class="error-main" (click)="toggleErrorExpanded(item.id)">
+                  <div class="error-badges">
+                    <span class="badge" [class.badge-coral]="item.severity !== 'warn'" [class.badge-gold]="item.severity === 'warn'">
+                      {{ item.severity.toUpperCase() }}
+                    </span>
+                    <span class="badge badge-blue">{{ item.source }}</span>
+                    @if (item.statusCode) {
+                      <span class="badge badge-teal">HTTP {{ item.statusCode }}</span>
+                    }
+                    @if (item.errorCode) {
+                      <code class="err-code">{{ item.errorCode }}</code>
+                    }
+                    @if (item.resolved) {
+                      <span class="badge badge-green">Resolved</span>
+                    }
+                    <small class="muted err-time">{{ item.createdAt | date: 'medium' }}</small>
+                  </div>
+
+                  <p class="err-msg">{{ item.message }}</p>
+
+                  <div class="err-meta muted">
+                    @if (item.method || item.path) {
+                      <span><code>{{ item.method || 'REQ' }} {{ item.path || '/' }}</code></span>
+                    }
+                    @if (item.parentEmail) {
+                      <span>• {{ item.parentName || 'Parent' }} ({{ item.parentEmail }})</span>
+                    }
+                    <span class="expand-hint">{{ expandedErrorId() === item.id ? '▲ Hide details' : '▼ View details' }}</span>
+                  </div>
+                </div>
+
+                <div class="error-actions">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    [disabled]="busyErrorId() === item.id"
+                    (click)="toggleErrorResolved(item)"
+                  >
+                    {{ item.resolved ? '↩️ Reopen' : '✅ Resolve' }}
+                  </button>
+                </div>
+
+                @if (expandedErrorId() === item.id) {
+                  <div class="error-details">
+                    @if (item.userAgent) {
+                      <p class="muted"><strong>User Agent:</strong> {{ item.userAgent }}</p>
+                    }
+                    @if (item.stackPreview) {
+                      <pre class="stack-box">{{ item.stackPreview }}</pre>
+                    } @else {
+                      <p class="muted">No stack trace captured for this entry.</p>
+                    }
+                  </div>
                 }
               </div>
-              <small class="muted">{{ log.createdAt | date: 'short' }}</small>
-            </li>
+            }
+          </div>
+        }
+      </article>
+    }
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: EMAILS & REPORTS                                             -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'emails') {
+      <article class="card master-switch-card" [class.switch-on]="globalEmailEnabled()" [class.switch-off]="!globalEmailEnabled()">
+        <div class="master-top">
+          <div>
+            <span class="badge" [class.badge-green]="globalEmailEnabled()" [class.badge-coral]="!globalEmailEnabled()">
+              {{ globalEmailEnabled() ? '🟢 Email Sending: ON' : '🔴 Email Sending: OFF' }}
+            </span>
+            <h2>Global Email Sending Master Switch</h2>
+            <p class="muted">
+              @if (globalEmailEnabled()) {
+                Progress update emails are enabled across the platform. Families who opted in will receive scheduled digests, and admins can send updates now.
+              } @else {
+                All scheduled and manual progress emails are paused platform-wide. Parents can still opt in so they’re ready when you turn sending ON.
+              }
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-lg master-toggle-btn"
+            [class.btn-danger]="globalEmailEnabled()"
+            [class.btn-success]="!globalEmailEnabled()"
+            [disabled]="isSavingGlobal()"
+            (click)="toggleGlobalEmailSending()"
+          >
+            @if (isSavingGlobal()) {
+              <span>Saving...</span>
+            } @else if (globalEmailEnabled()) {
+              <span>⏸️ Turn Email Sending OFF</span>
+            } @else {
+              <span>▶️ Turn Email Sending ON</span>
+            }
+          </button>
+        </div>
+
+        <div class="master-meta-row">
+          <div class="meta-pill">
+            <span class="meta-label">Provider</span>
+            <strong>
+              {{ data.providerStatus.configured ? '✅ ' + data.providerStatus.provider.toUpperCase() : '🧪 Preview Mode' }}
+            </strong>
+            @if (!data.providerStatus.configured) {
+              <small class="muted">Add RESEND_API_KEY &amp; EMAIL_FROM in Railway for live delivery</small>
+            }
+          </div>
+
+          <div class="meta-pill">
+            <span class="meta-label">Auto Scheduler (Daily/Weekly)</span>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="isSavingGlobal()"
+              (click)="toggleGlobalScheduler()"
+            >
+              {{ schedulerEnabled() ? '✅ Scheduler Active (Turn Off)' : '⏸️ Scheduler Paused (Turn On)' }}
+            </button>
+          </div>
+
+          <form class="meta-pill cap-form" (ngSubmit)="saveMaxManualCap()">
+            <label class="meta-label" for="maxManualInput">Daily Manual Cap / Family</label>
+            <div class="cap-row">
+              <input
+                id="maxManualInput"
+                name="maxManual"
+                type="number"
+                min="1"
+                max="50"
+                class="input-control cap-input"
+                [ngModel]="maxManualPerDay()"
+                (ngModelChange)="maxManualPerDay.set(+$event)"
+              />
+              <button type="submit" class="btn btn-outline btn-sm" [disabled]="isSavingGlobal()">
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      </article>
+
+      <article class="card logs-card">
+        <h2>📜 Recent Email Delivery Log (All Families)</h2>
+        @if (data.recentLogs.length === 0) {
+          <p class="muted">No progress emails have been sent or previewed yet.</p>
+        } @else {
+          <ul class="logs-list">
+            @for (log of data.recentLogs; track log.id) {
+              <li>
+                <div>
+                  <strong>
+                    {{ log.status === 'sent' ? '✅ Sent' : log.status === 'preview' ? '👁️ Preview' : '⚠️ Failed' }}
+                  </strong>
+                  <span>
+                    — {{ log.parentName }} ({{ log.recipientEmails }}) • {{ log.periodDays }}d • {{ log.triggerType }} • {{ log.provider }}
+                  </span>
+                  @if (log.errorMessage) {
+                    <p class="log-error">{{ log.errorMessage }}</p>
+                  }
+                </div>
+                <small class="muted">{{ log.createdAt | date: 'short' }}</small>
+              </li>
+            }
+          </ul>
+        }
+      </article>
+    }
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: FAMILIES & ACCESS                                            -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'families') {
+      <article class="card families-card">
+        <div class="card-head">
+          <div>
+            <h2>👨‍👩‍👧 Families, Subscriptions &amp; Admin Roles</h2>
+            <p class="muted">
+              Manage family email frequency, preview/send digests, inspect subscription status, and grant or revoke Admin access.
+            </p>
+          </div>
+          <div class="period-picker">
+            <label class="meta-label" for="adminPeriodSelect">Preview / Send Window</label>
+            <select
+              id="adminPeriodSelect"
+              class="input-control"
+              [ngModel]="previewPeriodDays()"
+              (ngModelChange)="previewPeriodDays.set(+$event)"
+            >
+              <option [value]="7">Last 7 Days</option>
+              <option [value]="1">Last 24 Hours</option>
+              <option [value]="14">Last 14 Days</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="family-list">
+          @for (family of data.families; track family.parentId) {
+            <div class="family-row">
+              <div class="family-info">
+                <div class="family-title-row">
+                  <strong>{{ family.name }}</strong>
+                  <span
+                    class="badge"
+                    [class.badge-gold]="family.role === 'owner'"
+                    [class.badge-blue]="family.role === 'admin'"
+                    [class.badge-teal]="family.role === 'parent'"
+                  >
+                    {{ family.role }}
+                  </span>
+                  @if (family.subscription) {
+                    <span class="badge badge-blue">
+                      {{ family.subscription.planTier }} ({{ family.subscription.status }})
+                    </span>
+                  }
+                  <span
+                    class="badge"
+                    [class.badge-green]="family.emailPreferences.enabled"
+                    [class.badge-coral]="!family.emailPreferences.enabled"
+                  >
+                    {{ family.emailPreferences.enabled ? '📧 ' + family.emailPreferences.frequency : '🔕 Off' }}
+                  </span>
+                </div>
+                <p class="muted family-sub">
+                  {{ family.emailPreferences.recipientEmails }} •
+                  {{ family.studentCount }} {{ family.studentCount === 1 ? 'child' : 'children' }}
+                  @if (family.studentNames) {
+                    ({{ family.studentNames }})
+                  }
+                </p>
+              </div>
+
+              <div class="family-controls">
+                <select
+                  class="input-control freq-select"
+                  [attr.aria-label]="'Email frequency for ' + family.name"
+                  [ngModel]="family.emailPreferences.enabled ? family.emailPreferences.frequency : 'off'"
+                  [disabled]="busyFamilyId() === family.parentId"
+                  (ngModelChange)="changeFamilyFrequency(family, $event)"
+                >
+                  <option value="off">Off</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="daily">Daily</option>
+                </select>
+
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [disabled]="previewingFamilyId() === family.parentId"
+                  (click)="previewFamilyEmail(family)"
+                >
+                  {{ previewingFamilyId() === family.parentId ? 'Loading...' : '👁️ Preview' }}
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-teal btn-sm"
+                  [disabled]="!globalEmailEnabled() || sendingFamilyId() === family.parentId"
+                  [title]="globalEmailEnabled() ? 'Send progress email now' : 'Turn Global Email Sending ON first'"
+                  (click)="sendFamilyEmailNow(family)"
+                >
+                  {{ sendingFamilyId() === family.parentId ? 'Sending...' : '📤 Send Now' }}
+                </button>
+
+                @if (isOwner() && family.role !== 'owner') {
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    [disabled]="updatingRoleId() === family.parentId"
+                    (click)="toggleAdminRole(family)"
+                  >
+                    {{ family.role === 'admin' ? 'Remove Admin' : '🛡️ Make Admin' }}
+                  </button>
+                }
+              </div>
+            </div>
           }
-        </ul>
+        </div>
+      </article>
+
+      @if (showPreview() && previewHtml()) {
+        <article class="card preview-card">
+          <div class="preview-head">
+            <div>
+              <span class="badge badge-blue">👁️ Email Preview • {{ previewFamilyName() }}</span>
+              <strong>{{ previewSubject() }}</strong>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" (click)="closePreview()">
+              ✖️ Close Preview
+            </button>
+          </div>
+          <iframe
+            class="preview-frame"
+            title="Admin Email Digest Preview"
+            sandbox=""
+            [srcdoc]="previewHtml()"
+          ></iframe>
+        </article>
       }
-    </article>
+    }
   } @else if (isLoading()) {
     <div class="card loading-box">Loading Owner &amp; Admin Console...</div>
   }

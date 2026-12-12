@@ -1017,6 +1017,7 @@
 
       <!-- Family Subscription & Stripe Billing Card -->
       @if (billingStatus(); as sub) {
+        @if (sub.paymentsEnabled) {
         <div class="card billing-bar">
           <div class="billing-copy">
             <div class="billing-badges">
@@ -1069,6 +1070,7 @@
             }
           </div>
         </div>
+        }
       }
 
       <!-- Simple 1-Line Parent Progress Email Opt-In -->

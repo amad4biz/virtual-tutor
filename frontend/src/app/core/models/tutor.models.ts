@@ -662,6 +662,68 @@ export interface GlobalEmailSettings {
   updatedAt?: string | null;
 }
 
+export type ModuleAccessTier = 'free' | 'paid';
+
+export interface ModuleFeatureState {
+  enabled: boolean;
+  access: ModuleAccessTier;
+}
+
+export interface ModuleDefinition {
+  key: string;
+  label: string;
+  category: 'module' | 'ai';
+  route: string | null;
+  icon: string;
+  description: string;
+  defaultEnabled: boolean;
+  defaultAccess: ModuleAccessTier;
+}
+
+export interface PlatformFeatureConfig {
+  paymentsEnabled: boolean;
+  enforcePaywall: boolean;
+  trialDays: number;
+  modules: Record<string, ModuleFeatureState>;
+  definitions?: ModuleDefinition[];
+  updatedAt?: string | null;
+}
+
+export interface StripeConfigStatus {
+  configured: boolean;
+  monthlyConfigured: boolean;
+  annualConfigured: boolean;
+  webhookConfigured: boolean;
+  trialDays: number;
+  enforcePaywall: boolean;
+}
+
+export interface AppErrorLogItem {
+  id: number;
+  severity: 'warn' | 'error' | 'fatal';
+  source: 'api' | 'frontend' | 'ai' | 'billing' | 'email' | 'db';
+  statusCode: number | null;
+  method: string | null;
+  path: string | null;
+  errorCode: string | null;
+  message: string;
+  stackPreview: string | null;
+  parentId: number | null;
+  parentName: string | null;
+  parentEmail: string | null;
+  userAgent: string | null;
+  resolved: boolean;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminErrorLogsResponse {
+  total: number;
+  totalOpen: number;
+  open24h: number;
+  errors: AppErrorLogItem[];
+}
+
 export interface AdminFamilyRow {
   parentId: number;
   name: string;
@@ -670,6 +732,11 @@ export interface AdminFamilyRow {
   createdAt: string;
   studentCount: number;
   studentNames: string;
+  subscription?: {
+    planTier: string;
+    status: string;
+    trialEndsAt: string | null;
+  };
   emailPreferences: ParentEmailPreferences;
 }
 
@@ -681,7 +748,10 @@ export interface AdminDeliveryLogItem extends EmailDeliveryLogItem {
 export interface AdminOverviewResponse {
   viewerRole: UserRole;
   globalEmailSettings: GlobalEmailSettings;
+  platformConfig?: PlatformFeatureConfig;
+  moduleDefinitions?: ModuleDefinition[];
   providerStatus: EmailProviderStatus;
+  stripeStatus?: StripeConfigStatus;
   platformStats: {
     totalFamilies: number;
     totalStudents: number;
@@ -689,6 +759,8 @@ export interface AdminOverviewResponse {
     emailsSent30d: number;
     aiTokens30d: number;
     aiCacheHitRatePct: number;
+    openErrors24h?: number;
+    totalOpenErrors?: number;
   };
   families: AdminFamilyRow[];
   recentLogs: AdminDeliveryLogItem[];
@@ -725,6 +797,8 @@ export interface BillingPlan {
 export interface BillingPlansResponse {
   trialDays: number;
   stripeConfigured: boolean;
+  paymentsEnabled?: boolean;
+  enforcePaywall?: boolean;
   plans: BillingPlan[];
 }
 
@@ -739,6 +813,7 @@ export interface BillingStatusResponse {
   maxChildren: number;
   hasStripeCustomer: boolean;
   stripeConfigured: boolean;
+  paymentsEnabled?: boolean;
   enforcePaywall: boolean;
 }
 

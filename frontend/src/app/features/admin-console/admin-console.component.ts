@@ -6,10 +6,17 @@ import { RouterLink } from '@angular/router';
 import {
   AdminFamilyRow,
   AdminOverviewResponse,
+  AppErrorLogItem,
   EmailUpdateFrequency,
+  ModuleAccessTier,
+  ModuleDefinition,
+  PlatformFeatureConfig,
 } from '../../core/models/tutor.models';
 import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PlatformConfigService } from '../../core/services/platform-config.service';
+
+export type AdminTab = 'features' | 'errors' | 'emails' | 'families';
 
 @Component({
   selector: 'app-admin-console',
@@ -21,13 +28,34 @@ import { AuthService } from '../../core/services/auth.service';
 export class AdminConsoleComponent implements OnInit {
   private readonly adminService = inject(AdminService);
   private readonly authService = inject(AuthService);
+  private readonly platformConfigService = inject(PlatformConfigService);
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly parent = this.authService.parent;
+  readonly activeTab = signal<AdminTab>('features');
+
   readonly overview = signal<AdminOverviewResponse | null>(null);
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
+
+  // Feature & Payment controls
+  readonly isSavingConfig = signal<boolean>(false);
+  readonly trialDaysInput = signal<number>(7);
+
+  // Error Logs tab state
+  readonly errorLogs = signal<AppErrorLogItem[]>([]);
+  readonly totalErrorLogs = signal<number>(0);
+  readonly openErrors24h = signal<number>(0);
+  readonly totalOpenErrors = signal<number>(0);
+  readonly isLoadingErrors = signal<boolean>(false);
+  readonly errorSeverityFilter = signal<string>('');
+  readonly errorSourceFilter = signal<string>('');
+  readonly errorResolvedFilter = signal<string>('false');
+  readonly errorSearchQuery = signal<string>('');
+  readonly expandedErrorId = signal<number | null>(null);
+  readonly busyErrorId = signal<number | null>(null);
+  readonly isClearingErrors = signal<boolean>(false);
 
   // Global email controls
   readonly isSavingGlobal = signal<boolean>(false);
@@ -47,15 +75,41 @@ export class AdminConsoleComponent implements OnInit {
   readonly previewFamilyName = signal<string>('');
 
   readonly isOwner = computed<boolean>(() => this.overview()?.viewerRole === 'owner');
-  readonly globalEmailEnabled = computed<boolean>(
-    () => Boolean(this.overview()?.globalEmailSettings.emailSendingEnabled)
+  readonly platformConfig = computed<PlatformFeatureConfig | null>(
+    () => this.overview()?.platformConfig || null
   );
-  readonly schedulerEnabled = computed<boolean>(
-    () => Boolean(this.overview()?.globalEmailSettings.emailSchedulerEnabled)
+  readonly moduleDefinitions = computed<ModuleDefinition[]>(
+    () => this.overview()?.moduleDefinitions || []
+  );
+  readonly coreModules = computed<ModuleDefinition[]>(() =>
+    this.moduleDefinitions().filter((m) => m.category === 'module')
+  );
+  readonly aiFeatures = computed<ModuleDefinition[]>(() =>
+    this.moduleDefinitions().filter((m) => m.category === 'ai')
+  );
+  readonly paymentsEnabled = computed<boolean>(() =>
+    Boolean(this.platformConfig()?.paymentsEnabled)
+  );
+  readonly enforcePaywall = computed<boolean>(() =>
+    Boolean(this.platformConfig()?.enforcePaywall)
+  );
+  readonly globalEmailEnabled = computed<boolean>(() =>
+    Boolean(this.overview()?.globalEmailSettings.emailSendingEnabled)
+  );
+  readonly schedulerEnabled = computed<boolean>(() =>
+    Boolean(this.overview()?.globalEmailSettings.emailSchedulerEnabled)
   );
 
   ngOnInit(): void {
     this.loadOverview();
+  }
+
+  selectTab(tab: AdminTab): void {
+    this.activeTab.set(tab);
+    this.errorMessage.set(null);
+    if (tab === 'errors') {
+      this.loadErrorLogs();
+    }
   }
 
   loadOverview(): void {
@@ -67,6 +121,18 @@ export class AdminConsoleComponent implements OnInit {
         this.isLoading.set(false);
         this.overview.set(data);
         this.maxManualPerDay.set(data.globalEmailSettings.maxManualPerDay);
+        if (data.platformConfig) {
+          this.trialDaysInput.set(data.platformConfig.trialDays || 7);
+          this.platformConfigService.applyConfig({
+            ...data.platformConfig,
+            definitions: data.moduleDefinitions,
+          });
+        }
+        this.openErrors24h.set(data.platformStats.openErrors24h ?? 0);
+        this.totalOpenErrors.set(data.platformStats.totalOpenErrors ?? 0);
+        if (this.activeTab() === 'errors') {
+          this.loadErrorLogs();
+        }
       },
       error: (err) => {
         this.isLoading.set(false);
@@ -76,6 +142,189 @@ export class AdminConsoleComponent implements OnInit {
       },
     });
   }
+
+  // =========================================================================
+  // Features & Payments Controls
+  // =========================================================================
+
+  isModuleEnabled(key: string): boolean {
+    const mod = this.platformConfig()?.modules?.[key];
+    return mod ? mod.enabled !== false : true;
+  }
+
+  getModuleAccess(key: string): ModuleAccessTier {
+    return this.platformConfig()?.modules?.[key]?.access === 'paid' ? 'paid' : 'free';
+  }
+
+  togglePaymentsEnabled(): void {
+    if (this.isSavingConfig()) return;
+    const next = !this.paymentsEnabled();
+    this.savePlatformConfig(
+      { paymentsEnabled: next },
+      next
+        ? '💳 Payments are now ENABLED. Parents can see plans and upgrade in the Parent Dashboard.'
+        : '🆓 Payments are now OFF. All enabled modules are free and upgrade prompts are hidden.'
+    );
+  }
+
+  toggleEnforcePaywall(): void {
+    if (this.isSavingConfig() || !this.paymentsEnabled()) return;
+    const next = !this.enforcePaywall();
+    this.savePlatformConfig(
+      { enforcePaywall: next },
+      next
+        ? '🔒 Paid-module paywall enforcement is now ON for expired-trial families.'
+        : '🔓 Paywall enforcement is OFF. Families can explore Paid modules freely while still able to upgrade.'
+    );
+  }
+
+  saveTrialDays(): void {
+    if (this.isSavingConfig()) return;
+    const days = Math.max(1, Math.min(30, Math.round(Number(this.trialDaysInput()) || 7)));
+    this.savePlatformConfig(
+      { trialDays: days },
+      `✅ New family free trial length updated to ${days} days.`
+    );
+  }
+
+  toggleModuleEnabled(def: ModuleDefinition): void {
+    if (this.isSavingConfig()) return;
+    const nextEnabled = !this.isModuleEnabled(def.key);
+    this.savePlatformConfig(
+      { modules: { [def.key]: { enabled: nextEnabled } } },
+      nextEnabled
+        ? `✅ Enabled ${def.label}.`
+        : `⏸️ Disabled ${def.label} for non-admin families.`
+    );
+  }
+
+  setModuleAccess(def: ModuleDefinition, access: ModuleAccessTier): void {
+    if (this.isSavingConfig() || this.getModuleAccess(def.key) === access) return;
+    this.savePlatformConfig(
+      { modules: { [def.key]: { access } } },
+      access === 'paid'
+        ? `👑 Set ${def.label} to Paid (Family Pro).`
+        : `🆓 Set ${def.label} to Free for all families.`
+    );
+  }
+
+  private savePlatformConfig(
+    patch: {
+      paymentsEnabled?: boolean;
+      enforcePaywall?: boolean;
+      trialDays?: number;
+      modules?: Record<string, { enabled?: boolean; access?: ModuleAccessTier }>;
+    },
+    successMsg: string
+  ): void {
+    this.isSavingConfig.set(true);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService.updatePlatformConfig(patch).subscribe({
+      next: (res) => {
+        this.isSavingConfig.set(false);
+        this.overview.update((curr) =>
+          curr
+            ? {
+                ...curr,
+                platformConfig: res.platformConfig,
+                moduleDefinitions: res.moduleDefinitions,
+                stripeStatus: res.stripeStatus,
+              }
+            : curr
+        );
+        this.trialDaysInput.set(res.platformConfig.trialDays || 7);
+        this.platformConfigService.applyConfig({
+          ...res.platformConfig,
+          definitions: res.moduleDefinitions,
+        });
+        this.noticeMessage.set(successMsg);
+      },
+      error: (err) => {
+        this.isSavingConfig.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not update feature configuration.');
+      },
+    });
+  }
+
+  // =========================================================================
+  // Error Logs Controls
+  // =========================================================================
+
+  loadErrorLogs(): void {
+    this.isLoadingErrors.set(true);
+    this.errorMessage.set(null);
+
+    this.adminService
+      .getErrorLogs({
+        severity: this.errorSeverityFilter(),
+        source: this.errorSourceFilter(),
+        resolved: this.errorResolvedFilter(),
+        search: this.errorSearchQuery().trim(),
+        limit: 75,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isLoadingErrors.set(false);
+          this.errorLogs.set(res.errors || []);
+          this.totalErrorLogs.set(res.total || 0);
+          this.openErrors24h.set(res.open24h || 0);
+          this.totalOpenErrors.set(res.totalOpen || 0);
+        },
+        error: (err) => {
+          this.isLoadingErrors.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not load application error logs.');
+        },
+      });
+  }
+
+  toggleErrorExpanded(id: number): void {
+    this.expandedErrorId.update((curr) => (curr === id ? null : id));
+  }
+
+  toggleErrorResolved(item: AppErrorLogItem): void {
+    if (this.busyErrorId() === item.id) return;
+    const nextResolved = !item.resolved;
+    this.busyErrorId.set(item.id);
+    this.errorMessage.set(null);
+
+    this.adminService.resolveErrorLog(item.id, nextResolved).subscribe({
+      next: () => {
+        this.busyErrorId.set(null);
+        this.noticeMessage.set(
+          nextResolved ? `✅ Marked error #${item.id} resolved.` : `🔄 Re-opened error #${item.id}.`
+        );
+        this.loadErrorLogs();
+      },
+      error: (err) => {
+        this.busyErrorId.set(null);
+        this.errorMessage.set(err?.error?.error || 'Could not update error status.');
+      },
+    });
+  }
+
+  clearResolvedErrors(): void {
+    if (!this.isOwner() || this.isClearingErrors()) return;
+    this.isClearingErrors.set(true);
+    this.errorMessage.set(null);
+
+    this.adminService.clearErrorLogs('resolved').subscribe({
+      next: (res) => {
+        this.isClearingErrors.set(false);
+        this.noticeMessage.set(`🧹 Cleared ${res.deletedCount} resolved error log(s).`);
+        this.loadErrorLogs();
+      },
+      error: (err) => {
+        this.isClearingErrors.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not clear resolved error logs.');
+      },
+    });
+  }
+
+  // =========================================================================
+  // Email & Family Controls
+  // =========================================================================
 
   toggleGlobalEmailSending(): void {
     const current = this.overview();
@@ -132,32 +381,7 @@ export class AdminConsoleComponent implements OnInit {
     });
   }
 
-  toggleFamilyEmail(family: AdminFamilyRow): void {
-    if (this.busyFamilyId() === family.parentId) return;
-    const nextEnabled = !family.emailPreferences.enabled;
-    const nextFreq: EmailUpdateFrequency = nextEnabled
-      ? family.emailPreferences.frequency === 'off'
-        ? 'weekly'
-        : family.emailPreferences.frequency
-      : 'off';
-
-    this.updateFamilyEmail(family, {
-      enabled: nextEnabled,
-      frequency: nextFreq,
-    });
-  }
-
   changeFamilyFrequency(family: AdminFamilyRow, frequency: EmailUpdateFrequency): void {
-    this.updateFamilyEmail(family, {
-      enabled: frequency !== 'off',
-      frequency,
-    });
-  }
-
-  private updateFamilyEmail(
-    family: AdminFamilyRow,
-    patch: { enabled: boolean; frequency: EmailUpdateFrequency }
-  ): void {
     this.busyFamilyId.set(family.parentId);
     this.errorMessage.set(null);
     this.noticeMessage.set(null);
@@ -165,7 +389,8 @@ export class AdminConsoleComponent implements OnInit {
     this.adminService
       .updateFamilyEmailPreferences(family.parentId, {
         ...family.emailPreferences,
-        ...patch,
+        enabled: frequency !== 'off',
+        frequency,
       })
       .subscribe({
         next: (res) => {
@@ -239,7 +464,7 @@ export class AdminConsoleComponent implements OnInit {
           } else {
             this.noticeMessage.set(
               res.note ||
-                `Preview generated for ${family.name}. Add RESEND_API_KEY in .env to deliver live emails.`
+                `Preview generated for ${family.name}. Add RESEND_API_KEY in Railway to deliver live emails.`
             );
             if (res.html) {
               this.previewFamilyName.set(family.name);

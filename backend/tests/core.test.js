@@ -8,6 +8,7 @@ import {
   resolveEffectiveRole,
   signParentPinToken,
 } from '../middleware/auth.js';
+import { evaluateFeatureAccess } from '../middleware/featureGate.js';
 import {
   checkPinLockout,
   clearPinFailures,
@@ -17,8 +18,13 @@ import {
 } from '../middleware/security.js';
 import { getPlanCatalog, verifyStripeWebhookSignature } from '../services/billingService.js';
 import { parseRecipientEmails } from '../services/emailSender.js';
+import { inferErrorSource, redactSensitiveText } from '../services/errorLogger.js';
 import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
+import {
+  getDefaultPlatformConfig,
+  sanitizePlatformConfigPatch,
+} from '../services/platformConfig.js';
 import {
   extractMissedReadingWords,
   renderParentProgressEmail,
@@ -246,4 +252,81 @@ test('deterministic math & finance generators produce verified 4-choice problems
       assert.ok(f.choices.includes(f.correctChoice));
     }
   }
+});
+
+test('platformConfig sanitizes payments, trialDays, and per-module free/paid toggles', () => {
+  const defaults = getDefaultPlatformConfig();
+  assert.equal(defaults.modules.math.enabled, true);
+  assert.equal(defaults.modules.finance.access, 'paid');
+
+  // Turning paymentsEnabled OFF forces enforcePaywall OFF
+  const off = sanitizePlatformConfigPatch(defaults, {
+    paymentsEnabled: false,
+    enforcePaywall: true,
+    trialDays: 99,
+    modules: {
+      finance: { enabled: false, access: 'free' },
+      reading: { access: 'paid' },
+    },
+  });
+  assert.equal(off.paymentsEnabled, false);
+  assert.equal(off.enforcePaywall, false);
+  assert.equal(off.trialDays, 30);
+  assert.equal(off.modules.finance.enabled, false);
+  assert.equal(off.modules.finance.access, 'free');
+  assert.equal(off.modules.reading.access, 'paid');
+});
+
+test('featureGate enforces disabled modules, paid paywall, and staff bypass', () => {
+  const cfg = sanitizePlatformConfigPatch(getDefaultPlatformConfig(), {
+    paymentsEnabled: true,
+    enforcePaywall: true,
+    modules: {
+      quests: { enabled: false, access: 'free' },
+      finance: { enabled: true, access: 'paid' },
+      math: { enabled: true, access: 'free' },
+    },
+  });
+
+  // Disabled module blocked for parent, bypassed for owner
+  const blockedDisabled = evaluateFeatureAccess({ config: cfg, moduleKey: 'quests', role: 'parent', isEntitled: true });
+  assert.equal(blockedDisabled.allowed, false);
+  assert.equal(blockedDisabled.statusCode, 403);
+  assert.equal(blockedDisabled.code, 'MODULE_DISABLED');
+
+  const staffBypass = evaluateFeatureAccess({ config: cfg, moduleKey: 'quests', role: 'owner', isEntitled: false });
+  assert.equal(staffBypass.allowed, true);
+
+  // Paid module blocked when not entitled + enforced, allowed when entitled or payments disabled
+  const blockedPaid = evaluateFeatureAccess({ config: cfg, moduleKey: 'finance', role: 'parent', isEntitled: false });
+  assert.equal(blockedPaid.allowed, false);
+  assert.equal(blockedPaid.statusCode, 402);
+  assert.equal(blockedPaid.code, 'SUBSCRIPTION_REQUIRED');
+
+  const allowedPro = evaluateFeatureAccess({ config: cfg, moduleKey: 'finance', role: 'parent', isEntitled: true });
+  assert.equal(allowedPro.allowed, true);
+
+  const freeModeCfg = sanitizePlatformConfigPatch(cfg, { paymentsEnabled: false });
+  const allowedWhenPaymentsOff = evaluateFeatureAccess({
+    config: freeModeCfg,
+    moduleKey: 'finance',
+    role: 'parent',
+    isEntitled: false,
+  });
+  assert.equal(allowedWhenPaymentsOff.allowed, true);
+});
+
+test('errorLogger redacts secrets and classifies error sources', () => {
+  const scrubbed = redactSensitiveText(
+    'Auth failed Bearer eyJhbGci.secret.sig with key sk_live_abc123456 and {"password":"MySecret123"}'
+  );
+  assert.equal(scrubbed.includes('eyJhbGci'), false);
+  assert.equal(scrubbed.includes('sk_live_abc123456'), false);
+  assert.equal(scrubbed.includes('MySecret123'), false);
+  assert.ok(scrubbed.includes('[REDACTED]'));
+
+  assert.equal(inferErrorSource('/api/billing/checkout', 'Stripe error'), 'billing');
+  assert.equal(inferErrorSource('/api/homework/analyze', 'Gemini timeout'), 'ai');
+  assert.equal(inferErrorSource('/api/dashboard/students', 'ECONNREFUSED MySQL'), 'db');
+  assert.equal(inferErrorSource('/api/quests/generate', 'Unexpected'), 'api');
 });

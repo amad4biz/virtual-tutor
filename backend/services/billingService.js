@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import pool from '../config/mysql.js';
+import { getPlatformConfig } from './platformConfig.js';
 
 let billingTableEnsured = false;
 
@@ -102,7 +103,8 @@ export async function ensureFamilyTrial(parentId, role = 'parent') {
       [parentId]
     );
   } else {
-    const trialDays = getStripeConfigStatus().trialDays;
+    const liveConfig = await getPlatformConfig();
+    const trialDays = liveConfig.trialDays || getStripeConfigStatus().trialDays;
     const trialEndsAt = new Date(Date.now() + trialDays * 24 * 3600 * 1000);
     await pool.query(
       `INSERT INTO family_subscriptions (parent_id, plan_tier, status, trial_ends_at)
@@ -120,7 +122,10 @@ export async function ensureFamilyTrial(parentId, role = 'parent') {
 }
 
 export async function getSubscriptionStatus(parentId, role = 'parent') {
-  const row = await ensureFamilyTrial(parentId, role);
+  const [row, liveConfig] = await Promise.all([
+    ensureFamilyTrial(parentId, role),
+    getPlatformConfig(),
+  ]);
   const cfg = getStripeConfigStatus();
   const isStaff = role === 'owner' || role === 'admin';
 
@@ -161,7 +166,8 @@ export async function getSubscriptionStatus(parentId, role = 'parent') {
     maxChildren,
     hasStripeCustomer: Boolean(row.stripe_customer_id),
     stripeConfigured: cfg.configured,
-    enforcePaywall: cfg.enforcePaywall,
+    paymentsEnabled: Boolean(liveConfig.paymentsEnabled),
+    enforcePaywall: Boolean(liveConfig.paymentsEnabled && liveConfig.enforcePaywall),
   };
 }
 

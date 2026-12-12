@@ -1,6 +1,8 @@
 import express from 'express';
 import pool from '../config/mysql.js';
 import { requireAuth, requireParentPin, resolveEffectiveRole } from '../middleware/auth.js';
+import { requirePaymentsEnabled } from '../middleware/featureGate.js';
+import { getPlatformConfig } from '../services/platformConfig.js';
 import {
   createStripeCheckoutSession,
   createStripePortalSession,
@@ -16,8 +18,19 @@ const router = express.Router();
  * GET /api/billing/plans
  * Public plan catalog for pricing / upgrade UI.
  */
-router.get('/plans', (_req, res) => {
-  return res.json(getPlanCatalog());
+router.get('/plans', async (_req, res, next) => {
+  try {
+    const liveConfig = await getPlatformConfig();
+    const catalog = getPlanCatalog();
+    return res.json({
+      ...catalog,
+      trialDays: liveConfig.trialDays || catalog.trialDays,
+      paymentsEnabled: Boolean(liveConfig.paymentsEnabled),
+      enforcePaywall: Boolean(liveConfig.paymentsEnabled && liveConfig.enforcePaywall),
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 /**
@@ -42,7 +55,7 @@ router.get('/status', requireAuth, async (req, res, next) => {
  * POST /api/billing/checkout
  * Starts a Stripe Checkout session (requires Parent PIN so kids can never start a purchase!).
  */
-router.post('/checkout', requireAuth, requireParentPin, async (req, res, next) => {
+router.post('/checkout', requireAuth, requireParentPin, requirePaymentsEnabled, async (req, res, next) => {
   try {
     const interval = req.body?.interval === 'monthly' ? 'monthly' : 'annual';
     const [[parentRow]] = await pool.query(
@@ -66,7 +79,7 @@ router.post('/checkout', requireAuth, requireParentPin, async (req, res, next) =
  * POST /api/billing/portal
  * Opens Stripe Customer Portal for self-serve plan changes, invoices, or cancellation.
  */
-router.post('/portal', requireAuth, requireParentPin, async (req, res, next) => {
+router.post('/portal', requireAuth, requireParentPin, requirePaymentsEnabled, async (req, res, next) => {
   try {
     const portal = await createStripePortalSession({ parentId: req.parent.id });
     return res.json(portal);

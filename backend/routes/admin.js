@@ -6,6 +6,10 @@ import {
   resolveEffectiveRole,
 } from '../middleware/auth.js';
 import {
+  ensureBillingTable,
+  getStripeConfigStatus,
+} from '../services/billingService.js';
+import {
   ensureEmailTables,
   generateParentEmailPreview,
   getGlobalEmailSettings,
@@ -14,6 +18,17 @@ import {
   updateGlobalEmailSettings,
 } from '../services/emailScheduler.js';
 import { getEmailProviderStatus } from '../services/emailSender.js';
+import {
+  clearAppErrors,
+  ensureErrorLogsTable,
+  listAppErrors,
+  setAppErrorResolved,
+} from '../services/errorLogger.js';
+import {
+  MODULE_DEFINITIONS,
+  getPlatformConfig,
+  updatePlatformConfig,
+} from '../services/platformConfig.js';
 
 const router = express.Router();
 
@@ -25,15 +40,20 @@ router.get('/overview', async (req, res, next) => {
   try {
     await ensureParentRoleColumn();
     await ensureEmailTables();
+    await ensureBillingTable().catch(() => {});
+    await ensureErrorLogsTable().catch(() => {});
 
     const [
       globalEmailSettings,
+      platformConfig,
       [familyRows],
       [logRows],
       [emailCountRows],
       [aiUsageRows],
+      [errorSummaryRows],
     ] = await Promise.all([
       getGlobalEmailSettings(),
+      getPlatformConfig({ bypassCache: true }),
       pool.query(
         `SELECT p.id, p.name, p.email, p.role, p.created_at,
                 COUNT(DISTINCT s.id) AS student_count,
@@ -45,10 +65,14 @@ router.get('/overview', async (req, res, next) => {
                 ep.timezone AS email_timezone,
                 ep.recipient_emails AS email_recipients,
                 ep.send_when_inactive AS email_send_when_inactive,
-                ep.last_sent_at AS email_last_sent_at
+                ep.last_sent_at AS email_last_sent_at,
+                fs.plan_tier AS sub_plan_tier,
+                fs.status AS sub_status,
+                fs.trial_ends_at AS sub_trial_ends_at
          FROM parents p
          LEFT JOIN students s ON s.parent_id = p.id
          LEFT JOIN parent_email_preferences ep ON ep.parent_id = p.id
+         LEFT JOIN family_subscriptions fs ON fs.parent_id = p.id
          GROUP BY p.id
          ORDER BY p.id ASC`
       ),
@@ -75,6 +99,14 @@ router.get('/overview', async (req, res, next) => {
            WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)`
         )
         .catch(() => [[{ total_calls: 0, cache_hits: 0, total_tokens: 0 }]]),
+      pool
+        .query(
+          `SELECT
+             SUM(CASE WHEN resolved = FALSE THEN 1 ELSE 0 END) AS total_open,
+             SUM(CASE WHEN resolved = FALSE AND created_at >= NOW() - INTERVAL 24 HOUR THEN 1 ELSE 0 END) AS open_24h
+           FROM app_error_logs`
+        )
+        .catch(() => [[{ total_open: 0, open_24h: 0 }]]),
     ]);
 
     const families = familyRows.map((r) => ({
@@ -85,6 +117,11 @@ router.get('/overview', async (req, res, next) => {
       createdAt: r.created_at,
       studentCount: Number(r.student_count || 0),
       studentNames: r.student_names || '',
+      subscription: {
+        planTier: r.sub_plan_tier || 'free_trial',
+        status: r.sub_status || 'trialing',
+        trialEndsAt: r.sub_trial_ends_at || null,
+      },
       emailPreferences: {
         enabled: Boolean(r.email_enabled),
         frequency: r.email_enabled ? r.email_frequency || 'weekly' : 'off',
@@ -100,11 +137,15 @@ router.get('/overview', async (req, res, next) => {
     const aiRow = aiUsageRows[0] || { total_calls: 0, cache_hits: 0, total_tokens: 0 };
     const totalAiCalls = Number(aiRow.total_calls || 0);
     const aiCacheHits = Number(aiRow.cache_hits || 0);
+    const errRow = errorSummaryRows[0] || { total_open: 0, open_24h: 0 };
 
     return res.json({
       viewerRole: req.parent.role,
       globalEmailSettings,
+      platformConfig,
+      moduleDefinitions: MODULE_DEFINITIONS,
       providerStatus: getEmailProviderStatus(),
+      stripeStatus: getStripeConfigStatus(),
       platformStats: {
         totalFamilies: families.length,
         totalStudents: families.reduce((sum, f) => sum + f.studentCount, 0),
@@ -112,6 +153,8 @@ router.get('/overview', async (req, res, next) => {
         emailsSent30d: Number(emailCountRows[0]?.sent_30d || 0),
         aiTokens30d: Number(aiRow.total_tokens || 0),
         aiCacheHitRatePct: totalAiCalls > 0 ? Math.round((aiCacheHits / totalAiCalls) * 100) : 0,
+        openErrors24h: Number(errRow.open_24h || 0),
+        totalOpenErrors: Number(errRow.total_open || 0),
       },
       families,
       recentLogs: logRows.map((l) => ({
@@ -244,6 +287,88 @@ router.patch('/users/:parentId/role', requireOwner, async (req, res, next) => {
 
     await pool.query('UPDATE parents SET role = ? WHERE id = ?', [nextRole, targetParentId]);
     return res.json({ parentId: targetParentId, role: nextRole });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/admin/config
+ * Reads live platform feature toggles, payment switches, and module Free/Paid settings.
+ */
+router.get('/config', async (_req, res, next) => {
+  try {
+    const platformConfig = await getPlatformConfig({ bypassCache: true });
+    return res.json({
+      platformConfig,
+      moduleDefinitions: MODULE_DEFINITIONS,
+      stripeStatus: getStripeConfigStatus(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PUT /api/admin/config
+ * Updates payments toggle, paywall enforcement, trial days, and per-module enabled/free/paid flags.
+ */
+router.put('/config', async (req, res, next) => {
+  try {
+    const platformConfig = await updatePlatformConfig(req.body || {}, req.parent.id);
+    return res.json({
+      platformConfig,
+      moduleDefinitions: MODULE_DEFINITIONS,
+      stripeStatus: getStripeConfigStatus(),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/admin/errors
+ * Lists persisted backend & frontend error logs with filtering and search.
+ */
+router.get('/errors', async (req, res, next) => {
+  try {
+    const result = await listAppErrors({
+      severity: String(req.query.severity || ''),
+      source: String(req.query.source || ''),
+      resolved: String(req.query.resolved || ''),
+      search: String(req.query.search || ''),
+      limit: req.query.limit ? Number(req.query.limit) : 50,
+      offset: req.query.offset ? Number(req.query.offset) : 0,
+    });
+    return res.json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PATCH /api/admin/errors/:id/resolve
+ * Marks a specific error log as resolved or re-opened.
+ */
+router.patch('/errors/:id/resolve', async (req, res, next) => {
+  try {
+    const resolved = req.body?.resolved !== undefined ? Boolean(req.body.resolved) : true;
+    const updated = await setAppErrorResolved(req.params.id, resolved, req.parent.id);
+    return res.json(updated);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * DELETE /api/admin/errors
+ * Owner-only cleanup of resolved (or all) error logs.
+ */
+router.delete('/errors', requireOwner, async (req, res, next) => {
+  try {
+    const mode = req.query.mode === 'all' ? 'all' : 'resolved';
+    const result = await clearAppErrors(mode);
+    return res.json(result);
   } catch (err) {
     return next(err);
   }
