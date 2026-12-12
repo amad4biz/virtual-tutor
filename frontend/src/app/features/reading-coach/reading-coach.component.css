@@ -328,6 +328,35 @@
   min-height: 52px;
 }
 
+.autofinish-banner,
+.evaluating-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-weight: 800;
+  width: 100%;
+}
+
+.autofinish-banner {
+  background: #fef3c7;
+  border: 2px solid #f59e0b;
+  color: #78350f;
+}
+
+.autofinish-text {
+  font-size: 0.96rem;
+}
+
+.evaluating-banner {
+  background: #ecfeff;
+  border: 2px solid #06b6d4;
+  color: #164e63;
+}
+
 .quiz-card {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 <div class="app-shell" [class.unauth-shell]="!isAuthenticated()">
   <header class="top-header">
     <div class="header-inner">
-      <a class="brand" [routerLink]="isAuthenticated() ? '/math' : '/auth'" aria-label="Professor Owl Home">
+      <a class="brand" [routerLink]="isAuthenticated() ? '/math' : '/'" aria-label="Professor Owl Home">
         <span class="owl-badge" aria-hidden="true">
           <app-owl-mascot
             [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"

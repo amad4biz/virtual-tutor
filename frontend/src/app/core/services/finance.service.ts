@@ -15,9 +15,9 @@ export class FinanceService {
   private readonly http = inject(HttpClient);
   private readonly dashboardService = inject(DashboardService);
 
-  getLessons(studentId: number, gradeLevel: number): Observable<FinanceLessonsResponse> {
+  getLessons(studentId: number): Observable<FinanceLessonsResponse> {
     return this.http.get<FinanceLessonsResponse>(
-      `/api/finance/lessons?studentId=${studentId}&gradeLevel=${gradeLevel}`
+      `/api/finance/lessons?studentId=${studentId}`
     );
   }
 

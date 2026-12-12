@@ -5,6 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import pool from '../config/mysql.js';
 import { requireAuth, resolveOwnedStudent } from '../middleware/auth.js';
+import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { evaluateReadingAudio } from '../services/readingEvaluator.js';
 import {
   defineWordForChild,
@@ -83,56 +84,37 @@ const STARTER_PASSAGES = [
 const router = express.Router();
 
 /**
- * GET /api/reading/passages?gradeLevel=3
- * Returns reading passages from MySQL filtered strictly to the student's grade level
+ * GET /api/reading/passages?studentId=1
+ * Returns reading passages from MySQL filtered strictly to the student's profile grade level
  * (including curated global K-6 passages + private AI stories created by this family).
  */
 router.get('/passages', requireAuth, async (req, res, next) => {
   try {
-    const hasGrade = req.query.gradeLevel !== undefined && req.query.gradeLevel !== '';
-    const gradeLevel = hasGrade ? Number(req.query.gradeLevel) : null;
+    const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
+    const gradeLevel = Number(student.grade_level);
 
-    // Optional studentId: attach already-read history and sort UNREAD stories first!
     const readMap = new Map();
-    if (req.query.studentId) {
-      try {
-        const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
-        const [readRows] = await pool.query(
-          `SELECT passage_title, COUNT(*) AS read_count, ROUND(MAX(accuracy_pct), 0) AS best_acc
-           FROM reading_sessions
-           WHERE student_id = ?
-           GROUP BY passage_title`,
-          [student.id]
-        );
-        for (const r of readRows) {
-          readMap.set(String(r.passage_title || '').trim().toLowerCase(), {
-            readCount: Number(r.read_count || 0),
-            bestAccuracyPct: r.best_acc !== null ? Number(r.best_acc) : null,
-          });
-        }
-      } catch {
-        // Ignore invalid optional studentId and return passages without read stats
-      }
+    const [readRows] = await pool.query(
+      `SELECT passage_title, COUNT(*) AS read_count, ROUND(MAX(accuracy_pct), 0) AS best_acc
+       FROM reading_sessions
+       WHERE student_id = ?
+       GROUP BY passage_title`,
+      [student.id]
+    );
+    for (const r of readRows) {
+      readMap.set(String(r.passage_title || '').trim().toLowerCase(), {
+        readCount: Number(r.read_count || 0),
+        bestAccuracyPct: r.best_acc !== null ? Number(r.best_acc) : null,
+      });
     }
 
-    let rows;
-    if (gradeLevel !== null && !Number.isNaN(gradeLevel) && gradeLevel >= 0 && gradeLevel <= 6) {
-      [rows] = await pool.query(
-        `SELECT slug, parent_id, grade_level, theme, title, passage_text, created_at
-         FROM reading_passages
-         WHERE (parent_id IS NULL OR parent_id = ?) AND grade_level = ?
-         ORDER BY (parent_id IS NOT NULL) DESC, id ASC`,
-        [req.parent.id, gradeLevel]
-      );
-    } else {
-      [rows] = await pool.query(
-        `SELECT slug, parent_id, grade_level, theme, title, passage_text, created_at
-         FROM reading_passages
-         WHERE parent_id IS NULL OR parent_id = ?
-         ORDER BY grade_level ASC, (parent_id IS NOT NULL) DESC, id ASC`,
-        [req.parent.id]
-      );
-    }
+    const [rows] = await pool.query(
+      `SELECT slug, parent_id, grade_level, theme, title, passage_text, created_at
+       FROM reading_passages
+       WHERE (parent_id IS NULL OR parent_id = ?) AND grade_level = ?
+       ORDER BY (parent_id IS NOT NULL) DESC, id ASC`,
+      [req.parent.id, gradeLevel]
+    );
 
     const mapped =
       rows.length > 0
@@ -195,11 +177,24 @@ router.post('/generate-story', requireAuth, async (req, res, next) => {
     );
     const focusPhonicsRule = gaps[0]?.phonics_rule || null;
 
+    const quota = await checkDailyFeatureQuota({
+      parentId: req.parent.id,
+      feature: 'generate_story',
+      maxPerDay: Number(process.env.MAX_AI_STORIES_PER_DAY || 10),
+    });
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: `Hoo-hoo! Your family already created ${quota.limit} brand-new AI stories today. Pick any story from your library above, and we can write more tomorrow!`,
+      });
+    }
+
     const generated = await generateGradeStory({
       topic,
       gradeLevel: student.grade_level,
       studentName: student.name,
       focusPhonicsRule,
+      parentId: req.parent.id,
+      studentId: student.id,
     });
 
     const slug = `ai-p${req.parent.id}-g${student.grade_level}-${Date.now()}`;
@@ -245,10 +240,22 @@ router.post('/scan-page', requireAuth, imageUpload.single('image'), async (req, 
       return res.status(400).json({ error: 'Please take or upload a photo of a book page first.' });
     }
 
+    const quota = await checkDailyFeatureQuota({
+      parentId: req.parent.id,
+      feature: 'book_ocr',
+      maxPerDay: Number(process.env.MAX_BOOK_SCANS_PER_DAY || 20),
+    });
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: `Your family has scanned ${quota.limit} book pages today! Try any story from your grade library, or scan more tomorrow.`,
+      });
+    }
+
     const imageBuffer = await fs.readFile(tempFilePath);
     const ocrResult = await extractBookPageText({
       imageBuffer,
       mimeType: req.file.mimetype,
+      parentId: req.parent.id,
     });
 
     return res.json(ocrResult);
@@ -281,9 +288,18 @@ router.post('/evaluate', requireAuth, audioUpload.single('audio'), async (req, r
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const passageTitle = String(req.body.passageTitle || 'Storybook Practice').slice(0, 180);
     const durationSeconds = Number(req.body.durationSeconds || 0);
-    const requestedGrade = req.body.gradeLevel !== undefined ? Number(req.body.gradeLevel) : null;
-    const gradeLevel =
-      requestedGrade !== null && !Number.isNaN(requestedGrade) ? requestedGrade : student.grade_level;
+    const gradeLevel = Number(student.grade_level);
+
+    const quota = await checkDailyFeatureQuota({
+      parentId: req.parent.id,
+      feature: 'reading_evaluate',
+      maxPerDay: Number(process.env.MAX_READING_EVALS_PER_DAY || 30),
+    });
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: `Awesome reading today! Your family reached today’s limit of ${quota.limit} AI read-aloud checks. Try a Story Quiz or Math Quest, and come back tomorrow!`,
+      });
+    }
 
     const audioBuffer = await fs.readFile(tempFilePath);
     const evaluation = await evaluateReadingAudio({
@@ -293,6 +309,8 @@ router.post('/evaluate', requireAuth, audioUpload.single('audio'), async (req, r
       durationSeconds,
       gradeLevel,
       studentName: student.name,
+      parentId: req.parent.id,
+      studentId: student.id,
     });
 
     // Reward stars based on effort + accuracy (always generous for elementary encouragement!)
@@ -373,7 +391,12 @@ router.post('/define-word', requireAuth, async (req, res, next) => {
     const contextSentence = String(req.body.contextSentence || '').trim();
     const gradeLevel = Number(req.body.gradeLevel ?? 3);
 
-    const definition = await defineWordForChild({ word, contextSentence, gradeLevel });
+    const definition = await defineWordForChild({
+      word,
+      contextSentence,
+      gradeLevel,
+      parentId: req.parent.id,
+    });
     return res.json(definition);
   } catch (err) {
     return next(err);
@@ -391,7 +414,13 @@ router.post('/comprehension', requireAuth, async (req, res, next) => {
     const gradeLevel = Number(req.body.gradeLevel ?? 3);
     const fresh = Boolean(req.body.fresh);
 
-    const quiz = await generateComprehensionQuiz({ passageTitle, passageText, gradeLevel, fresh });
+    const quiz = await generateComprehensionQuiz({
+      passageTitle,
+      passageText,
+      gradeLevel,
+      fresh,
+      parentId: req.parent.id,
+    });
     return res.json(quiz);
   } catch (err) {
     return next(err);

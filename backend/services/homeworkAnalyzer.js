@@ -1,4 +1,10 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  getCachedAiResponse,
+  hashCacheKey,
+  logAiUsage,
+  setCachedAiResponse,
+} from './aiCache.js';
 import { validateLessonSlides } from './slideVisualValidator.js';
 
 let cachedClient = null;
@@ -243,25 +249,33 @@ function normalizeProblemChoice(problem) {
  * audio chalkboard lesson, 3 progressive Twin Problems (including a real-world word problem),
  * and 3 Socratic hints.
  */
-export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel = 3, studentName = 'friend' }) {
+export async function analyzeHomeworkImage({
+  imageBuffer,
+  mimeType,
+  gradeLevel = 3,
+  studentName = 'friend',
+  parentId = null,
+  studentId = null,
+}) {
+  const cacheKey = hashCacheKey('homework_scan_v1', Number(gradeLevel ?? 3), imageBuffer);
+  const cached = await getCachedAiResponse(cacheKey);
+  if (cached) {
+    logAiUsage({ feature: 'homework_scan', model: 'cache', cacheHit: true, parentId, studentId });
+    return cached;
+  }
+
   const ai = getAiClient();
   const gradeLabel = Number(gradeLevel) === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
 
   const systemInstruction = [
-    'You are Professor Owl, a joyful, patient elementary school math tutor for Grades K-6.',
-    'PEDAGOGICAL RULE #1: NEVER give the final numerical answer to the exact problem written in the homework image.',
-    'Instead, identify the underlying math skill and create 3 brand-new progressive "Twin Problems" with DIFFERENT numbers (1 Visual Warm-Up, 1 Skill Practice, and 1 Real-World Word Problem).',
-    'Write 3 progressive Socratic hints that ask gentle guiding questions without spoiling their worksheet answer.',
-    'Generate a 3-slide illustrated audio chalkboard lesson where every slide includes a concrete `visual` diagram specification (using small friendly example numbers different from the worksheet) and natural spoken narration for ElevenLabs TTS.',
-    'STRICT ILLUSTRATION ACCURACY RULE: Every number, count, coin, fraction, and itemEmoji in storyboard[].visual MUST EXACTLY match onScreenText, narration, and visual.label (never omit rows/cols/total/groups/coins/itemEmoji!).',
-    'Use clear, warm, elementary-appropriate vocabulary with short sentences.',
+    'You are Professor Owl, a warm K-6 math tutor.',
+    'RULE #1: NEVER reveal the numerical answer to the worksheet photo.',
+    'Create 3 progressive Twin Problems with DIFFERENT numbers (Visual Warm-Up, Skill Practice, Real-World Word Problem), 3 Socratic hints, and a 3-slide illustrated audio lesson.',
+    'STRICT VISUAL ACCURACY RULE: Every number, count, coin, fraction, and itemEmoji in storyboard[].visual MUST match onScreenText, narration, and visual.label 1-to-1.',
   ].join(' ');
 
-  const prompt = `Look at this ${gradeLabel} student's (${studentName}) math homework photo.
-1. Identify the core math skill and assign a reusable canonical snake_case conceptTag (e.g., grade3_multiplication_arrays, grade3_division_equal_sharing, grade2_subtraction_regrouping).
-2. Create 3 engaging progressive Twin Problems in practiceProblems (1 Visual Warm-Up, 1 Skill Practice, 1 Real-World Word Problem) using DIFFERENT numbers from the photo, and copy problem #1 into twinProblem.
-3. Write 3 progressive Socratic hints that guide thinking without spoiling their worksheet answer.
-4. Write a 3-slide illustrated audio chalkboard lesson in storyboard with natural spoken narration AND matching structured visual diagrams.`;
+  const prompt = `Analyze this ${gradeLabel} (${studentName}) math homework photo.
+Return conceptTag (snake_case), 3 Twin Problems in practiceProblems (copy #1 into twinProblem), 3 Socratic hints, and a 3-slide illustrated storyboard with matching visual specs.`;
 
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await ai.models.generateContent({
@@ -280,7 +294,17 @@ export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel =
       responseMimeType: 'application/json',
       responseSchema: homeworkResponseSchema,
       temperature: 0.35,
+      maxOutputTokens: 1400,
     },
+  });
+
+  logAiUsage({
+    feature: 'homework_scan',
+    model,
+    usageMetadata: response.usageMetadata,
+    cacheHit: false,
+    parentId,
+    studentId,
   });
 
   const rawText = response.text;
@@ -301,5 +325,6 @@ export async function analyzeHomeworkImage({ imageBuffer, mimeType, gradeLevel =
     parsed.practiceProblems = [parsed.twinProblem];
   }
 
+  await setCachedAiResponse(cacheKey, 'homework_scan', parsed);
   return parsed;
 }

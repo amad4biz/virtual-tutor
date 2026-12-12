@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import pool from '../config/mysql.js';
+import { resolveOwnedStudent } from '../middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,36 +29,27 @@ function safeJsonParse(value, fallback = []) {
 }
 
 /**
- * GET /api/concepts?gradeLevel=3
- * Lists cached concepts in concept_library, optionally filtered to a specific grade level (0..6).
+ * GET /api/concepts?studentId=1
+ * Lists cached concepts in concept_library strictly locked to the owned student's grade level.
  */
 router.get('/', async (req, res, next) => {
   try {
-    const hasGrade = req.query.gradeLevel !== undefined && req.query.gradeLevel !== '';
-    const gradeLevel = hasGrade ? Number(req.query.gradeLevel) : null;
+    const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
+    const gradeLevel = Number(student.grade_level);
 
-    let rows;
-    if (gradeLevel !== null && !Number.isNaN(gradeLevel) && gradeLevel >= 0 && gradeLevel <= 6) {
-      [rows] = await pool.query(
-        `SELECT concept_tag, title, grade_level, subject, summary,
-                video_status, video_url, duration_seconds, updated_at
-         FROM concept_library
-         WHERE grade_level = ?
-         ORDER BY updated_at DESC
-         LIMIT 30`,
-        [gradeLevel]
-      );
-    } else {
-      [rows] = await pool.query(
-        `SELECT concept_tag, title, grade_level, subject, summary,
-                video_status, video_url, duration_seconds, updated_at
-         FROM concept_library
-         ORDER BY grade_level ASC, updated_at DESC
-         LIMIT 40`
-      );
-    }
+    const [rows] = await pool.query(
+      `SELECT concept_tag, title, grade_level, subject, summary,
+              video_status, video_url, duration_seconds, updated_at
+       FROM concept_library
+       WHERE grade_level = ?
+       ORDER BY updated_at DESC
+       LIMIT 30`,
+      [gradeLevel]
+    );
 
     res.json({
+      studentId: student.id,
+      gradeLevel,
       concepts: rows.map((row) => ({
         conceptTag: row.concept_tag,
         title: row.title,

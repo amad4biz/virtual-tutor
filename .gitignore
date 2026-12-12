@@ -16,6 +16,7 @@ frontend/.angular/
 backend/uploads/
 backend/public/videos/*.mp4
 backend/public/tts-cache/
+backend/public/email-previews/
 media-worker/tmp/
 
 # OS & Editor

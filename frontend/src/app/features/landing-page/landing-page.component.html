@@ -1,0 +1,165 @@
+<section class="landing-page">
+  <!-- Hero -->
+  <div class="card hero-card">
+    <div class="hero-copy">
+      <span class="badge badge-gold">🦉 Grades K–6 Virtual Tutor • COPPA-Safe &amp; Zero Ads</span>
+      <h1>Homework Help That Actually Teaches — Without Spoiling the Answer.</h1>
+      <p class="hero-sub">
+        Professor Owl turns math worksheets, read-aloud practice, spelling bees, and money skills into calm, joyful 10-minute sessions — with parent-locked grade levels and weekly progress updates.
+      </p>
+
+      <div class="hero-ctas">
+        <a class="btn btn-primary btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
+          ✨ Start 7-Day Free Trial
+        </a>
+        <a class="btn btn-outline btn-lg" routerLink="/auth">
+          🔑 Parent Sign In
+        </a>
+      </div>
+
+      <div class="trust-strip">
+        <span>✅ Up to 6 kids per family</span>
+        <span>✅ Parent-locked grades (K–6)</span>
+        <span>✅ Works on iPad, phone &amp; laptop</span>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="preview-card-mock">
+        <div class="mock-badge-row">
+          <span class="badge badge-blue">🧮 Grade 3 • Fractions</span>
+          <span class="badge badge-green">⭐ +8 Stars</span>
+        </div>
+        <h3>“Let’s solve a Twin Problem first!”</h3>
+        <div class="mock-bars">
+          <div class="mock-bar-row">
+            <span>1/2</span>
+            <div class="bar-track"><div class="bar-fill fill-blue" style="width: 50%"></div></div>
+          </div>
+          <div class="mock-bar-row">
+            <span>3/6</span>
+            <div class="bar-track"><div class="bar-fill fill-gold" style="width: 50%"></div></div>
+          </div>
+        </div>
+        <p class="mock-caption">
+          🎧 Calm voice slides + 3 progressive hints — then your child solves their own worksheet with confidence!
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Grid -->
+  <div class="section-block">
+    <div class="section-header">
+      <span class="badge badge-teal">🎯 Built for Elementary Learners</span>
+      <h2>Four Daily Pillars in One Kid-Safe App</h2>
+    </div>
+
+    <div class="features-grid">
+      @for (f of features; track f.title) {
+        <article class="card feature-card">
+          <div class="feature-top">
+            <span class="feature-emoji" aria-hidden="true">{{ f.emoji }}</span>
+            <span class="badge badge-blue">{{ f.badge }}</span>
+          </div>
+          <h3>{{ f.title }}</h3>
+          <p class="muted">{{ f.desc }}</p>
+        </article>
+      }
+    </div>
+  </div>
+
+  <!-- Parent Control Strip -->
+  <div class="card parent-strip">
+    <div>
+      <span class="badge badge-green">👨‍👩‍👧 Designed for Parents Too</span>
+      <h2>Full Visibility &amp; Controls Behind Your 4-Digit PIN</h2>
+      <p class="muted">
+        Track exact reading accuracy, WPM, missed words, phonics gaps, and math mastery for every child. Set Family Prize Challenges (like Pizza Night or Movie Night!) to turn daily practice into real excitement.
+      </p>
+    </div>
+    <ul class="parent-bullets">
+      <li>🔒 <strong>Parent-Locked Grades</strong> — kids can’t downgrade to easy questions</li>
+      <li>🎙️ <strong>Configurable Read-Aloud</strong> — Hands-Free Auto-Check, Auto on Stop, or Review First</li>
+      <li>📧 <strong>Parent Email Updates</strong> — exact words missed + 5-minute coaching tips</li>
+      <li>🛡️ <strong>COPPA Data Rights</strong> — 1-click JSON export &amp; permanent account deletion</li>
+    </ul>
+  </div>
+
+  <!-- Simple Family Pricing -->
+  <div class="section-block" id="pricing">
+    <div class="section-header">
+      <span class="badge badge-gold">💳 Simple Family Pricing</span>
+      <h2>One Plan Covers Your Whole Family</h2>
+      <p class="muted">Start with a 7-day free trial. Cancel anytime in 1 click.</p>
+    </div>
+
+    <div class="pricing-grid">
+      <article class="card price-card">
+        <span class="badge badge-blue">Flexible Monthly</span>
+        <h3>Family Pro Monthly</h3>
+        <div class="price-row">
+          <strong>$12.99</strong>
+          <span>/ month</span>
+        </div>
+        <ul class="price-list">
+          <li>✅ Up to 6 K–6 child profiles</li>
+          <li>✅ Unlimited deterministic math, quests &amp; money lessons</li>
+          <li>✅ Homework Snapper, Read-Aloud Coach &amp; AI Stories</li>
+          <li>✅ Parent Dashboard + Prize Challenges</li>
+        </ul>
+        <a class="btn btn-outline btn-lg btn-block" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
+          Start 7-Day Free Trial
+        </a>
+      </article>
+
+      <article class="card price-card price-featured">
+        <span class="badge badge-green">⭐ Most Popular • Save 36%</span>
+        <h3>Family Pro Annual</h3>
+        <div class="price-row">
+          <strong>$99</strong>
+          <span>/ year ($8.25/mo)</span>
+        </div>
+        <ul class="price-list">
+          <li>✅ Everything in Family Pro Monthly</li>
+          <li>✅ Up to 6 K–6 child profiles included</li>
+          <li>✅ Weekly Parent Progress Email Digests</li>
+          <li>✅ All upcoming K–6 skills &amp; updates included</li>
+        </ul>
+        <a class="btn btn-primary btn-lg btn-block" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
+          🚀 Start 7-Day Free Trial
+        </a>
+      </article>
+    </div>
+  </div>
+
+  <!-- FAQ -->
+  <div class="card faq-card">
+    <h2>❓ Frequently Asked Questions</h2>
+    <div class="faq-list">
+      @for (item of faqs; track item.q; let i = $index) {
+        <div class="faq-item">
+          <button type="button" class="faq-q" (click)="toggleFaq(i)">
+            <span>{{ item.q }}</span>
+            <span>{{ openFaqIndex() === i ? '−' : '+' }}</span>
+          </button>
+          @if (openFaqIndex() === i) {
+            <p class="faq-a">{{ item.a }}</p>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Public Footer -->
+  <footer class="landing-footer">
+    <span>🦉 Professor Owl Elementary Virtual Tutor (Grades K–6)</span>
+    <div class="footer-links">
+      <a routerLink="/legal/privacy">Children’s Privacy Policy (COPPA)</a>
+      <span>·</span>
+      <a routerLink="/legal/terms">Terms of Service</a>
+      <span>·</span>
+      <a routerLink="/auth">Parent Sign In</a>
+    </div>
+  </footer>
+</section>

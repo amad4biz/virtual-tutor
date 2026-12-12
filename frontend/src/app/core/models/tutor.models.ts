@@ -1,7 +1,11 @@
+export type UserRole = 'parent' | 'admin' | 'owner';
+
 export interface ParentAccount {
   id: number;
   email: string;
   name: string;
+  role?: UserRole;
+  emailVerified?: boolean;
   createdAt?: string;
 }
 
@@ -16,6 +20,7 @@ export interface RegisterPayload {
   email: string;
   password: string;
   pinCode: string;
+  coppaConsent: boolean;
   firstChild?: {
     name: string;
     gradeLevel: number;
@@ -29,6 +34,8 @@ export interface LoginPayload {
   password: string;
 }
 
+export type ReadingCheckMode = 'manual' | 'auto_on_stop' | 'hands_free';
+
 export interface StudentProfile {
   id: number;
   parentId?: number;
@@ -39,6 +46,7 @@ export interface StudentProfile {
   starsTotal: number;
   starsBalance?: number;
   equippedOwlItem?: string;
+  readingCheckMode?: ReadingCheckMode;
   currentStreakDays: number;
   lastActiveDate?: string | null;
   createdAt?: string;
@@ -185,6 +193,7 @@ export interface CreateStudentPayload {
   gradeLevel: number;
   avatarEmoji: string;
   avatarColor: string;
+  readingCheckMode?: ReadingCheckMode;
 }
 
 export interface SlideVisualFractionBar {
@@ -606,6 +615,131 @@ export interface ParentDashboardAnalytics {
     }>;
   };
   earnedBadges?: BadgeSummary[];
+}
+
+export type EmailUpdateFrequency = 'off' | 'daily' | 'weekly';
+
+export interface ParentEmailPreferences {
+  enabled: boolean;
+  frequency: EmailUpdateFrequency;
+  dayOfWeek: number;
+  sendHour: number;
+  timezone: string;
+  recipientEmails: string;
+  sendWhenInactive: boolean;
+  lastSentAt?: string | null;
+}
+
+export interface EmailProviderStatus {
+  provider: 'preview' | 'resend' | 'smtp';
+  configured: boolean;
+  fromAddress: string;
+}
+
+export interface EmailDeliveryLogItem {
+  id: number;
+  recipientEmails: string;
+  periodDays: number;
+  triggerType: 'manual' | 'scheduled';
+  provider: string;
+  status: 'sent' | 'preview' | 'failed';
+  subject?: string | null;
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+export interface ParentEmailPreferencesResponse {
+  globalEmailEnabled?: boolean;
+  preferences: ParentEmailPreferences;
+  providerStatus: EmailProviderStatus;
+  recentLogs: EmailDeliveryLogItem[];
+}
+
+export interface GlobalEmailSettings {
+  emailSendingEnabled: boolean;
+  emailSchedulerEnabled: boolean;
+  maxManualPerDay: number;
+  updatedAt?: string | null;
+}
+
+export interface AdminFamilyRow {
+  parentId: number;
+  name: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  studentCount: number;
+  studentNames: string;
+  emailPreferences: ParentEmailPreferences;
+}
+
+export interface AdminDeliveryLogItem extends EmailDeliveryLogItem {
+  parentId: number;
+  parentName: string;
+}
+
+export interface AdminOverviewResponse {
+  viewerRole: UserRole;
+  globalEmailSettings: GlobalEmailSettings;
+  providerStatus: EmailProviderStatus;
+  platformStats: {
+    totalFamilies: number;
+    totalStudents: number;
+    optedInFamilies: number;
+    emailsSent30d: number;
+    aiTokens30d: number;
+    aiCacheHitRatePct: number;
+  };
+  families: AdminFamilyRow[];
+  recentLogs: AdminDeliveryLogItem[];
+}
+
+export interface ParentEmailPreviewResponse {
+  subject: string;
+  html: string;
+  text: string;
+  providerStatus: EmailProviderStatus;
+}
+
+export interface ParentEmailSendResponse {
+  provider: string;
+  status: 'sent' | 'preview' | 'failed';
+  subject: string;
+  periodDays: number;
+  recipients: string[];
+  note?: string;
+  html?: string;
+}
+
+export interface BillingPlan {
+  id: 'family_monthly' | 'family_annual';
+  interval: 'monthly' | 'annual';
+  name: string;
+  priceDisplay: string;
+  periodLabel: string;
+  maxChildren: number;
+  savingsBadge: string | null;
+  features: string[];
+}
+
+export interface BillingPlansResponse {
+  trialDays: number;
+  stripeConfigured: boolean;
+  plans: BillingPlan[];
+}
+
+export interface BillingStatusResponse {
+  planTier: 'free_trial' | 'family_monthly' | 'family_annual' | 'lifetime_admin';
+  status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
+  isEntitled: boolean;
+  trialEndsAt: string | null;
+  trialDaysRemaining: number;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  maxChildren: number;
+  hasStripeCustomer: boolean;
+  stripeConfigured: boolean;
+  enforcePaywall: boolean;
 }
 
 export function formatGradeLabel(gradeLevel: number): string {

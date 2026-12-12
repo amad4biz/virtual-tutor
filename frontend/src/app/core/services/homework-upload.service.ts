@@ -40,11 +40,22 @@ export class HomeworkUploadService {
     }
   }
 
+  clearIfNotForStudent(studentId: number, gradeLevel?: number): void {
+    const curr = this.activeSession();
+    if (!curr) return;
+    const wrongStudent = curr.studentId !== studentId;
+    const wrongGrade =
+      gradeLevel !== undefined && gradeLevel !== null && curr.gradeLevel !== gradeLevel;
+    if (wrongStudent || wrongGrade) {
+      this.setActiveSession(null);
+    }
+  }
+
   /**
    * Compress a camera or gallery image on an HTML5 <canvas> before uploading
    * so mobile photos stay crisp for Gemini Vision OCR while uploading quickly.
    */
-  compressImage(file: File, maxDimension = 1600, quality = 0.82): Promise<CompressedImageResult> {
+  compressImage(file: File, maxDimension = 1024, quality = 0.75): Promise<CompressedImageResult> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('Could not read the selected photo.'));
@@ -104,13 +115,11 @@ export class HomeworkUploadService {
 
   analyzeHomework(
     compressedBlob: Blob,
-    studentId: number,
-    gradeLevel: number
+    studentId: number
   ): Observable<HomeworkAnalysisResponse> {
     const formData = new FormData();
     formData.append('image', compressedBlob, 'homework.jpg');
     formData.append('studentId', String(studentId));
-    formData.append('gradeLevel', String(gradeLevel));
 
     return this.http
       .post<HomeworkAnalysisResponse>('/api/homework/analyze', formData)
@@ -152,10 +161,10 @@ export class HomeworkUploadService {
     });
   }
 
-  getCachedConcepts(gradeLevel?: number): Observable<ConceptSummaryItem[]> {
+  getCachedConcepts(studentId?: number): Observable<ConceptSummaryItem[]> {
     const query =
-      gradeLevel !== undefined && gradeLevel !== null
-        ? `?gradeLevel=${encodeURIComponent(String(gradeLevel))}`
+      studentId !== undefined && studentId !== null && studentId > 0
+        ? `?studentId=${encodeURIComponent(String(studentId))}`
         : '';
     return this.http
       .get<{ concepts: ConceptSummaryItem[] }>(`/api/concepts${query}`)

@@ -9,11 +9,15 @@ const PUBLIC_AUTH_401_ENDPOINTS = [
   '/api/auth/register',
   '/api/auth/verify-pin',
   '/api/auth/pin',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+  '/api/auth/account',
 ];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const token = authService.token();
+  const pinToken = authService.parentPinToken();
 
   const isRelativeApi = req.url.startsWith('/api');
   const resolvedUrl =
@@ -21,21 +25,33 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       ? `${environment.apiBaseUrl.replace(/\/+$/, '')}${req.url}`
       : req.url;
 
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (pinToken) {
+    headers['X-Parent-Pin-Token'] = pinToken;
+  }
+
   const authReq = isRelativeApi
     ? req.clone({
         url: resolvedUrl,
-        ...(token ? { setHeaders: { Authorization: `Bearer ${token}` } } : {}),
+        ...(Object.keys(headers).length > 0 ? { setHeaders: headers } : {}),
       })
     : req;
 
   return next(authReq).pipe(
     catchError((err: unknown) => {
-      if (err instanceof HttpErrorResponse && err.status === 401) {
-        const isFormAuthCheck = PUBLIC_AUTH_401_ENDPOINTS.some((path) =>
-          req.url.startsWith(path)
-        );
-        if (!isFormAuthCheck && authService.isAuthenticated()) {
-          authService.logout(true);
+      if (err instanceof HttpErrorResponse) {
+        if (err.status === 401) {
+          const isFormAuthCheck = PUBLIC_AUTH_401_ENDPOINTS.some((path) =>
+            req.url.startsWith(path)
+          );
+          if (!isFormAuthCheck && authService.isAuthenticated()) {
+            authService.logout(true);
+          }
+        } else if (err.status === 403 && err.error?.code === 'PARENT_PIN_REQUIRED') {
+          authService.lockParentDashboard();
         }
       }
       return throwError(() => err);

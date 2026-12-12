@@ -1,4 +1,10 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  getCachedAiResponse,
+  hashCacheKey,
+  logAiUsage,
+  setCachedAiResponse,
+} from './aiCache.js';
 import { validateLessonSlides } from './slideVisualValidator.js';
 
 let cachedClient = null;
@@ -14,57 +20,37 @@ function getOptionalAiClient() {
   return cachedClient;
 }
 
-const slideVisualSchema = {
+const wordChunksVisualSchema = {
   type: Type.OBJECT,
-  description:
-    'Visual classroom slide illustration strictly synchronized with this teaching step. EVERY number, count, coin value, fraction, and itemEmoji MUST match the step text and narration 1-to-1.',
+  description: 'Syllable/phonics chunks diagram for reading or spelling.',
+  properties: {
+    type: { type: Type.STRING, description: 'Always "word_chunks".' },
+    chunks: { type: Type.ARRAY, items: { type: Type.STRING }, description: '2 to 5 syllable or sound chunks.' },
+    label: { type: Type.STRING, description: 'Short caption (max 50 chars).' },
+  },
+  required: ['type', 'chunks', 'label'],
+};
+
+const financeVisualSchema = {
+  type: Type.OBJECT,
+  description: 'Kids personal finance slide illustration matching exact narration numbers.',
   properties: {
     type: {
       type: Type.STRING,
-      description:
-        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, place_value, area_perimeter, balance_scale, money_coins, money_jars, needs_vs_wants, budget_profit, word_chunks',
+      description: 'One of: money_coins, money_jars, needs_vs_wants, budget_profit, balance_scale',
     },
-    rows: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1..6). Must match rows described in text.' },
-    cols: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1..12). Must match items per row described in text.' },
-    highlightMode: { type: Type.STRING, description: 'For multiplication_array: rows, skip_count, or total' },
-    total: { type: Type.INTEGER, description: 'REQUIRED for division_groups (divisible by groups, 2..48).' },
-    groups: { type: Type.INTEGER, description: 'REQUIRED for division_groups (2..6).' },
-    groupLabel: { type: Type.STRING, description: 'For division_groups: Basket, Bag, Box, or Friend' },
-    stage: { type: Type.STRING, description: 'For division_groups: pile, shared, or check' },
-    filled: { type: Type.INTEGER, description: 'REQUIRED for ten_frame (0..10).' },
-    added: { type: Type.INTEGER, description: 'REQUIRED for ten_frame (0..10 - filled).' },
-    secondEmoji: { type: Type.STRING, description: 'Second emoji for ten_frame added counters' },
-    start: { type: Type.INTEGER, description: 'REQUIRED for number_line starting number' },
-    jumps: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'For number_line: array of jump deltas matching the narration' },
-    min: { type: Type.INTEGER, description: 'For number_line min tick' },
-    max: { type: Type.INTEGER, description: 'For number_line max tick' },
-    tensA: { type: Type.INTEGER, description: 'For place_value: tens count of first number (0..9)' },
-    onesA: { type: Type.INTEGER, description: 'For place_value: ones count of first number (0..15)' },
-    tensB: { type: Type.INTEGER, description: 'For place_value: tens count of second number (0..9)' },
-    onesB: { type: Type.INTEGER, description: 'For place_value: ones count of second number (0..15)' },
-    operator: { type: Type.STRING, description: 'For place_value: + or -' },
-    regroup: { type: Type.BOOLEAN, description: 'For place_value: true when trading 10 ones for 1 ten' },
-    numeratorA: { type: Type.INTEGER, description: 'For fraction_bars top bar numerator' },
-    denominatorA: { type: Type.INTEGER, description: 'For fraction_bars top bar denominator' },
-    numeratorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar numerator' },
-    denominatorB: { type: Type.INTEGER, description: 'For fraction_bars bottom bar denominator' },
-    showAlignLine: { type: Type.BOOLEAN, description: 'For fraction_bars alignment guide' },
-    width: { type: Type.INTEGER, description: 'REQUIRED for area_perimeter (2..8)' },
-    height: { type: Type.INTEGER, description: 'REQUIRED for area_perimeter (2..5)' },
-    mode: { type: Type.STRING, description: 'For area_perimeter: area or perimeter' },
-    unit: { type: Type.STRING, description: 'For area_perimeter unit label like m, ft, in, cm' },
-    leftExpr: { type: Type.STRING, description: 'For balance_scale left pan' },
-    rightExpr: { type: Type.STRING, description: 'For balance_scale right pan' },
-    action: { type: Type.STRING, description: 'For balance_scale operation note' },
-    coins: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'REQUIRED for money_coins: coin/bill values in cents (1, 5, 10, 25, 100, 500) whose sum equals the narrated amount!' },
-    highlightUpTo: { type: Type.INTEGER, description: 'For money_coins: how many coins to highlight' },
-    saveAmount: { type: Type.INTEGER, description: 'REQUIRED for money_jars' },
-    spendAmount: { type: Type.INTEGER, description: 'REQUIRED for money_jars' },
-    shareAmount: { type: Type.INTEGER, description: 'REQUIRED for money_jars' },
+    coins: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'For money_coins: cent values (1,5,10,25,100,500) matching narration.' },
+    highlightUpTo: { type: Type.INTEGER },
+    saveAmount: { type: Type.INTEGER, description: 'For money_jars' },
+    spendAmount: { type: Type.INTEGER, description: 'For money_jars' },
+    shareAmount: { type: Type.INTEGER, description: 'For money_jars' },
     highlightSide: { type: Type.STRING, description: 'For needs_vs_wants: needs, wants, or both' },
+    leftExpr: { type: Type.STRING, description: 'For balance_scale' },
+    rightExpr: { type: Type.STRING, description: 'For balance_scale' },
+    action: { type: Type.STRING, description: 'For balance_scale' },
     items: {
       type: Type.ARRAY,
-      description: 'REQUIRED for budget_profit: labeled bars with exact dollar amounts matching narration',
+      description: 'For budget_profit labeled bars matching narration amounts.',
       items: {
         type: Type.OBJECT,
         properties: {
@@ -75,54 +61,130 @@ const slideVisualSchema = {
         required: ['label', 'amount'],
       },
     },
-    chunks: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'REQUIRED for word_chunks' },
-    itemEmoji: { type: Type.STRING, description: 'Single emoji matching the exact object named in the slide (e.g. 🧱 for blocks, 🍎 for apples, 🍪 for cookies, ⭐ for stars)' },
-    label: { type: Type.STRING, description: 'Short caption below diagram matching the exact numbers shown' },
+    label: { type: Type.STRING, description: 'Short caption matching exact numbers.' },
   },
   required: ['type', 'label'],
 };
 
-const teacherLessonSchema = {
+const mathVisualSchema = {
   type: Type.OBJECT,
+  description:
+    'Math slide illustration strictly synchronized with the teaching step. Every number and itemEmoji MUST match narration 1-to-1.',
   properties: {
-    lessonTitle: {
-      type: Type.STRING,
-      description: 'Short, friendly mini-lesson title (max 60 characters).',
-    },
-    teacherVoiceScript: {
+    type: {
       type: Type.STRING,
       description:
-        'Warm, patient spoken mini-lesson (55 to 90 words) written strictly for voice playback like an elementary teacher talking clearly to a child. Spell out math symbols as words ("times", "divided by", "one half", "equals") and avoid markdown or parentheses.',
+        'One of: multiplication_array, division_groups, fraction_bars, ten_frame, number_line, place_value, area_perimeter, balance_scale, money_coins',
     },
-    everydayAnalogy: {
-      type: Type.STRING,
-      description: 'One fun, concrete kid-friendly real-life example (e.g., pizza slices, cookie baskets, piggy banks) with emoji.',
-    },
-    visualSteps: {
-      type: Type.ARRAY,
-      description: 'Exactly 3 illustrated teaching slides that walk through a DIFFERENT easy example step by step.',
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          stepNumber: { type: Type.INTEGER },
-          heading: { type: Type.STRING },
-          detail: { type: Type.STRING },
-          stepNarration: {
-            type: Type.STRING,
-            description: 'Spoken teacher voice line (~15-26 words) explaining THIS slide aloud clearly.',
+    rows: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1..6).' },
+    cols: { type: Type.INTEGER, description: 'REQUIRED for multiplication_array (1..12).' },
+    highlightMode: { type: Type.STRING, description: 'rows, skip_count, or total' },
+    total: { type: Type.INTEGER, description: 'REQUIRED for division_groups (divisible by groups, 2..48).' },
+    groups: { type: Type.INTEGER, description: 'REQUIRED for division_groups (2..6).' },
+    groupLabel: { type: Type.STRING },
+    stage: { type: Type.STRING, description: 'pile, shared, or check' },
+    filled: { type: Type.INTEGER, description: 'For ten_frame (0..10).' },
+    added: { type: Type.INTEGER, description: 'For ten_frame (0..10 - filled).' },
+    secondEmoji: { type: Type.STRING },
+    start: { type: Type.INTEGER, description: 'For number_line.' },
+    jumps: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'For number_line jump deltas.' },
+    tensA: { type: Type.INTEGER },
+    onesA: { type: Type.INTEGER },
+    tensB: { type: Type.INTEGER },
+    onesB: { type: Type.INTEGER },
+    operator: { type: Type.STRING },
+    regroup: { type: Type.BOOLEAN },
+    numeratorA: { type: Type.INTEGER },
+    denominatorA: { type: Type.INTEGER },
+    numeratorB: { type: Type.INTEGER },
+    denominatorB: { type: Type.INTEGER },
+    showAlignLine: { type: Type.BOOLEAN },
+    width: { type: Type.INTEGER, description: 'For area_perimeter (2..8).' },
+    height: { type: Type.INTEGER, description: 'For area_perimeter (2..5).' },
+    mode: { type: Type.STRING, description: 'area or perimeter' },
+    unit: { type: Type.STRING },
+    leftExpr: { type: Type.STRING },
+    rightExpr: { type: Type.STRING },
+    action: { type: Type.STRING },
+    coins: { type: Type.ARRAY, items: { type: Type.INTEGER }, description: 'For money_coins in cents.' },
+    itemEmoji: { type: Type.STRING, description: 'Single emoji matching exact object named in text (e.g. 🧱, 🍎, 🍪, ⭐).' },
+    label: { type: Type.STRING, description: 'Short caption matching exact numbers shown.' },
+  },
+  required: ['type', 'label'],
+};
+
+function buildTeacherLessonSchema(mode) {
+  const visualSchema =
+    mode === 'reading_warmup' || mode === 'quest_spelling'
+      ? wordChunksVisualSchema
+      : mode === 'finance_lesson'
+        ? financeVisualSchema
+        : mathVisualSchema;
+
+  return {
+    type: Type.OBJECT,
+    properties: {
+      lessonTitle: {
+        type: Type.STRING,
+        description: 'Short friendly mini-lesson title (max 60 chars).',
+      },
+      teacherVoiceScript: {
+        type: Type.STRING,
+        description:
+          'Warm spoken mini-lesson (50 to 80 words) for TTS. Spell out math symbols as words; no markdown or parentheses.',
+      },
+      everydayAnalogy: {
+        type: Type.STRING,
+        description: 'One concrete kid-friendly real-life example with emoji.',
+      },
+      visualSteps: {
+        type: Type.ARRAY,
+        description: 'Exactly 3 illustrated slides teaching a DIFFERENT easy example step by step.',
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            stepNumber: { type: Type.INTEGER },
+            heading: { type: Type.STRING },
+            detail: { type: Type.STRING },
+            stepNarration: {
+              type: Type.STRING,
+              description: 'Spoken teacher line (14-24 words) explaining this slide aloud.',
+            },
+            visual: visualSchema,
           },
-          visual: slideVisualSchema,
+          required: ['stepNumber', 'heading', 'detail', 'stepNarration', 'visual'],
         },
-        required: ['stepNumber', 'heading', 'detail', 'stepNarration', 'visual'],
+      },
+      readyCheckLine: {
+        type: Type.STRING,
+        description: 'Short encouraging send-off.',
       },
     },
-    readyCheckLine: {
-      type: Type.STRING,
-      description: 'Short encouraging send-off telling the child they are ready to try.',
-    },
-  },
-  required: ['lessonTitle', 'teacherVoiceScript', 'everydayAnalogy', 'visualSteps', 'readyCheckLine'],
-};
+    required: ['lessonTitle', 'teacherVoiceScript', 'everydayAnalogy', 'visualSteps', 'readyCheckLine'],
+  };
+}
+
+function personalizeLesson(lesson, studentName) {
+  const safeName = String(studentName || 'friend').trim() || 'friend';
+  const replaceToken = (str) =>
+    typeof str === 'string' ? str.replace(/\{\{NAME\}\}/g, safeName) : str;
+
+  return {
+    ...lesson,
+    lessonTitle: replaceToken(lesson.lessonTitle),
+    teacherVoiceScript: replaceToken(lesson.teacherVoiceScript),
+    everydayAnalogy: replaceToken(lesson.everydayAnalogy),
+    readyCheckLine: replaceToken(lesson.readyCheckLine),
+    visualSteps: Array.isArray(lesson.visualSteps)
+      ? lesson.visualSteps.map((s) => ({
+          ...s,
+          heading: replaceToken(s.heading),
+          detail: replaceToken(s.detail),
+          stepNarration: replaceToken(s.stepNarration),
+        }))
+      : [],
+  };
+}
 
 function buildFallbackLesson({ mode, studentName, topicTitle, contextText = '', simpler }) {
   const combined = `${topicTitle} ${contextText}`.toLowerCase();
@@ -330,10 +392,27 @@ export async function generateTeacherMiniLesson({
   topicTitle = '',
   contextText = '',
   simpler = false,
+  parentId = null,
+  studentId = null,
 }) {
   const safeGrade = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
   const effectiveGrade = simpler ? Math.max(0, safeGrade - 1) : safeGrade;
   const gradeLabel = effectiveGrade === 0 ? 'Kindergarten' : `Grade ${effectiveGrade}`;
+
+  // Name-agnostic persistent MySQL cache so siblings & reloads hit 0 tokens!
+  const normalizedTopic = String(topicTitle || '').trim().toLowerCase().slice(0, 120);
+  const normalizedCtx = String(contextText || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 260);
+  const cacheKey = hashCacheKey('teacher_lesson_v2', mode, effectiveGrade, simpler ? '1' : '0', normalizedTopic, normalizedCtx);
+
+  const cached = await getCachedAiResponse(cacheKey);
+  if (cached) {
+    logAiUsage({ feature: 'teacher_explainer', model: 'cache', cacheHit: true, parentId, studentId });
+    return {
+      ...personalizeLesson(cached, studentName),
+      simpler,
+      source: 'cache',
+    };
+  }
 
   const ai = getOptionalAiClient();
   if (!ai) {
@@ -346,50 +425,45 @@ export async function generateTeacherMiniLesson({
 
   const modeInstructions = {
     math_concept: [
-      `Teach the math concept "${topicTitle}" before ${studentName} tries the practice problem.`,
-      'Use a brand-new, concrete everyday example with DIFFERENT smaller numbers (like 3x4 stars, 12 cookies shared into 3 baskets, or 1/2 = 2/4 bars) and fill in matching `visual` diagrams for all 3 slides.',
-      'CRITICAL: NEVER state or solve the exact numbers from contextText.',
+      `Teach "${topicTitle}" before {{NAME}} tries their problem.`,
+      'Use a DIFFERENT easy example with smaller numbers and matching visual diagrams on all 3 slides. NEVER solve contextText.',
     ].join(' '),
     reading_warmup: [
-      `Warm up ${studentName} BEFORE reading the story "${topicTitle}" aloud.`,
-      'Pick 2 or 3 tricky words in contextText, put their syllables into `visual: { type: "word_chunks", chunks: [...], label: "..." }`, and explain clearly how to sound them out.',
+      `Warm up {{NAME}} before reading "${topicTitle}".`,
+      'Pick 2-3 tricky words from contextText and put their syllables into word_chunks diagrams.',
     ].join(' '),
     quest_math: [
-      `Explain the step-by-step math strategy for a problem like "${contextText}" BEFORE ${studentName} chooses an answer.`,
-      'Demonstrate the strategy on a DIFFERENT easy example with different numbers and matching `visual` slide diagrams so you NEVER give away the answer to their actual question!',
+      `Teach the math strategy for "${contextText}" using a DIFFERENT easy example with matching visual slides.`,
+      'NEVER reveal the answer to contextText.',
     ].join(' '),
     quest_spelling: [
-      `Coach ${studentName} on the phonics/spelling pattern in "${contextText}" BEFORE they spell their target word.`,
-      'CRITICAL: NEVER spell out the target word! Teach the rule using a DIFFERENT friendly rhyming helper word with `visual: { type: "word_chunks", chunks: [...], label: "..." }`.',
+      `Coach {{NAME}} on the phonics pattern in "${contextText}" using a DIFFERENT rhyming helper word in word_chunks.`,
+      'NEVER spell the target word!',
     ].join(' '),
     finance_lesson: [
-      `Teach the kid personal finance idea "${topicTitle}" clearly before ${studentName} answers the money scenario.`,
-      'Use a DIFFERENT simple kid money example (coins, 3 Save/Spend/Share jars, Needs vs Wants, or a lemonade stand) with matching `visual` diagrams (money_coins, money_jars, needs_vs_wants, or budget_profit).',
-      'CRITICAL: NEVER give away the exact answer to the scenario in contextText.',
+      `Teach "${topicTitle}" using a DIFFERENT simple kid money example with matching visual diagrams.`,
+      'NEVER reveal the answer to contextText.',
     ].join(' '),
   };
 
   const systemInstruction = [
-    'You are Professor Owl, a patient, warm, beloved elementary school classroom teacher.',
-    'Explain clearly out loud with 3 illustrated teaching slides BEFORE a child attempts a task.',
-    'SPEECH RULES: Write teacherVoiceScript and every visualSteps[].stepNarration to sound completely natural when read aloud by ElevenLabs TTS.',
-    'STRICT ILLUSTRATION ACCURACY RULE: Every diagram field in visualSteps[].visual MUST EXACTLY match the numbers, counts, coins, and objects described in heading, detail, stepNarration, and visual.label! Never leave out rows/cols/total/groups/coins/items/itemEmoji: e.g. if you say "two rows of three toy blocks", you MUST output rows: 2, cols: 3, itemEmoji: "🧱" — NEVER omit cols or use a mismatched emoji!',
-    'Spell out math symbols in words ("three times four", "twelve divided by three", "one half", "dollars", "equals") and write no markdown or asterisks in spoken scripts.',
+    'You are Professor Owl, a warm elementary classroom teacher.',
+    'Address the child using the exact placeholder {{NAME}} where a name fits.',
+    'SPEECH RULES: Write teacherVoiceScript and stepNarration naturally for TTS—spell math symbols as words, no markdown.',
+    'VISUAL ACCURACY RULE: Every number, count, coin, fraction, and itemEmoji in visual MUST match heading, detail, stepNarration, and visual.label 1-to-1.',
     simpler
-      ? 'The child asked for an EVEN SIMPLER explanation: use extra-simple everyday words, concrete toys/snacks, and tiny numbers (like 2x3 or 6÷2).'
-      : `Tailor your explanation clearly for a ${gradeLabel} learner.`,
+      ? 'EXTRA SIMPLE MODE: use tiny numbers (like 2x3 or 6÷2) and everyday toys/snacks.'
+      : `Calibrate clearly for ${gradeLabel}.`,
   ].join(' ');
 
-  const prompt = `Student: ${studentName} (explain at ${gradeLabel} level${simpler ? ' — EXTRA SIMPLE MODE' : ''})
+  const prompt = `Grade: ${gradeLabel}${simpler ? ' (EXTRA SIMPLE)' : ''}
 Mode: ${mode}
 Topic: ${topicTitle || 'Learning Practice'}
-Context (for teaching the strategy—do NOT spoil the exact answer!):
+Context (strategy only—do NOT spoil!):
 """
-${String(contextText || '').slice(0, 900)}
+${String(contextText || '').slice(0, 600)}
 """
-
-${modeInstructions[mode] || modeInstructions.math_concept}
-Return a joyful teacher mini-lesson with lessonTitle, teacherVoiceScript (55-90 words), everydayAnalogy, exactly 3 visualSteps (each with heading, detail, stepNarration, and concrete visual diagram), and readyCheckLine.`;
+${modeInstructions[mode] || modeInstructions.math_concept}`;
 
   try {
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -399,14 +473,26 @@ Return a joyful teacher mini-lesson with lessonTitle, teacherVoiceScript (55-90 
       config: {
         systemInstruction,
         responseMimeType: 'application/json',
-        responseSchema: teacherLessonSchema,
+        responseSchema: buildTeacherLessonSchema(mode),
         temperature: simpler ? 0.35 : 0.45,
+        maxOutputTokens: 900,
       },
     });
 
+    logAiUsage({
+      feature: 'teacher_explainer',
+      model,
+      usageMetadata: response.usageMetadata,
+      cacheHit: false,
+      parentId,
+      studentId,
+    });
+
     const parsed = validateLessonSlides(JSON.parse(response.text));
+    await setCachedAiResponse(cacheKey, 'teacher_explainer', parsed);
+
     return {
-      ...parsed,
+      ...personalizeLesson(parsed, studentName),
       simpler,
       source: 'gemini',
     };

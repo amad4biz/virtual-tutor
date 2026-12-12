@@ -15,6 +15,7 @@ import { HomeworkUploadService } from './homework-upload.service';
 const TOKEN_STORAGE_KEY = 'professor_owl_auth_token';
 const PARENT_STORAGE_KEY = 'professor_owl_auth_parent';
 const PIN_UNLOCK_STORAGE_KEY = 'professor_owl_parent_pin_unlocked';
+const PIN_TOKEN_STORAGE_KEY = 'professor_owl_parent_pin_token';
 
 @Injectable({
   providedIn: 'root',
@@ -27,7 +28,8 @@ export class AuthService {
 
   readonly token = signal<string | null>(this.readStoredToken());
   readonly parent = signal<ParentAccount | null>(this.readStoredParent());
-  readonly parentPinUnlocked = signal<boolean>(this.readPinUnlock());
+  readonly parentPinToken = signal<string | null>(this.readPinToken());
+  readonly parentPinUnlocked = computed<boolean>(() => Boolean(this.parentPinToken()));
 
   readonly isAuthenticated = computed<boolean>(() => Boolean(this.token()));
 
@@ -48,11 +50,11 @@ export class AuthService {
     }
   }
 
-  private readPinUnlock(): boolean {
+  private readPinToken(): string | null {
     try {
-      return sessionStorage.getItem(PIN_UNLOCK_STORAGE_KEY) === 'true';
+      return sessionStorage.getItem(PIN_TOKEN_STORAGE_KEY);
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -104,14 +106,15 @@ export class AuthService {
       );
   }
 
-  verifyPin(pinCode: string): Observable<{ verified: boolean }> {
+  verifyPin(pinCode: string): Observable<{ verified: boolean; pinToken?: string }> {
     return this.http
-      .post<{ verified: boolean }>('/api/auth/verify-pin', { pinCode })
+      .post<{ verified: boolean; pinToken?: string }>('/api/auth/verify-pin', { pinCode })
       .pipe(
         tap((res) => {
-          if (res.verified) {
-            this.parentPinUnlocked.set(true);
+          if (res.verified && res.pinToken) {
+            this.parentPinToken.set(res.pinToken);
             try {
+              sessionStorage.setItem(PIN_TOKEN_STORAGE_KEY, res.pinToken);
               sessionStorage.setItem(PIN_UNLOCK_STORAGE_KEY, 'true');
             } catch {
               // Ignore
@@ -125,14 +128,63 @@ export class AuthService {
     currentPin?: string;
     currentPassword?: string;
     newPin: string;
-  }): Observable<{ updated: boolean }> {
-    return this.http.put<{ updated: boolean }>('/api/auth/pin', payload);
+  }): Observable<{ updated: boolean; pinToken?: string }> {
+    return this.http.put<{ updated: boolean; pinToken?: string }>('/api/auth/pin', payload).pipe(
+      tap((res) => {
+        if (res.updated && res.pinToken) {
+          this.parentPinToken.set(res.pinToken);
+          try {
+            sessionStorage.setItem(PIN_TOKEN_STORAGE_KEY, res.pinToken);
+            sessionStorage.setItem(PIN_UNLOCK_STORAGE_KEY, 'true');
+          } catch {
+            // Ignore
+          }
+        }
+      })
+    );
+  }
+
+  forgotPassword(email: string): Observable<{ sent: boolean; message: string; devResetToken?: string }> {
+    return this.http.post<{ sent: boolean; message: string; devResetToken?: string }>(
+      '/api/auth/forgot-password',
+      { email }
+    );
+  }
+
+  resetPassword(token: string, newPassword: string): Observable<{ reset: boolean; message: string }> {
+    return this.http.post<{ reset: boolean; message: string }>('/api/auth/reset-password', {
+      token,
+      newPassword,
+    });
+  }
+
+  resendVerificationEmail(): Observable<{ sent?: boolean; verified?: boolean; message: string }> {
+    return this.http.post<{ sent?: boolean; verified?: boolean; message: string }>(
+      '/api/auth/resend-verification',
+      {}
+    );
+  }
+
+  deleteAccount(password: string, pinCode: string): Observable<{ deleted: boolean; message: string }> {
+    return this.http
+      .delete<{ deleted: boolean; message: string }>('/api/auth/account', {
+        headers: { 'X-Confirm-Pin': pinCode },
+        body: { password, pinCode },
+      })
+      .pipe(
+        tap((res) => {
+          if (res.deleted) {
+            this.logout(true);
+          }
+        })
+      );
   }
 
   lockParentDashboard(): void {
-    this.parentPinUnlocked.set(false);
+    this.parentPinToken.set(null);
     try {
       sessionStorage.removeItem(PIN_UNLOCK_STORAGE_KEY);
+      sessionStorage.removeItem(PIN_TOKEN_STORAGE_KEY);
     } catch {
       // Ignore
     }

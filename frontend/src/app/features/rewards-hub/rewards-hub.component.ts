@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { BadgeSummary, ShopItem } from '../../core/models/tutor.models';
 import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
@@ -14,7 +14,7 @@ import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/p
   templateUrl: './rewards-hub.component.html',
   styleUrl: './rewards-hub.component.css',
 })
-export class RewardsHubComponent implements OnInit {
+export class RewardsHubComponent {
   private readonly rewardsService = inject(RewardsService);
   private readonly dashboardService = inject(DashboardService);
   private readonly celebrationService = inject(CelebrationService);
@@ -38,32 +38,32 @@ export class RewardsHubComponent implements OnInit {
     () => this.badges().filter((b) => b.earned).length
   );
 
+  private lastLoadedStudentId = 0;
+  private rewardsLoadSeq = 0;
+
   constructor() {
     effect(() => {
       const student = this.activeStudent();
-      if (student?.id > 0) {
-        this.loadRewards(student.id);
-      }
+      if (!student || student.id <= 0) return;
+      if (student.id === this.lastLoadedStudentId) return;
+      this.lastLoadedStudentId = student.id;
+      this.loadRewards(student.id);
     });
   }
 
-  ngOnInit(): void {
-    const id = this.activeStudent().id;
-    if (id > 0) {
-      this.loadRewards(id);
-    }
-  }
-
   loadRewards(studentId: number): void {
+    const seq = ++this.rewardsLoadSeq;
     this.isLoading.set(true);
     this.errorMessage.set(null);
     this.rewardsService.getRewards(studentId).subscribe({
       next: (res) => {
+        if (seq !== this.rewardsLoadSeq) return;
         this.isLoading.set(false);
         this.shopItems.set(res.shopItems || []);
         this.badges.set(res.badges || []);
       },
       error: (err) => {
+        if (seq !== this.rewardsLoadSeq) return;
         this.isLoading.set(false);
         this.errorMessage.set(err?.error?.error || 'Could not load Star Shop right now.');
       },

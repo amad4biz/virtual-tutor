@@ -53,19 +53,9 @@
         </div>
 
         <div class="snap-controls">
-          <div class="grade-picker">
-            <label class="sr-only" for="gradeSelect">Grade Level</label>
-            <select
-              id="gradeSelect"
-              class="input-control"
-              [ngModel]="selectedGrade()"
-              (ngModelChange)="selectedGrade.set(+$event)"
-            >
-              @for (g of grades; track g.value) {
-                <option [value]="g.value">{{ g.label }}</option>
-              }
-            </select>
-          </div>
+          <span class="badge badge-blue" title="Grade level set by parent">
+            🎓 {{ gradeLabel(activeStudent().gradeLevel) }}
+          </span>
           <button
             type="button"
             class="btn btn-primary"
@@ -145,9 +135,9 @@
   <div class="concepts-card card">
     <div class="section-head">
       <div>
-        <h2>🌟 {{ gradeLabel(selectedGrade()) }} Practice Library</h2>
+        <h2>🌟 {{ gradeLabel(activeStudent().gradeLevel) }} Practice Library</h2>
         <p class="muted-text">
-          Practice {{ gradeLabel(selectedGrade()) }} math skills right now — illustrated voice slides &amp; 3 practice problems (with word problems!) ready!
+          Practice {{ gradeLabel(activeStudent().gradeLevel) }} math skills right now — illustrated voice slides &amp; 3 practice problems (with word problems!) ready!
         </p>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import { logAiUsage } from './aiCache.js';
 
 let cachedClient = null;
 
@@ -58,6 +59,8 @@ export async function generateFreshSpellingWords({
   excludeWords = [],
   focusPhonicsRules = [],
   count = 10,
+  parentId = null,
+  studentId = null,
 }) {
   const ai = getOptionalAiClient();
   if (!ai) {
@@ -67,19 +70,15 @@ export async function generateFreshSpellingWords({
   const safeGrade = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
   const gradeLabel = safeGrade === 0 ? 'Kindergarten' : `Grade ${safeGrade}`;
   const excludeSet = new Set(excludeWords.map(sanitizeWord).filter(Boolean));
-  const excludeSample = [...excludeSet].slice(0, 120).join(', ');
+  const excludeSample = [...excludeSet].slice(0, 70).join(', ');
   const phonicsNote =
     focusPhonicsRules.length > 0
-      ? `Bonus: include 2-3 words practicing these phonics rules if appropriate: ${focusPhonicsRules.slice(0, 3).join('; ')}.`
+      ? `Include 2-3 words practicing: ${focusPhonicsRules.slice(0, 2).join('; ')}.`
       : '';
 
-  const prompt = `Generate ${count} brand-new, age-appropriate elementary English spelling words for a ${gradeLabel} student.
-Rules:
-- Every word must be a single lowercase English word (letters a-z only, length ${safeGrade <= 1 ? '3 to 5' : safeGrade <= 3 ? '4 to 8' : '6 to 11'} letters).
-- NEVER use any of these excluded words: [${excludeSample}]
-- Pick fun, concrete, everyday or science/nature/adventure words that elementary kids love.
-- Include a cheerful 1-sentence example and a helpful phonics/syllable hint for each word.
-${phonicsNote}`;
+  const prompt = `Generate ${count} fresh ${gradeLabel} English spelling words (single lowercase a-z words, ${safeGrade <= 1 ? '3-5' : safeGrade <= 3 ? '4-8' : '6-11'} letters).
+Avoid: [${excludeSample}]
+Give 1 short kid-friendly sentence + 1 phonics/syllable hint (do not spell the word) per word. ${phonicsNote}`;
 
   try {
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -88,11 +87,21 @@ ${phonicsNote}`;
       contents: prompt,
       config: {
         systemInstruction:
-          'You are an elementary school reading & spelling teacher creating fresh, fun, grade-accurate spelling lists.',
+          'Elementary spelling teacher creating concise, grade-accurate spelling lists.',
         responseMimeType: 'application/json',
         responseSchema: wordPackSchema,
         temperature: 0.7,
+        maxOutputTokens: 700,
       },
+    });
+
+    logAiUsage({
+      feature: 'spelling_generate',
+      model,
+      usageMetadata: response.usageMetadata,
+      cacheHit: false,
+      parentId,
+      studentId,
     });
 
     const parsed = JSON.parse(response.text);
@@ -147,13 +156,21 @@ export async function enrichCustomSpellingWords({ words = [], gradeLevel = 3 }) 
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     const response = await ai.models.generateContent({
       model,
-      contents: `For a ${gradeLabel} student, write one cheerful kid-friendly example sentence and one helpful phonics/syllable hint (without spelling out the full word) for EACH of these exact words: ${cleanedWords.join(', ')}.`,
+      contents: `For a ${gradeLabel} student, write 1 short sentence and 1 phonics hint (without spelling the word) for EACH word: ${cleanedWords.join(', ')}.`,
       config: {
-        systemInstruction: 'Return exact matching words with warm elementary sentences and helpful phonics hints.',
+        systemInstruction: 'Return exact matching words with short elementary sentences and phonics hints.',
         responseMimeType: 'application/json',
         responseSchema: wordPackSchema,
         temperature: 0.4,
+        maxOutputTokens: 700,
       },
+    });
+
+    logAiUsage({
+      feature: 'spelling_enrich',
+      model,
+      usageMetadata: response.usageMetadata,
+      cacheHit: false,
     });
 
     const parsed = JSON.parse(response.text);

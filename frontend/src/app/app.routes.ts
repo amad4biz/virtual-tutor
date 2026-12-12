@@ -1,8 +1,15 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, guestGuard, landingGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'math', pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./features/landing-page/landing-page.component').then((m) => m.LandingPageComponent),
+    canActivate: [landingGuard],
+    title: 'Professor Owl — K–6 Math & Reading Virtual Tutor',
+  },
   {
     path: 'auth',
     loadComponent: () =>
@@ -76,5 +83,28 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'Parent Dashboard — Professor Owl',
   },
-  { path: '**', redirectTo: 'math' },
+  {
+    path: 'admin',
+    loadComponent: () =>
+      import('./features/admin-console/admin-console.component').then(
+        (m) => m.AdminConsoleComponent
+      ),
+    canActivate: [authGuard, adminGuard],
+    title: 'Owner & Admin Console — Professor Owl',
+  },
+  {
+    path: 'legal/privacy',
+    loadComponent: () =>
+      import('./features/legal-page/legal-page.component').then((m) => m.LegalPageComponent),
+    data: { doc: 'privacy' },
+    title: 'Children’s Privacy Policy (COPPA) — Professor Owl',
+  },
+  {
+    path: 'legal/terms',
+    loadComponent: () =>
+      import('./features/legal-page/legal-page.component').then((m) => m.LegalPageComponent),
+    data: { doc: 'terms' },
+    title: 'Terms of Service — Professor Owl',
+  },
+  { path: '**', redirectTo: '' },
 ];

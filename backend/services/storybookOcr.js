@@ -1,4 +1,10 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  getCachedAiResponse,
+  hashCacheKey,
+  logAiUsage,
+  setCachedAiResponse,
+} from './aiCache.js';
 
 let cachedClient = null;
 
@@ -49,14 +55,18 @@ const storybookOcrSchema = {
  * Extract clean reading passage text from a photo of a children's storybook page
  * using Gemini 2.5 Flash Vision with strict Structured Outputs.
  */
-export async function extractBookPageText({ imageBuffer, mimeType }) {
+export async function extractBookPageText({ imageBuffer, mimeType, parentId = null }) {
+  const cacheKey = hashCacheKey('book_ocr_v1', imageBuffer);
+  const cached = await getCachedAiResponse(cacheKey);
+  if (cached) {
+    logAiUsage({ feature: 'book_ocr', model: 'cache', cacheHit: true, parentId });
+    return cached;
+  }
+
   const ai = getAiClient();
 
-  const systemInstruction = [
-    'You are an accurate OCR assistant for an elementary school reading coach.',
-    'Extract ONLY the main story or informational text from the photographed book page.',
-    'Fix line-break hyphens into normal words, preserve natural punctuation and quotation marks, and remove page numbers, headers, and barcode text.',
-  ].join(' ');
+  const systemInstruction =
+    'Accurate K-6 reading OCR. Extract ONLY the main story text from the book page photo; fix hyphen breaks, omit page numbers/headers/footers.';
 
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await ai.models.generateContent({
@@ -68,14 +78,23 @@ export async function extractBookPageText({ imageBuffer, mimeType }) {
           data: imageBuffer.toString('base64'),
         },
       },
-      'Extract the clean readable passage from this children’s book page so a student can practice reading it aloud.',
+      'Extract the clean readable passage from this children’s book page.',
     ],
     config: {
       systemInstruction,
       responseMimeType: 'application/json',
       responseSchema: storybookOcrSchema,
       temperature: 0.1,
+      maxOutputTokens: 600,
     },
+  });
+
+  logAiUsage({
+    feature: 'book_ocr',
+    model,
+    usageMetadata: response.usageMetadata,
+    cacheHit: false,
+    parentId,
   });
 
   const rawText = response.text;
@@ -90,5 +109,6 @@ export async function extractBookPageText({ imageBuffer, mimeType }) {
     .filter(Boolean);
   parsed.wordCount = words.length;
 
+  await setCachedAiResponse(cacheKey, 'book_ocr', parsed);
   return parsed;
 }

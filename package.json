@@ -11,6 +11,7 @@
     "dev:api": "npm --prefix backend run dev",
     "dev:worker": "npm --prefix media-worker run dev",
     "dev:web": "npm --prefix frontend run start",
+    "test": "npm --prefix backend test",
     "build:frontend": "npm --prefix frontend run build"
   },
   "devDependencies": {

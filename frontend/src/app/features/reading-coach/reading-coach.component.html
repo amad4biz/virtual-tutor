@@ -5,6 +5,9 @@
   <div class="card reading-topbar">
     <div class="topbar-left">
       <span class="badge badge-teal">📖 Reading Coach</span>
+      <span class="badge badge-blue" title="Configurable per child in Parent Dashboard">
+        {{ readingCheckModeBadge() }}
+      </span>
       <h1 class="topbar-title">Read Aloud, {{ activeStudent().name }}!</h1>
     </div>
 
@@ -46,6 +49,13 @@
     <div class="alert alert-error" role="alert">
       <span aria-hidden="true">⚠️</span>
       <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (infoNotice()) {
+    <div class="alert alert-info" role="status">
+      <span aria-hidden="true">🦉</span>
+      <span>{{ infoNotice() }}</span>
     </div>
   }
 
@@ -249,7 +259,10 @@
             (click)="toggleRecording()"
           >
             @if (isRecording()) {
-              <span>⏹️ Stop Reading ({{ formatTimer(recordingSeconds()) }})</span>
+              <span>
+                ⏹️ {{ readingCheckMode() === 'manual' ? 'Stop Reading' : 'Done Reading' }}
+                ({{ formatTimer(recordingSeconds()) }})
+              </span>
             } @else {
               <span>🎙️ Start Reading Aloud</span>
             }
@@ -266,30 +279,64 @@
         </div>
 
         @if (isRecording()) {
-          <div class="live-indicator" aria-live="polite">
-            <span class="pulse-dot"></span>
-            <span>Listening to {{ activeStudent().name }}... read at your own pace!</span>
-          </div>
+          @if (autoFinishCountdown() !== null) {
+            <div class="autofinish-banner" role="status" aria-live="assertive">
+              <span class="autofinish-text">
+                @if (autoFinishReason() === 'end_of_text') {
+                  ✨ Sounds like you finished! Checking your reading in <strong>{{ autoFinishCountdown() }}</strong>...
+                } @else {
+                  ✋ Still reading? Checking your reading in <strong>{{ autoFinishCountdown() }}</strong>...
+                }
+              </span>
+              <button
+                type="button"
+                class="btn btn-gold btn-sm"
+                (click)="cancelAutoFinishCountdown()"
+              >
+                ✋ Keep Reading
+              </button>
+            </div>
+          } @else {
+            <div class="live-indicator" aria-live="polite">
+              <span class="pulse-dot"></span>
+              @if (readingCheckMode() === 'hands_free') {
+                <span>Listening to {{ activeStudent().name }}... just read to the end and I’ll check automatically!</span>
+              } @else if (readingCheckMode() === 'auto_on_stop') {
+                <span>Listening to {{ activeStudent().name }}... tap “Done Reading” when you finish!</span>
+              } @else {
+                <span>Listening to {{ activeStudent().name }}... read at your own pace!</span>
+              }
+            </div>
+          }
         }
       </div>
+
+      @if (isEvaluating()) {
+        <div class="evaluating-banner" role="status" aria-live="polite">
+          <span class="pulse-dot"></span>
+          <span>🦉 Professor Owl is listening and checking {{ activeStudent().name }}’s reading...</span>
+        </div>
+      }
 
       @if (recordedAudioUrl() && !isRecording()) {
         <div class="playback-bar">
           <audio [src]="recordedAudioUrl()!" controls></audio>
 
           <div class="playback-actions">
-            <button
-              type="button"
-              class="btn btn-success btn-lg"
-              [disabled]="isEvaluating()"
-              (click)="submitRecording()"
-            >
-              @if (isEvaluating()) {
-                <span>🦉 Checking your reading...</span>
-              } @else {
-                <span>✨ Check My Reading!</span>
-              }
-            </button>
+            @if (readingCheckMode() === 'manual' || (!evaluation() && !isEvaluating())) {
+              <button
+                type="button"
+                class="btn btn-success btn-lg"
+                [disabled]="isEvaluating()"
+                (click)="submitRecording()"
+              >
+                @if (isEvaluating()) {
+                  <span>🦉 Checking your reading...</span>
+                } @else {
+                  <span>✨ Check My Reading!</span>
+                }
+              </button>
+            }
             <button
               type="button"
               class="btn btn-outline"
@@ -493,7 +540,11 @@
   @if (isListeningStory() || isRecording()) {
     <div class="autoscroll-dock" role="region" aria-label="Auto-Scroll Reading Controls">
       <div class="dock-status">
-        @if (scrollPaused()) {
+        @if (isRecording() && autoFinishCountdown() !== null) {
+          <span class="badge badge-green">
+            ✨ Checking in {{ autoFinishCountdown() }}s...
+          </span>
+        } @else if (scrollPaused()) {
           <span class="badge badge-gold">
             ✋ Scroll Paused
             @if (scrollPauseReason() === 'manual') {
@@ -525,11 +576,16 @@
         </button>
 
         @if (isRecording()) {
+          @if (autoFinishCountdown() !== null) {
+            <button type="button" class="btn btn-gold dock-btn" (click)="cancelAutoFinishCountdown()">
+              ✋ Keep Reading
+            </button>
+          }
           <button type="button" class="btn btn-outline dock-btn" (click)="toggleScrollPace()">
             {{ scrollPace() === 'slow' ? '🐢 Pace: Slow' : '🐇 Pace: Normal' }}
           </button>
           <button type="button" class="btn btn-danger dock-btn" (click)="toggleRecording()">
-            ⏹️ Stop Reading
+            ⏹️ {{ readingCheckMode() === 'manual' ? 'Stop Reading' : 'Done Reading' }}
           </button>
         } @else {
           <button type="button" class="btn btn-danger dock-btn" (click)="stopStoryListen()">

@@ -12,18 +12,13 @@ import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
 const router = express.Router();
 
 /**
- * GET /api/finance/lessons?gradeLevel=3&studentId=1
- * Returns grade-calibrated Personal Finance lessons enriched with the student's completion history.
+ * GET /api/finance/lessons?studentId=1
+ * Returns grade-calibrated Personal Finance lessons strictly locked to the student's grade level.
  */
 router.get('/lessons', async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
-    const hasGrade = req.query.gradeLevel !== undefined && req.query.gradeLevel !== '';
-    const gradeLevel = hasGrade ? Number(req.query.gradeLevel) : student.grade_level;
-    const safeGrade =
-      !Number.isNaN(gradeLevel) && gradeLevel >= 0 && gradeLevel <= 6
-        ? gradeLevel
-        : student.grade_level;
+    const safeGrade = Math.max(0, Math.min(6, Number(student.grade_level ?? 3)));
 
     const lessons = getFinanceLessonsByGrade(safeGrade);
 
@@ -87,11 +82,16 @@ router.get('/lessons', async (req, res, next) => {
  */
 router.post('/fresh-scenarios', async (req, res, next) => {
   try {
-    await resolveOwnedStudent(req.body.studentId, req.parent.id);
+    const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const slug = String(req.body.lessonSlug || '').trim();
     const lesson = getFinanceLessonBySlug(slug);
     if (!lesson) {
       return res.status(404).json({ error: `Personal Finance lesson "${slug}" was not found.` });
+    }
+    if (Number(lesson.gradeLevel) !== Number(student.grade_level)) {
+      return res.status(403).json({
+        error: 'This Money Smarts lesson belongs to a different grade level.',
+      });
     }
 
     const scenarios = generateFreshFinanceScenarios(lesson.slug, lesson.gradeLevel);
@@ -116,6 +116,11 @@ router.post('/complete', async (req, res, next) => {
     const lesson = getFinanceLessonBySlug(slug);
     if (!lesson) {
       return res.status(404).json({ error: `Personal Finance lesson "${slug}" was not found.` });
+    }
+    if (Number(lesson.gradeLevel) !== Number(student.grade_level)) {
+      return res.status(403).json({
+        error: 'This Money Smarts lesson belongs to a different grade level.',
+      });
     }
 
     const totalQuestions = Math.max(

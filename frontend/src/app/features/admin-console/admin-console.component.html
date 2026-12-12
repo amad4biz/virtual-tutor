@@ -1,0 +1,292 @@
+<section class="admin-page">
+  <!-- Header Bar -->
+  <div class="card admin-header">
+    <div class="header-copy">
+      <span class="badge badge-blue">
+        🛡️ {{ isOwner() ? 'Owner Console' : 'Admin Console' }}
+      </span>
+      <h1>Platform Email &amp; Family Controls</h1>
+      <p class="muted">
+        Signed in as <strong>{{ parent()?.name }}</strong> ({{ parent()?.email }}) • Turn global email sending ON/OFF, manage family preferences, and audit deliveries.
+      </p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-outline" [disabled]="isLoading()" (click)="loadOverview()">
+        🔄 Refresh
+      </button>
+      <a class="btn btn-outline" routerLink="/parents">← Parent Dashboard</a>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">
+      <span aria-hidden="true">⚠️</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (noticeMessage()) {
+    <div class="alert alert-success" role="status">
+      <span aria-hidden="true">✅</span>
+      <span>{{ noticeMessage() }}</span>
+    </div>
+  }
+
+  @if (overview(); as data) {
+    <!-- Master Email Sending Switch -->
+    <article class="card master-switch-card" [class.switch-on]="globalEmailEnabled()" [class.switch-off]="!globalEmailEnabled()">
+      <div class="master-top">
+        <div>
+          <span class="badge" [class.badge-green]="globalEmailEnabled()" [class.badge-coral]="!globalEmailEnabled()">
+            {{ globalEmailEnabled() ? '🟢 Email Sending: ON' : '🔴 Email Sending: OFF' }}
+          </span>
+          <h2>Global Email Sending Master Switch</h2>
+          <p class="muted">
+            @if (globalEmailEnabled()) {
+              Progress update emails are enabled across the platform. Families who opted in will receive scheduled digests, and admins can send updates now.
+            } @else {
+              All scheduled and manual progress emails are paused platform-wide. Parents can still opt in so they’re ready when you turn sending ON.
+            }
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-lg master-toggle-btn"
+          [class.btn-danger]="globalEmailEnabled()"
+          [class.btn-success]="!globalEmailEnabled()"
+          [disabled]="isSavingGlobal()"
+          (click)="toggleGlobalEmailSending()"
+        >
+          @if (isSavingGlobal()) {
+            <span>Saving...</span>
+          } @else if (globalEmailEnabled()) {
+            <span>⏸️ Turn Email Sending OFF</span>
+          } @else {
+            <span>▶️ Turn Email Sending ON</span>
+          }
+        </button>
+      </div>
+
+      <div class="master-meta-row">
+        <div class="meta-pill">
+          <span class="meta-label">Provider</span>
+          <strong>
+            {{ data.providerStatus.configured ? '✅ ' + data.providerStatus.provider.toUpperCase() : '🧪 Preview Mode' }}
+          </strong>
+          @if (!data.providerStatus.configured) {
+            <small class="muted">Add RESEND_API_KEY &amp; EMAIL_FROM in .env for live delivery</small>
+          }
+        </div>
+
+        <div class="meta-pill">
+          <span class="meta-label">Auto Scheduler (Daily/Weekly)</span>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            [disabled]="isSavingGlobal()"
+            (click)="toggleGlobalScheduler()"
+          >
+            {{ schedulerEnabled() ? '✅ Scheduler Active (Turn Off)' : '⏸️ Scheduler Paused (Turn On)' }}
+          </button>
+        </div>
+
+        <form class="meta-pill cap-form" (ngSubmit)="saveMaxManualCap()">
+          <label class="meta-label" for="maxManualInput">Daily Manual Cap / Family</label>
+          <div class="cap-row">
+            <input
+              id="maxManualInput"
+              name="maxManual"
+              type="number"
+              min="1"
+              max="50"
+              class="input-control cap-input"
+              [ngModel]="maxManualPerDay()"
+              (ngModelChange)="maxManualPerDay.set(+$event)"
+            />
+            <button type="submit" class="btn btn-outline btn-sm" [disabled]="isSavingGlobal()">
+              Save
+            </button>
+          </div>
+        </form>
+      </div>
+    </article>
+
+    <!-- Platform KPIs -->
+    <div class="kpi-grid">
+      <div class="card kpi-tile">
+        <span class="kpi-label">Families</span>
+        <strong>{{ data.platformStats.totalFamilies }}</strong>
+        <small class="muted">{{ data.platformStats.totalStudents }} child profiles</small>
+      </div>
+      <div class="card kpi-tile">
+        <span class="kpi-label">Opted Into Emails</span>
+        <strong>{{ data.platformStats.optedInFamilies }} / {{ data.platformStats.totalFamilies }}</strong>
+        <small class="muted">Active family subscribers</small>
+      </div>
+      <div class="card kpi-tile">
+        <span class="kpi-label">Emails Sent (30d)</span>
+        <strong>{{ data.platformStats.emailsSent30d }}</strong>
+        <small class="muted">0 AI tokens used</small>
+      </div>
+      <div class="card kpi-tile">
+        <span class="kpi-label">AI Cache Savings (30d)</span>
+        <strong>{{ data.platformStats.aiCacheHitRatePct }}%</strong>
+        <small class="muted">{{ data.platformStats.aiTokens30d | number }} tokens total</small>
+      </div>
+    </div>
+
+    <!-- Families Management Card -->
+    <article class="card families-card">
+      <div class="card-head">
+        <div>
+          <h2>👨‍👩‍👧 Families &amp; Per-Family Email Controls</h2>
+          <p class="muted">
+            Turn progress emails ON/OFF per family, preview what their report looks like, or send an immediate update.
+          </p>
+        </div>
+        <div class="period-picker">
+          <label class="meta-label" for="adminPeriodSelect">Preview / Send Window</label>
+          <select
+            id="adminPeriodSelect"
+            class="input-control"
+            [ngModel]="previewPeriodDays()"
+            (ngModelChange)="previewPeriodDays.set(+$event)"
+          >
+            <option [value]="7">Last 7 Days</option>
+            <option [value]="1">Last 24 Hours</option>
+            <option [value]="14">Last 14 Days</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="family-list">
+        @for (family of data.families; track family.parentId) {
+          <div class="family-row">
+            <div class="family-info">
+              <div class="family-title-row">
+                <strong>{{ family.name }}</strong>
+                <span
+                  class="badge"
+                  [class.badge-gold]="family.role === 'owner'"
+                  [class.badge-blue]="family.role === 'admin'"
+                  [class.badge-teal]="family.role === 'parent'"
+                >
+                  {{ family.role }}
+                </span>
+                <span
+                  class="badge"
+                  [class.badge-green]="family.emailPreferences.enabled"
+                  [class.badge-coral]="!family.emailPreferences.enabled"
+                >
+                  {{ family.emailPreferences.enabled ? '📧 Opted In (' + family.emailPreferences.frequency + ')' : '🔕 Opted Out' }}
+                </span>
+              </div>
+              <p class="muted family-sub">
+                {{ family.emailPreferences.recipientEmails }} •
+                {{ family.studentCount }} {{ family.studentCount === 1 ? 'child' : 'children' }}
+                @if (family.studentNames) {
+                  ({{ family.studentNames }})
+                }
+              </p>
+            </div>
+
+            <div class="family-controls">
+              <select
+                class="input-control freq-select"
+                [attr.aria-label]="'Email frequency for ' + family.name"
+                [ngModel]="family.emailPreferences.enabled ? family.emailPreferences.frequency : 'off'"
+                [disabled]="busyFamilyId() === family.parentId"
+                (ngModelChange)="changeFamilyFrequency(family, $event)"
+              >
+                <option value="off">Off</option>
+                <option value="weekly">Weekly</option>
+                <option value="daily">Daily</option>
+              </select>
+
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                [disabled]="previewingFamilyId() === family.parentId"
+                (click)="previewFamilyEmail(family)"
+              >
+                {{ previewingFamilyId() === family.parentId ? 'Loading...' : '👁️ Preview' }}
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-teal btn-sm"
+                [disabled]="!globalEmailEnabled() || sendingFamilyId() === family.parentId"
+                [title]="globalEmailEnabled() ? 'Send progress email now' : 'Turn Global Email Sending ON first'"
+                (click)="sendFamilyEmailNow(family)"
+              >
+                {{ sendingFamilyId() === family.parentId ? 'Sending...' : '📤 Send Now' }}
+              </button>
+
+              @if (isOwner() && family.role !== 'owner') {
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [disabled]="updatingRoleId() === family.parentId"
+                  (click)="toggleAdminRole(family)"
+                >
+                  {{ family.role === 'admin' ? 'Remove Admin' : '🛡️ Make Admin' }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </article>
+
+    <!-- Live Sandboxed Email Preview -->
+    @if (showPreview() && previewHtml()) {
+      <article class="card preview-card">
+        <div class="preview-head">
+          <div>
+            <span class="badge badge-blue">👁️ Email Preview • {{ previewFamilyName() }}</span>
+            <strong>{{ previewSubject() }}</strong>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" (click)="closePreview()">
+            ✖️ Close Preview
+          </button>
+        </div>
+        <iframe
+          class="preview-frame"
+          title="Admin Email Digest Preview"
+          sandbox=""
+          [srcdoc]="previewHtml()"
+        ></iframe>
+      </article>
+    }
+
+    <!-- Global Delivery History -->
+    <article class="card logs-card">
+      <h2>📜 Recent Email Delivery Log (All Families)</h2>
+      @if (data.recentLogs.length === 0) {
+        <p class="muted">No progress emails have been sent or previewed yet.</p>
+      } @else {
+        <ul class="logs-list">
+          @for (log of data.recentLogs; track log.id) {
+            <li>
+              <div>
+                <strong>
+                  {{ log.status === 'sent' ? '✅ Sent' : log.status === 'preview' ? '👁️ Preview' : '⚠️ Failed' }}
+                </strong>
+                <span>
+                  — {{ log.parentName }} ({{ log.recipientEmails }}) • {{ log.periodDays }}d • {{ log.triggerType }} • {{ log.provider }}
+                </span>
+                @if (log.errorMessage) {
+                  <p class="log-error">{{ log.errorMessage }}</p>
+                }
+              </div>
+              <small class="muted">{{ log.createdAt | date: 'short' }}</small>
+            </li>
+          }
+        </ul>
+      }
+    </article>
+  } @else if (isLoading()) {
+    <div class="card loading-box">Loading Owner &amp; Admin Console...</div>
+  }
+</section>

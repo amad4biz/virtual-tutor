@@ -1,0 +1,60 @@
+.legal-page {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.legal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(20px, 3vw, 34px);
+}
+
+.legal-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.legal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.legal-card h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+}
+
+.legal-card h2 {
+  margin: 10px 0 0;
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+.lead {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin: 0;
+}
+
+.legal-card p,
+.legal-card li {
+  color: var(--ink-secondary);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.legal-card ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

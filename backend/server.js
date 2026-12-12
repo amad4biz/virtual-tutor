@@ -4,9 +4,14 @@ import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
-import { testDbConnection } from './config/mysql.js';
-import { requireAuth } from './middleware/auth.js';
+import pool, { testDbConnection } from './config/mysql.js';
+import { requireAdmin, requireAuth } from './middleware/auth.js';
+import { createRateLimiter, securityHeaders } from './middleware/security.js';
+import { ensureEmailTables, startEmailScheduler } from './services/emailScheduler.js';
+import { verifyUnsubscribeToken } from './services/parentReportBuilder.js';
+import adminRouter from './routes/admin.js';
 import authRouter from './routes/auth.js';
+import billingRouter, { stripeWebhookHandler } from './routes/billing.js';
 import challengesRouter from './routes/challenges.js';
 import conceptsRouter from './routes/concepts.js';
 import dashboardRouter from './routes/dashboard.js';
@@ -36,6 +41,16 @@ fs.mkdirSync(videosDir, { recursive: true });
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(securityHeaders);
+
+const globalApiLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: Number(process.env.API_RATE_LIMIT_PER_MIN || 240),
+  keyPrefix: 'api',
+  message: 'Too many requests right now. Please wait a few seconds and try again.',
+});
 
 const allowedOrigins = new Set(
   (
@@ -58,6 +73,9 @@ app.use(
     credentials: true,
   })
 );
+// Stripe webhook must receive raw bytes BEFORE express.json() parses the body
+app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), stripeWebhookHandler);
+
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -70,12 +88,13 @@ app.use(
   })
 );
 
-// Health check
+// Health check (exempt from global API rate limiter so uptime/container probes never burn user quota)
 app.get('/api/health', async (_req, res) => {
   let dbConnected = false;
   try {
     dbConnected = await testDbConnection();
-  } catch {
+  } catch (err) {
+    console.error('[Health DB Check Error]', err?.code || '', err?.message || err);
     dbConnected = false;
   }
 
@@ -88,12 +107,49 @@ app.get('/api/health', async (_req, res) => {
   });
 });
 
+app.use('/api', globalApiLimiter);
+
+// 1-click signed email unsubscribe (public link from parent digest footer)
+app.get('/api/dashboard/email-unsubscribe', async (req, res) => {
+  const parentId = verifyUnsubscribeToken(req.query.token);
+  if (!parentId) {
+    return res
+      .status(400)
+      .type('html')
+      .send(
+        '<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>🦉 Invalid or Expired Link</h2><p>Please sign in to your Professor Owl Parent Dashboard to update your email settings.</p></body></html>'
+      );
+  }
+  try {
+    await ensureEmailTables();
+    await pool.query(
+      `UPDATE parent_email_preferences SET enabled = FALSE, frequency = 'off' WHERE parent_id = ?`,
+      [parentId]
+    );
+    return res
+      .status(200)
+      .type('html')
+      .send(
+        '<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>✅ Unsubscribed from Progress Emails</h2><p>Automatic Professor Owl email updates have been turned off. You can re-enable them anytime in your Parent Dashboard.</p></body></html>'
+      );
+  } catch {
+    return res
+      .status(500)
+      .type('html')
+      .send(
+        '<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>⚠️ Could Not Update Preferences</h2><p>Please try again in a moment or update your settings in the Parent Dashboard.</p></body></html>'
+      );
+  }
+});
+
 // Mount API routes
 app.use('/api/auth', authRouter);
+app.use('/api/billing', billingRouter);
 app.use('/api/homework', requireAuth, homeworkRouter);
-app.use('/api/concepts', conceptsRouter);
+app.use('/api/concepts', requireAuth, conceptsRouter);
 app.use('/api/reading', readingRouter);
 app.use('/api/dashboard', requireAuth, dashboardRouter);
+app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
 app.use('/api/quests', requireAuth, questsRouter);
 app.use('/api/rewards', requireAuth, rewardsRouter);
 app.use('/api/challenges', requireAuth, challengesRouter);
@@ -105,6 +161,27 @@ app.use('/api/tutor', requireAuth, tutorRouter);
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API endpoint not found.' });
 });
+
+// Serve built Angular SPA in production when frontend/dist/frontend/browser exists
+const frontendDistDir = path.join(rootDir, 'frontend', 'dist', 'frontend', 'browser');
+if (fs.existsSync(path.join(frontendDistDir, 'index.html'))) {
+  app.use(
+    express.static(frontendDistDir, {
+      maxAge: '7d',
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
+
+  app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
 
 // Centralized error handler
 app.use((err, _req, res, _next) => {
@@ -118,4 +195,5 @@ app.use((err, _req, res, _next) => {
 app.listen(PORT, () => {
   console.log(`🦉 Professor Owl API running at http://localhost:${PORT}`);
   console.log(`🎬 Serving explainer videos from ${videosDir}`);
+  startEmailScheduler();
 });

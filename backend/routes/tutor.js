@@ -1,5 +1,6 @@
 import express from 'express';
 import { resolveOwnedStudent } from '../middleware/auth.js';
+import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { generateTeacherMiniLesson } from '../services/teacherExplainer.js';
 
 const router = express.Router();
@@ -24,11 +25,18 @@ router.post('/explain-before', async (req, res, next) => {
     const topicTitle = String(req.body.topicTitle || '').trim().slice(0, 180);
     const contextText = String(req.body.contextText || '').trim().slice(0, 1200);
     const simpler = Boolean(req.body.simpler);
-    const requestedGrade =
-      req.body.gradeLevel !== undefined && req.body.gradeLevel !== null
-        ? Number(req.body.gradeLevel)
-        : student.grade_level;
-    const gradeLevel = !Number.isNaN(requestedGrade) ? requestedGrade : student.grade_level;
+    const gradeLevel = Number(student.grade_level);
+
+    const quota = await checkDailyFeatureQuota({
+      parentId: req.parent.id,
+      feature: 'teacher_explainer',
+      maxPerDay: Number(process.env.MAX_TEACHER_LESSONS_PER_DAY || 30),
+    });
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: `Your family reached today’s limit of ${quota.limit} custom AI mini-lessons. Cached lessons and built-in visual slides remain available!`,
+      });
+    }
 
     const lesson = await generateTeacherMiniLesson({
       mode,
@@ -37,6 +45,8 @@ router.post('/explain-before', async (req, res, next) => {
       topicTitle,
       contextText,
       simpler,
+      parentId: req.parent.id,
+      studentId: student.id,
     });
 
     return res.json(lesson);

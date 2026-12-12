@@ -1,5 +1,11 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import pool from '../config/mysql.js';
+import {
+  getCachedAiResponse,
+  hashCacheKey,
+  logAiUsage,
+  setCachedAiResponse,
+} from './aiCache.js';
 
 let cachedClient = null;
 
@@ -233,10 +239,23 @@ function roughSyllables(word) {
   return parts && parts.length > 1 ? parts.join('-') : clean;
 }
 
+function gradeBandFor(gradeLevel) {
+  const g = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
+  if (g <= 1) return 'k1';
+  if (g <= 3) return 'g23';
+  return 'g46';
+}
+
 /**
- * Kid-friendly word definition with instant built-in lookup + Gemini 2.5 Flash fallback.
+ * Kid-friendly word definition with instant built-in lookup + persistent MySQL cache + Gemini fallback.
  */
-export async function defineWordForChild({ word, contextSentence = '', gradeLevel = 3 }) {
+export async function defineWordForChild({
+  word,
+  contextSentence = '',
+  gradeLevel = 3,
+  parentId = null,
+  studentId = null,
+}) {
   const cleanWord = String(word || '')
     .trim()
     .replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
@@ -256,6 +275,14 @@ export async function defineWordForChild({ word, contextSentence = '', gradeLeve
     };
   }
 
+  const band = gradeBandFor(gradeLevel);
+  const cacheKey = hashCacheKey('word_def_v1', lower, band);
+  const cached = await getCachedAiResponse(cacheKey);
+  if (cached) {
+    logAiUsage({ feature: 'define_word', model: 'cache', cacheHit: true, parentId, studentId });
+    return { word: cleanWord, ...cached, source: 'cache' };
+  }
+
   const ai = getOptionalAiClient();
   if (ai) {
     try {
@@ -263,10 +290,10 @@ export async function defineWordForChild({ word, contextSentence = '', gradeLeve
       const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const response = await ai.models.generateContent({
         model,
-        contents: `Explain the word "${cleanWord}" for a ${gradeLabel} elementary student. Context sentence: "${contextSentence}".`,
+        contents: `Define "${cleanWord}" for a ${gradeLabel} student. Context: "${String(contextSentence || '').slice(0, 180)}".`,
         config: {
           systemInstruction:
-            'You are Professor Owl, a joyful K-6 reading tutor. Give a short, crystal-clear, kid-friendly definition in 1 sentence.',
+            'You are Professor Owl, a K-6 reading tutor. Give a short, kid-friendly 1-sentence definition.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -280,9 +307,19 @@ export async function defineWordForChild({ word, contextSentence = '', gradeLeve
             required: ['syllables', 'partOfSpeech', 'kidDefinition', 'exampleSentence', 'funEmoji'],
           },
           temperature: 0.25,
+          maxOutputTokens: 180,
         },
       });
+      logAiUsage({
+        feature: 'define_word',
+        model,
+        usageMetadata: response.usageMetadata,
+        cacheHit: false,
+        parentId,
+        studentId,
+      });
       const parsed = JSON.parse(response.text);
+      await setCachedAiResponse(cacheKey, 'define_word', parsed);
       return { word: cleanWord, ...parsed, source: 'gemini' };
     } catch {
       // Fall through to clean phonics fallback
@@ -310,7 +347,16 @@ export async function generateComprehensionQuiz({
   passageText = '',
   gradeLevel = 3,
   fresh = false,
+  parentId = null,
+  studentId = null,
 }) {
+  const quizCacheKey = hashCacheKey(
+    'comp_quiz_v1',
+    Number(gradeLevel ?? 3),
+    String(passageTitle || '').trim().toLowerCase(),
+    String(passageText || '').trim().slice(0, 600)
+  );
+
   if (!fresh) {
     try {
       const [rows] = await pool.query(
@@ -331,7 +377,7 @@ export async function generateComprehensionQuiz({
         }
       }
     } catch {
-      // Fall through to in-memory curated map or Gemini
+      // Fall through to in-memory curated map or cache
     }
 
     if (STARTER_COMPREHENSION_QUIZZES[passageTitle]) {
@@ -339,6 +385,16 @@ export async function generateComprehensionQuiz({
         passageTitle,
         questions: STARTER_COMPREHENSION_QUIZZES[passageTitle],
         source: 'curated',
+      };
+    }
+
+    const cachedQuiz = await getCachedAiResponse(quizCacheKey);
+    if (cachedQuiz && Array.isArray(cachedQuiz.questions) && cachedQuiz.questions.length > 0) {
+      logAiUsage({ feature: 'comprehension_quiz', model: 'cache', cacheHit: true, parentId, studentId });
+      return {
+        passageTitle,
+        questions: cachedQuiz.questions.slice(0, 2),
+        source: 'cache',
       };
     }
   }
@@ -350,10 +406,10 @@ export async function generateComprehensionQuiz({
       const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const response = await ai.models.generateContent({
         model,
-        contents: `Create 2 ${fresh ? 'brand-new, creative, different-angle' : 'fun, encouraging'} reading comprehension multiple-choice questions for a ${gradeLabel} student based ONLY on this passage titled "${passageTitle}":\n"""\n${passageText}\n"""`,
+        contents: `Create 2 ${fresh ? 'brand-new different-angle' : 'fun'} reading comprehension MCQs for a ${gradeLabel} student based ONLY on "${passageTitle}":\n"""\n${passageText.slice(0, 900)}\n"""`,
         config: {
           systemInstruction:
-            'You are Professor Owl, an elementary reading specialist. Write 2 short multiple-choice questions with 4 clear choices each.',
+            'You are Professor Owl, a K-6 reading teacher. Write 2 short MCQs with 4 clear choices each.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -375,13 +431,31 @@ export async function generateComprehensionQuiz({
             required: ['questions'],
           },
           temperature: fresh ? 0.75 : 0.3,
+          maxOutputTokens: 350,
         },
+      });
+      logAiUsage({
+        feature: 'comprehension_quiz',
+        model,
+        usageMetadata: response.usageMetadata,
+        cacheHit: false,
+        parentId,
+        studentId,
       });
       const parsed = JSON.parse(response.text);
       if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+        const sliced = parsed.questions.slice(0, 2);
+        for (const q of sliced) {
+          if (Array.isArray(q.choices) && !q.choices.includes(q.correctChoice)) {
+            q.choices[0] = q.correctChoice;
+          }
+        }
+        if (!fresh) {
+          await setCachedAiResponse(quizCacheKey, 'comprehension_quiz', { questions: sliced });
+        }
         return {
           passageTitle,
-          questions: parsed.questions.slice(0, 2),
+          questions: sliced,
           source: 'gemini',
         };
       }
@@ -439,6 +513,8 @@ export async function generateGradeStory({
   gradeLevel = 3,
   studentName = 'friend',
   focusPhonicsRule = null,
+  parentId = null,
+  studentId = null,
 }) {
   const ai = getOptionalAiClient();
   if (!ai) {
@@ -451,19 +527,18 @@ export async function generateGradeStory({
   const gradeLabel = safeGrade === 0 ? 'Kindergarten' : `Grade ${safeGrade}`;
   const lengthGuide = GRADE_WORD_TARGETS[safeGrade] || GRADE_WORD_TARGETS[3];
   const phonicsNote = focusPhonicsRule
-    ? `Naturally include 2 or 3 words that practice the phonics pattern "${focusPhonicsRule}".`
-    : 'Include clear, joyful elementary vocabulary.';
+    ? `Naturally include 2 or 3 words practicing "${focusPhonicsRule}".`
+    : 'Use cheerful elementary vocabulary.';
 
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await ai.models.generateContent({
     model,
-    contents: `Write a brand-new, cheerful, kid-safe short reading passage about "${topic}" for a ${gradeLabel} student named ${studentName}.
-Length: ${lengthGuide}.
-${phonicsNote}
-Also write 2 fun multiple-choice reading comprehension questions (4 choices each) directly grounded in the story.`,
+    contents: `Write a cheerful kid-safe short story about "${topic}" for ${studentName} (${gradeLabel}).
+Length: ${lengthGuide}. ${phonicsNote}
+Include 2 MCQs (4 choices each) grounded in the story.`,
     config: {
       systemInstruction:
-        'You are Professor Owl, an award-winning children’s author and elementary reading teacher. Write warm, imaginative, 100% kid-safe stories calibrated strictly to the requested grade level.',
+        'You are Professor Owl, a K-6 children’s author. Write warm, 100% kid-safe stories calibrated strictly to the requested grade.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -488,7 +563,17 @@ Also write 2 fun multiple-choice reading comprehension questions (4 choices each
         required: ['title', 'theme', 'passageText', 'questions'],
       },
       temperature: 0.75,
+      maxOutputTokens: 650,
     },
+  });
+
+  logAiUsage({
+    feature: 'generate_story',
+    model,
+    usageMetadata: response.usageMetadata,
+    cacheHit: false,
+    parentId,
+    studentId,
   });
 
   const parsed = JSON.parse(response.text);

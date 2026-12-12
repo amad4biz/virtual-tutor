@@ -1,7 +1,17 @@
 import express from 'express';
 import pool from '../config/mysql.js';
-import { resolveOwnedStudent } from '../middleware/auth.js';
+import { requireParentPin, resolveEffectiveRole, resolveOwnedStudent } from '../middleware/auth.js';
+import { checkPinLockout, clearPinFailures, recordPinFailure } from '../middleware/security.js';
+import { getAiUsageSummary } from '../services/aiCache.js';
+import { getSubscriptionStatus } from '../services/billingService.js';
+import {
+  generateParentEmailPreview,
+  getParentEmailPreferences,
+  saveParentEmailPreferences,
+  sendParentProgressEmail,
+} from '../services/emailScheduler.js';
 import { awardStarsAndCheckBadges, mapStudentRow } from '../services/rewardsEngine.js';
+import { verifySecret } from '../utils/password.js';
 
 const router = express.Router();
 
@@ -35,7 +45,7 @@ router.get('/students', async (req, res, next) => {
  * POST /api/dashboard/students
  * Creates a new child profile under the authenticated parent.
  */
-router.post('/students', async (req, res, next) => {
+router.post('/students', requireParentPin, async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim();
     const gradeLevel = Number(req.body.gradeLevel ?? 3);
@@ -48,6 +58,15 @@ router.post('/students', async (req, res, next) => {
     }
     if (Number.isNaN(gradeLevel) || gradeLevel < 0 || gradeLevel > 6) {
       return res.status(400).json({ error: 'Grade level must be between 0 (Kindergarten) and 6.' });
+    }
+
+    const [[parentRow]] = await pool.query('SELECT id, email, role FROM parents WHERE id = ? LIMIT 1', [parentId]);
+    const sub = await getSubscriptionStatus(parentId, resolveEffectiveRole(parentRow || req.parent));
+    const [[childCnt]] = await pool.query('SELECT COUNT(*) AS cnt FROM students WHERE parent_id = ?', [parentId]);
+    if (Number(childCnt?.cnt || 0) >= sub.maxChildren) {
+      return res.status(403).json({
+        error: `Your current plan supports up to ${sub.maxChildren} child profiles. Upgrade to Family Pro in the Parent Dashboard to add up to 6 children.`,
+      });
     }
 
     const [result] = await pool.query(
@@ -63,11 +82,13 @@ router.post('/students', async (req, res, next) => {
   }
 });
 
+const ALLOWED_READING_CHECK_MODES = new Set(['manual', 'auto_on_stop', 'hands_free']);
+
 /**
  * PUT /api/dashboard/students/:id
  * Updates a child profile owned by the authenticated parent.
  */
-router.put('/students/:id', async (req, res, next) => {
+router.put('/students/:id', requireParentPin, async (req, res, next) => {
   try {
     const current = await resolveOwnedStudent(req.params.id, req.parent.id);
 
@@ -75,17 +96,43 @@ router.put('/students/:id', async (req, res, next) => {
     const gradeLevel = req.body.gradeLevel !== undefined ? Number(req.body.gradeLevel) : current.grade_level;
     const avatarEmoji = req.body.avatarEmoji !== undefined ? String(req.body.avatarEmoji).slice(0, 16) : current.avatar_emoji;
     const avatarColor = req.body.avatarColor !== undefined ? String(req.body.avatarColor).slice(0, 20) : current.avatar_color;
+    const readingCheckMode =
+      req.body.readingCheckMode !== undefined
+        ? String(req.body.readingCheckMode).trim()
+        : current.reading_check_mode || 'auto_on_stop';
 
     if (!name || Number.isNaN(gradeLevel) || gradeLevel < 0 || gradeLevel > 6) {
       return res.status(400).json({ error: 'Invalid name or grade level (0-6).' });
     }
+    if (!ALLOWED_READING_CHECK_MODES.has(readingCheckMode)) {
+      return res.status(400).json({
+        error: 'readingCheckMode must be manual, auto_on_stop, or hands_free.',
+      });
+    }
 
-    await pool.query(
-      `UPDATE students
-       SET name = ?, grade_level = ?, avatar_emoji = ?, avatar_color = ?
-       WHERE id = ? AND parent_id = ?`,
-      [name, gradeLevel, avatarEmoji, avatarColor, current.id, req.parent.id]
-    );
+    try {
+      await pool.query(
+        `UPDATE students
+         SET name = ?, grade_level = ?, avatar_emoji = ?, avatar_color = ?, reading_check_mode = ?
+         WHERE id = ? AND parent_id = ?`,
+        [name, gradeLevel, avatarEmoji, avatarColor, readingCheckMode, current.id, req.parent.id]
+      );
+    } catch (err) {
+      if (err?.code === 'ER_BAD_FIELD_ERROR') {
+        await pool.query(
+          `ALTER TABLE students
+           ADD COLUMN reading_check_mode ENUM('manual', 'auto_on_stop', 'hands_free') NOT NULL DEFAULT 'auto_on_stop' AFTER equipped_owl_item`
+        );
+        await pool.query(
+          `UPDATE students
+           SET name = ?, grade_level = ?, avatar_emoji = ?, avatar_color = ?, reading_check_mode = ?
+           WHERE id = ? AND parent_id = ?`,
+          [name, gradeLevel, avatarEmoji, avatarColor, readingCheckMode, current.id, req.parent.id]
+        );
+      } else {
+        throw err;
+      }
+    }
 
     const [updated] = await pool.query('SELECT * FROM students WHERE id = ?', [current.id]);
     return res.json({ student: mapStudentRow(updated[0]) });
@@ -98,8 +145,35 @@ router.put('/students/:id', async (req, res, next) => {
  * DELETE /api/dashboard/students/:id
  * Deletes a child profile owned by the authenticated parent (keeping at least 1 child per family).
  */
-router.delete('/students/:id', async (req, res, next) => {
+router.delete('/students/:id', requireParentPin, async (req, res, next) => {
   try {
+    const lockout = checkPinLockout(req.parent.id);
+    if (lockout.locked) {
+      return res.status(429).json({
+        error: `Parent PIN is temporarily locked. Try again in ${lockout.retryAfterMinutes} minute(s).`,
+        code: 'PIN_LOCKED',
+      });
+    }
+
+    const confirmPin = String(req.headers['x-confirm-pin'] || req.body?.pinCode || '').trim();
+    if (!/^\d{4}$/.test(confirmPin)) {
+      return res.status(400).json({
+        error: 'Please enter your 4-digit Parent PIN to confirm removing this child profile.',
+      });
+    }
+
+    const [parentRows] = await pool.query(
+      'SELECT pin_code FROM parents WHERE id = ? LIMIT 1',
+      [req.parent.id]
+    );
+    if (parentRows.length === 0 || !verifySecret(confirmPin, parentRows[0].pin_code)) {
+      recordPinFailure(req.parent.id);
+      return res.status(403).json({
+        error: 'Incorrect 4-digit Parent PIN. Profile was not removed.',
+      });
+    }
+    clearPinFailures(req.parent.id);
+
     const target = await resolveOwnedStudent(req.params.id, req.parent.id);
 
     const [countRows] = await pool.query(
@@ -413,6 +487,171 @@ router.get('/parent/:studentId', async (req, res, next) => {
         description: row.description,
         earnedAt: row.earned_at,
       })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/dashboard/ai-usage
+ * Returns 30-day & today Gemini token usage and cache hit savings for the authenticated family.
+ */
+router.get('/ai-usage', async (req, res, next) => {
+  try {
+    const summary = await getAiUsageSummary(req.parent.id);
+    return res.json(summary);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/dashboard/email-preferences
+ * Returns parent progress email schedule, provider status, and recent delivery history.
+ */
+router.get('/email-preferences', requireParentPin, async (req, res, next) => {
+  try {
+    const data = await getParentEmailPreferences(req.parent.id);
+    return res.json(data);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PUT /api/dashboard/email-preferences
+ * Saves parent progress email update frequency, day/hour/timezone, and recipients.
+ */
+router.put('/email-preferences', requireParentPin, async (req, res, next) => {
+  try {
+    const data = await saveParentEmailPreferences(req.parent.id, req.body || {});
+    return res.json(data);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/dashboard/email-report/preview
+ * Generates a live rendered HTML + text parent progress email preview (0 tokens, no email sent).
+ */
+router.post('/email-report/preview', requireParentPin, async (req, res, next) => {
+  try {
+    const periodDays = Number(req.body?.periodDays || 7);
+    const studentId = req.body?.studentId ? Number(req.body.studentId) : null;
+    const preview = await generateParentEmailPreview({
+      parentId: req.parent.id,
+      studentId,
+      periodDays,
+    });
+    return res.json(preview);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/dashboard/email-report/send
+ * Sends (or saves local preview of) a parent progress update email right now.
+ */
+router.post('/email-report/send', requireParentPin, async (req, res, next) => {
+  try {
+    const periodDays = Number(req.body?.periodDays || 7);
+    const studentId = req.body?.studentId ? Number(req.body.studentId) : null;
+    const recipientEmails = req.body?.recipientEmails || null;
+    const result = await sendParentProgressEmail({
+      parentId: req.parent.id,
+      studentId,
+      periodDays,
+      recipientEmails,
+      triggerType: 'manual',
+    });
+    return res.status(201).json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/dashboard/export
+ * COPPA Parent Data Right: exports all family & children learning records as JSON.
+ */
+router.get('/export', requireParentPin, async (req, res, next) => {
+  try {
+    const [[parentRow]] = await pool.query(
+      'SELECT id, email, name, created_at FROM parents WHERE id = ? LIMIT 1',
+      [req.parent.id]
+    );
+    const [students] = await pool.query(
+      'SELECT * FROM students WHERE parent_id = ? ORDER BY id ASC',
+      [req.parent.id]
+    );
+
+    const exportedChildren = [];
+    for (const s of students) {
+      const [
+        [homeworkSessions],
+        [readingSessions],
+        [conceptMastery],
+        [phonicsGaps],
+        [questRuns],
+        [financeSessions],
+        [spellingMastery],
+        [badges],
+      ] = await Promise.all([
+        pool.query(
+          'SELECT id, concept_tag, detected_problem_summary, hints_used, is_completed, stars_earned, created_at, completed_at FROM homework_sessions WHERE student_id = ? ORDER BY created_at DESC',
+          [s.id]
+        ),
+        pool.query(
+          'SELECT id, passage_title, accuracy_pct, wpm, focus_phonics_rule, stars_earned, created_at FROM reading_sessions WHERE student_id = ? ORDER BY created_at DESC',
+          [s.id]
+        ),
+        pool.query(
+          'SELECT concept_tag, concept_title, mastery_score, attempts_count, completed_count, last_practiced_at FROM student_concept_mastery WHERE student_id = ?',
+          [s.id]
+        ),
+        pool.query(
+          'SELECT phonics_rule, explanation, status, occurrence_count, last_seen_at FROM student_phonics_gaps WHERE student_id = ?',
+          [s.id]
+        ),
+        pool.query(
+          'SELECT quest_type, grade_level, score_correct, total_questions, stars_earned, created_at FROM skill_quest_runs WHERE student_id = ? ORDER BY created_at DESC',
+          [s.id]
+        ),
+        pool.query(
+          'SELECT lesson_slug, lesson_title, score_correct, total_questions, stars_earned, created_at FROM finance_sessions WHERE student_id = ? ORDER BY created_at DESC',
+          [s.id]
+        ),
+        pool.query(
+          'SELECT word, status, correct_count, wrong_count, last_practiced_at FROM student_spelling_mastery WHERE student_id = ?',
+          [s.id]
+        ),
+        pool.query(
+          'SELECT badge_key, title, earned_at FROM student_badges WHERE student_id = ?',
+          [s.id]
+        ),
+      ]);
+
+      exportedChildren.push({
+        profile: mapStudentRow(s),
+        homeworkSessions,
+        readingSessions,
+        conceptMastery,
+        phonicsGaps,
+        questRuns,
+        financeSessions,
+        spellingMastery,
+        badges,
+      });
+    }
+
+    res.setHeader('Content-Disposition', 'attachment; filename="professor-owl-family-data.json"');
+    return res.json({
+      exportedAt: new Date().toISOString(),
+      parent: parentRow,
+      children: exportedChildren,
     });
   } catch (err) {
     return next(err);

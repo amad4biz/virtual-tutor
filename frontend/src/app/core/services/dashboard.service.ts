@@ -5,6 +5,10 @@ import {
   CompleteSessionResponse,
   CreateStudentPayload,
   ParentDashboardAnalytics,
+  ParentEmailPreferences,
+  ParentEmailPreferencesResponse,
+  ParentEmailPreviewResponse,
+  ParentEmailSendResponse,
   StudentProfile,
 } from '../models/tutor.models';
 
@@ -20,6 +24,21 @@ const PLACEHOLDER_STUDENT: StudentProfile = {
   starsTotal: 0,
   currentStreakDays: 0,
 };
+
+function isSameStudentProfile(a: StudentProfile, b: StudentProfile): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof StudentProfile>;
+  for (const key of keys) {
+    if (a[key] !== b[key]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isSameStudentList(a: StudentProfile[], b: StudentProfile[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((item, idx) => isSameStudentProfile(item, b[idx]));
+}
 
 @Injectable({
   providedIn: 'root',
@@ -42,7 +61,9 @@ export class DashboardService {
 
   setStudentsFromAuth(list: StudentProfile[], parentId: number): void {
     this.currentParentId = parentId;
-    this.students.set(list);
+    if (!isSameStudentList(this.students(), list)) {
+      this.students.set(list);
+    }
     this.apiOfflineNotice.set(null);
 
     if (list.length === 0) {
@@ -99,9 +120,13 @@ export class DashboardService {
   syncStudentProfile(updated: StudentProfile | null): void {
     if (!updated) return;
     this.students.update((list) => {
-      const exists = list.some((s) => s.id === updated.id);
-      if (!exists) return [...list, updated];
-      return list.map((s) => (s.id === updated.id ? { ...s, ...updated } : s));
+      const existing = list.find((s) => s.id === updated.id);
+      if (!existing) return [...list, updated];
+      const merged: StudentProfile = { ...existing, ...updated };
+      if (isSameStudentProfile(existing, merged)) {
+        return list;
+      }
+      return list.map((s) => (s.id === updated.id ? merged : s));
     });
   }
 
@@ -126,9 +151,12 @@ export class DashboardService {
       );
   }
 
-  deleteStudent(id: number): Observable<number> {
+  deleteStudent(id: number, pinCode: string): Observable<number> {
     return this.http
-      .delete<{ deletedId: number }>(`/api/dashboard/students/${id}`)
+      .delete<{ deletedId: number }>(`/api/dashboard/students/${id}`, {
+        headers: { 'X-Confirm-Pin': pinCode },
+        body: { pinCode },
+      })
       .pipe(
         map((res) => res.deletedId),
         tap((deletedId) => {
@@ -174,6 +202,44 @@ export class DashboardService {
       `/api/dashboard/phonics/${gapId}`,
       { status }
     );
+  }
+
+  getEmailPreferences(): Observable<ParentEmailPreferencesResponse> {
+    return this.http.get<ParentEmailPreferencesResponse>('/api/dashboard/email-preferences');
+  }
+
+  saveEmailPreferences(
+    payload: Partial<ParentEmailPreferences>
+  ): Observable<ParentEmailPreferencesResponse> {
+    return this.http.put<ParentEmailPreferencesResponse>(
+      '/api/dashboard/email-preferences',
+      payload
+    );
+  }
+
+  previewEmailReport(payload: {
+    periodDays: number;
+    studentId?: number | null;
+  }): Observable<ParentEmailPreviewResponse> {
+    return this.http.post<ParentEmailPreviewResponse>(
+      '/api/dashboard/email-report/preview',
+      payload
+    );
+  }
+
+  sendEmailReport(payload: {
+    periodDays: number;
+    studentId?: number | null;
+    recipientEmails?: string;
+  }): Observable<ParentEmailSendResponse> {
+    return this.http.post<ParentEmailSendResponse>(
+      '/api/dashboard/email-report/send',
+      payload
+    );
+  }
+
+  exportFamilyData(): Observable<Blob> {
+    return this.http.get('/api/dashboard/export', { responseType: 'blob' });
   }
 
   private readSavedStudentId(parentId: number): number | null {

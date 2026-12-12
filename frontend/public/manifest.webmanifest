@@ -1,0 +1,16 @@
+{
+  "name": "Professor Owl — K–6 Virtual Tutor",
+  "short_name": "Professor Owl",
+  "description": "COPPA-safe Grades K–6 math homework helper, hands-free read-aloud coach, spelling bee, and personal finance tutor.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1D4ED8",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

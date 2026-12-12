@@ -21,3 +21,27 @@ export const guestGuard: CanActivateFn = () => {
   }
   return router.createUrlTree(['/profiles']);
 };
+
+export const landingGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (!authService.isAuthenticated()) {
+    return true;
+  }
+  return router.createUrlTree(['/math']);
+};
+
+export const adminGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (!authService.isAuthenticated()) {
+    return router.createUrlTree(['/auth']);
+  }
+  const role = authService.parent()?.role;
+  if (role === 'owner' || role === 'admin') {
+    return true;
+  }
+  return router.createUrlTree(['/math']);
+};

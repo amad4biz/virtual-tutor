@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, retry, tap } from 'rxjs';
+import { Observable, map, retry, tap, throwError, timer } from 'rxjs';
 import {
   ComprehensionCompleteResponse,
   ComprehensionQuizResponse,
@@ -12,6 +12,16 @@ import {
 } from '../models/tutor.models';
 import { DashboardService } from './dashboard.service';
 import { HomeworkUploadService } from './homework-upload.service';
+
+const TRANSIENT_RETRY_CONFIG = {
+  count: 1,
+  delay: (err: unknown) => {
+    if (err instanceof HttpErrorResponse && err.status >= 400 && err.status < 500) {
+      return throwError(() => err);
+    }
+    return timer(700);
+  },
+};
 
 @Injectable({
   providedIn: 'root',
@@ -43,7 +53,7 @@ export class ReadingService {
   }
 
   async scanBookPage(imageFile: File): Promise<Observable<StorybookOcrResult>> {
-    const compressed = await this.imageCompressor.compressImage(imageFile, 1600, 0.85);
+    const compressed = await this.imageCompressor.compressImage(imageFile, 1024, 0.75);
     const formData = new FormData();
     formData.append('image', compressed.blob, 'book-page.jpg');
     return this.http.post<StorybookOcrResult>('/api/reading/scan-page', formData);
@@ -85,7 +95,7 @@ export class ReadingService {
         contextSentence,
         gradeLevel,
       })
-      .pipe(retry({ count: 1, delay: 700 }));
+      .pipe(retry(TRANSIENT_RETRY_CONFIG));
   }
 
   getComprehensionQuiz(
@@ -101,7 +111,7 @@ export class ReadingService {
         gradeLevel,
         fresh,
       })
-      .pipe(retry({ count: 1, delay: 700 }));
+      .pipe(retry(TRANSIENT_RETRY_CONFIG));
   }
 
   completeComprehension(

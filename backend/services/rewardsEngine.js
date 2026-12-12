@@ -167,6 +167,9 @@ export function mapStudentRow(row) {
     starsTotal: Number(row.stars_total || 0),
     starsBalance: Number(row.stars_balance ?? row.stars_total ?? 0),
     equippedOwlItem: row.equipped_owl_item || 'classic_cap',
+    readingCheckMode: ['manual', 'auto_on_stop', 'hands_free'].includes(row.reading_check_mode)
+      ? row.reading_check_mode
+      : 'auto_on_stop',
     currentStreakDays: Number(row.current_streak_days || 0),
     lastActiveDate: row.last_active_date,
     createdAt: row.created_at,

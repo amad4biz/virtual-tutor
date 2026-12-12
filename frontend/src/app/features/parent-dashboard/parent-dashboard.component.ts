@@ -1,16 +1,22 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import {
+  BillingStatusResponse,
   ChallengeGoalType,
   ChallengePrizeOption,
+  EmailUpdateFrequency,
   FamilyChallenge,
   ParentDashboardAnalytics,
   PhonicsGapItem,
+  ReadingCheckMode,
   SpellingStatsResponse,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
 import { AuthService } from '../../core/services/auth.service';
+import { BillingService } from '../../core/services/billing.service';
 import { ChallengesService } from '../../core/services/challenges.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { QuestsService } from '../../core/services/quests.service';
@@ -18,7 +24,7 @@ import { QuestsService } from '../../core/services/quests.service';
 @Component({
   selector: 'app-parent-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './parent-dashboard.component.html',
   styleUrl: './parent-dashboard.component.css',
 })
@@ -27,8 +33,15 @@ export class ParentDashboardComponent implements OnInit {
   readonly dashboardService = inject(DashboardService);
   readonly challengesService = inject(ChallengesService);
   private readonly questsService = inject(QuestsService);
+  private readonly billingService = inject(BillingService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly parent = this.authService.parent;
+  readonly enableDemoMode = environment.enableDemoMode;
+  readonly isAdminOrOwner = computed<boolean>(() => {
+    const role = this.parent()?.role;
+    return role === 'owner' || role === 'admin';
+  });
   readonly isUnlocked = this.authService.parentPinUnlocked;
   readonly students = this.dashboardService.students;
   readonly activeStudent = this.dashboardService.activeStudent;
@@ -39,6 +52,22 @@ export class ParentDashboardComponent implements OnInit {
   readonly isVerifyingPin = signal<boolean>(false);
   readonly pinError = signal<string | null>(null);
   readonly keypadNumbers = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+  // Forgot PIN (reset via account password) state
+  readonly showForgotPinForm = signal<boolean>(false);
+  readonly forgotPinPassword = signal<string>('');
+  readonly forgotPinNewPin = signal<string>('');
+  readonly isResettingPin = signal<boolean>(false);
+
+  // Email verification & COPPA data rights state
+  readonly isSendingVerify = signal<boolean>(false);
+  readonly verifyNotice = signal<string | null>(null);
+  readonly isExportingData = signal<boolean>(false);
+  readonly showDeleteAccountModal = signal<boolean>(false);
+  readonly deleteAccountPassword = signal<string>('');
+  readonly deleteAccountPin = signal<string>('');
+  readonly deleteAccountError = signal<string | null>(null);
+  readonly isDeletingAccount = signal<boolean>(false);
 
   // Change PIN form state
   readonly showChangePinForm = signal<boolean>(false);
@@ -65,6 +94,61 @@ export class ParentDashboardComponent implements OnInit {
   readonly newChildEmoji = signal<string>('🐻');
   readonly newChildColor = signal<string>('#0F766E');
   readonly isSavingChild = signal<boolean>(false);
+
+  // Confirm Remove Child PIN Modal state
+  readonly showRemoveChildModal = signal<boolean>(false);
+  readonly removeConfirmPin = signal<string>('');
+  readonly removeConfirmError = signal<string | null>(null);
+  readonly isRemovingChild = signal<boolean>(false);
+
+  // Edit active child grade state (Parent-only)
+  readonly editChildGrade = signal<number>(this.activeStudent().gradeLevel);
+  readonly isSavingGrade = signal<boolean>(false);
+  readonly gradeUpdateMessage = signal<string | null>(null);
+
+  // Edit active child read-aloud check mode state (Parent-only)
+  readonly isSavingReadingMode = signal<boolean>(false);
+  readonly readingModeNotice = signal<string | null>(null);
+
+  // Simple 1-line Parent Progress Email Opt-In state
+  readonly emailOptIn = signal<boolean>(false);
+  readonly emailFrequency = signal<Exclude<EmailUpdateFrequency, 'off'>>('weekly');
+  readonly globalEmailEnabled = signal<boolean>(false);
+  readonly isSavingEmailOptIn = signal<boolean>(false);
+  readonly emailOptInNotice = signal<string | null>(null);
+  private emailPrefsLoaded = false;
+
+  // Family Subscription & Stripe Billing state
+  readonly billingStatus = signal<BillingStatusResponse | null>(null);
+  readonly billingNotice = signal<string | null>(null);
+  readonly isStartingCheckout = signal<boolean>(false);
+  readonly isOpeningPortal = signal<boolean>(false);
+
+  readonly readingCheckModeOptions: {
+    value: ReadingCheckMode;
+    emoji: string;
+    label: string;
+    description: string;
+  }[] = [
+    {
+      value: 'auto_on_stop',
+      emoji: '⚡',
+      label: 'Auto-Check on Stop',
+      description: 'Child taps Stop when finished and reading checks right away.',
+    },
+    {
+      value: 'hands_free',
+      emoji: '🪄',
+      label: 'Hands-Free Auto-Finish',
+      description: 'Auto-detects the end of the story with a 3-sec countdown, then checks automatically.',
+    },
+    {
+      value: 'manual',
+      emoji: '✋',
+      label: 'Manual (Review First)',
+      description: 'Child taps Stop, can replay or re-record, then taps Check My Reading.',
+    },
+  ];
 
   // Family Prize Challenge Builder state
   readonly showChallengeForm = signal<boolean>(false);
@@ -104,19 +188,41 @@ export class ParentDashboardComponent implements OnInit {
     { value: 6, label: 'Grade 6' },
   ];
 
+  private lastDashboardLoadKey = '';
+
   constructor() {
     effect(() => {
       const unlocked = this.isUnlocked();
       const current = this.activeStudent();
+      if (current?.id > 0) {
+        this.editChildGrade.set(current.gradeLevel);
+      }
       if (unlocked && current?.id > 0) {
-        this.loadAnalytics(current.id);
-        this.challengesService.loadChallenges(current.id).subscribe();
-        this.loadSpellingStats(current.id);
+        const loadKey = `${current.id}:${current.gradeLevel}:${current.starsTotal}:${current.currentStreakDays}`;
+        if (loadKey !== this.lastDashboardLoadKey) {
+          this.lastDashboardLoadKey = loadKey;
+          this.loadAnalytics(current.id);
+          this.loadSpellingStats(current.id);
+        }
+        if (!this.emailPrefsLoaded) {
+          this.emailPrefsLoaded = true;
+          this.loadEmailPreferences();
+          this.loadBillingStatus();
+        }
+      } else if (!unlocked) {
+        this.lastDashboardLoadKey = '';
+        this.emailPrefsLoaded = false;
       }
     });
   }
 
   ngOnInit(): void {
+    const billingResult = this.route.snapshot.queryParamMap.get('billing');
+    if (billingResult === 'success') {
+      this.billingNotice.set('🎉 Welcome to Family Pro! Your subscription is active.');
+    } else if (billingResult === 'canceled') {
+      this.billingNotice.set('Checkout was canceled — no charge was made.');
+    }
     if (this.students().length === 0) {
       this.dashboardService.loadStudents().subscribe();
     }
@@ -174,6 +280,113 @@ export class ParentDashboardComponent implements OnInit {
     this.authService.logout(true);
   }
 
+  resetForgottenPin(): void {
+    this.pinError.set(null);
+    const currentPassword = this.forgotPinPassword();
+    const newPin = this.forgotPinNewPin().trim();
+    if (!currentPassword || !/^\d{4}$/.test(newPin)) {
+      this.pinError.set('Enter your account password and a new 4-digit PIN.');
+      return;
+    }
+
+    this.isResettingPin.set(true);
+    this.authService.updatePin({ currentPassword, newPin }).subscribe({
+      next: () => {
+        this.isResettingPin.set(false);
+        this.forgotPinPassword.set('');
+        this.forgotPinNewPin.set('');
+        this.showForgotPinForm.set(false);
+        this.pinUpdateMessage.set('Parent PIN reset and unlocked!');
+      },
+      error: (err) => {
+        this.isResettingPin.set(false);
+        this.pinError.set(err?.error?.error || 'Could not reset PIN. Check your account password.');
+      },
+    });
+  }
+
+  resendVerificationEmail(): void {
+    if (this.isSendingVerify()) return;
+    this.isSendingVerify.set(true);
+    this.verifyNotice.set(null);
+    this.errorMessage.set(null);
+
+    this.authService.resendVerificationEmail().subscribe({
+      next: (res) => {
+        this.isSendingVerify.set(false);
+        this.verifyNotice.set(res.message);
+      },
+      error: (err) => {
+        this.isSendingVerify.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not send verification email right now.');
+      },
+    });
+  }
+
+  downloadFamilyData(): void {
+    if (this.isExportingData()) return;
+    this.isExportingData.set(true);
+    this.errorMessage.set(null);
+
+    this.dashboardService.exportFamilyData().subscribe({
+      next: (blob) => {
+        this.isExportingData.set(false);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'professor-owl-family-data.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: (err) => {
+        this.isExportingData.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not export family data right now.');
+      },
+    });
+  }
+
+  openDeleteAccountModal(): void {
+    this.deleteAccountPassword.set('');
+    this.deleteAccountPin.set('');
+    this.deleteAccountError.set(null);
+    this.showDeleteAccountModal.set(true);
+  }
+
+  cancelDeleteAccount(): void {
+    if (this.isDeletingAccount()) return;
+    this.showDeleteAccountModal.set(false);
+    this.deleteAccountPassword.set('');
+    this.deleteAccountPin.set('');
+    this.deleteAccountError.set(null);
+  }
+
+  confirmDeleteAccount(): void {
+    if (this.isDeletingAccount()) return;
+    const password = this.deleteAccountPassword();
+    const pin = this.deleteAccountPin().trim();
+    if (!password || !/^\d{4}$/.test(pin)) {
+      this.deleteAccountError.set('Enter both your account password and 4-digit Parent PIN.');
+      return;
+    }
+
+    this.isDeletingAccount.set(true);
+    this.deleteAccountError.set(null);
+
+    this.authService.deleteAccount(password, pin).subscribe({
+      next: () => {
+        this.isDeletingAccount.set(false);
+        this.showDeleteAccountModal.set(false);
+      },
+      error: (err) => {
+        this.isDeletingAccount.set(false);
+        this.deleteAccountPin.set('');
+        this.deleteAccountError.set(
+          err?.error?.error || 'Could not delete account. Verify your password and PIN.'
+        );
+      },
+    });
+  }
+
   saveNewPin(): void {
     this.pinUpdateMessage.set(null);
     this.errorMessage.set(null);
@@ -202,7 +415,64 @@ export class ParentDashboardComponent implements OnInit {
   }
 
   selectChild(studentId: number): void {
+    this.gradeUpdateMessage.set(null);
+    this.readingModeNotice.set(null);
     this.dashboardService.selectStudent(studentId);
+  }
+
+  activeReadingCheckMode(): ReadingCheckMode {
+    return this.activeStudent().readingCheckMode || 'auto_on_stop';
+  }
+
+  setReadingCheckMode(mode: ReadingCheckMode): void {
+    const current = this.activeStudent();
+    if (!current || current.id <= 0 || this.activeReadingCheckMode() === mode || this.isSavingReadingMode()) {
+      return;
+    }
+
+    this.isSavingReadingMode.set(true);
+    this.errorMessage.set(null);
+    this.readingModeNotice.set(null);
+
+    this.dashboardService.updateStudent(current.id, { readingCheckMode: mode }).subscribe({
+      next: (updated) => {
+        this.isSavingReadingMode.set(false);
+        const opt = this.readingCheckModeOptions.find((o) => o.value === mode);
+        this.readingModeNotice.set(
+          `${updated.name}’s Reading Coach is now set to "${opt?.label || mode}".`
+        );
+      },
+      error: (err) => {
+        this.isSavingReadingMode.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not update reading check mode.');
+      },
+    });
+  }
+
+  saveActiveChildGrade(): void {
+    const current = this.activeStudent();
+    const nextGrade = this.editChildGrade();
+    if (!current || current.id <= 0 || nextGrade === current.gradeLevel || this.isSavingGrade()) {
+      return;
+    }
+
+    this.isSavingGrade.set(true);
+    this.errorMessage.set(null);
+    this.gradeUpdateMessage.set(null);
+
+    this.dashboardService.updateStudent(current.id, { gradeLevel: nextGrade }).subscribe({
+      next: (updated) => {
+        this.isSavingGrade.set(false);
+        this.editChildGrade.set(updated.gradeLevel);
+        this.gradeUpdateMessage.set(
+          `${updated.name}’s grade level is now locked to ${this.gradeLabel(updated.gradeLevel)}.`
+        );
+      },
+      error: (err) => {
+        this.isSavingGrade.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not update grade level.');
+      },
+    });
   }
 
   loadAnalytics(studentId: number): void {
@@ -254,13 +524,46 @@ export class ParentDashboardComponent implements OnInit {
       });
   }
 
-  removeActiveChild(): void {
-    const current = this.activeStudent();
+  openRemoveChildModal(): void {
     if (this.students().length <= 1) return;
+    this.removeConfirmPin.set('');
+    this.removeConfirmError.set(null);
+    this.showRemoveChildModal.set(true);
+  }
 
-    this.dashboardService.deleteStudent(current.id).subscribe({
+  cancelRemoveChild(): void {
+    if (this.isRemovingChild()) return;
+    this.showRemoveChildModal.set(false);
+    this.removeConfirmPin.set('');
+    this.removeConfirmError.set(null);
+  }
+
+  confirmRemoveActiveChild(): void {
+    const current = this.activeStudent();
+    if (this.students().length <= 1 || this.isRemovingChild()) return;
+
+    const pin = this.removeConfirmPin().trim();
+    if (!/^\d{4}$/.test(pin)) {
+      this.removeConfirmError.set('Enter your 4-digit Parent PIN to confirm.');
+      return;
+    }
+
+    this.isRemovingChild.set(true);
+    this.removeConfirmError.set(null);
+
+    this.dashboardService.deleteStudent(current.id, pin).subscribe({
+      next: () => {
+        this.isRemovingChild.set(false);
+        this.showRemoveChildModal.set(false);
+        this.removeConfirmPin.set('');
+        this.removeConfirmError.set(null);
+      },
       error: (err) => {
-        this.errorMessage.set(err?.error?.error || 'Could not delete student profile.');
+        this.isRemovingChild.set(false);
+        this.removeConfirmPin.set('');
+        this.removeConfirmError.set(
+          err?.error?.error || 'Incorrect 4-digit Parent PIN. Profile was not removed.'
+        );
       },
     });
   }
@@ -454,6 +757,123 @@ export class ParentDashboardComponent implements OnInit {
     if (score >= 80) return 'high';
     if (score >= 55) return 'mid';
     return 'low';
+  }
+
+  // --- Simple Parent Progress Email Opt-In ---
+  loadEmailPreferences(): void {
+    this.dashboardService.getEmailPreferences().subscribe({
+      next: (res) => {
+        this.globalEmailEnabled.set(Boolean(res.globalEmailEnabled));
+        this.emailOptIn.set(Boolean(res.preferences.enabled));
+        this.emailFrequency.set(res.preferences.frequency === 'daily' ? 'daily' : 'weekly');
+      },
+      error: () => {
+        // Non-blocking if backend hasn't restarted yet
+      },
+    });
+  }
+
+  toggleParentEmailOptIn(enabled: boolean): void {
+    this.saveParentEmailOptIn(enabled, this.emailFrequency());
+  }
+
+  changeParentEmailFrequency(freq: 'daily' | 'weekly'): void {
+    this.emailFrequency.set(freq);
+    if (this.emailOptIn()) {
+      this.saveParentEmailOptIn(true, freq);
+    }
+  }
+
+  private saveParentEmailOptIn(enabled: boolean, frequency: 'daily' | 'weekly'): void {
+    if (this.isSavingEmailOptIn()) return;
+    this.isSavingEmailOptIn.set(true);
+    this.emailOptInNotice.set(null);
+    this.errorMessage.set(null);
+
+    const timezone =
+      typeof Intl !== 'undefined'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York'
+        : 'America/New_York';
+
+    this.dashboardService
+      .saveEmailPreferences({
+        enabled,
+        frequency: enabled ? frequency : 'off',
+        timezone,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isSavingEmailOptIn.set(false);
+          this.globalEmailEnabled.set(Boolean(res.globalEmailEnabled));
+          this.emailOptIn.set(Boolean(res.preferences.enabled));
+          this.emailOptInNotice.set(enabled ? 'Subscribed' : 'Unsubscribed');
+        },
+        error: (err) => {
+          this.isSavingEmailOptIn.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not update email opt-in preference.');
+        },
+      });
+  }
+
+  // --- Family Subscription & Stripe Billing ---
+  loadBillingStatus(): void {
+    this.billingService.getStatus().subscribe({
+      next: (status) => this.billingStatus.set(status),
+      error: () => {},
+    });
+  }
+
+  startUpgrade(interval: 'monthly' | 'annual'): void {
+    if (this.isStartingCheckout()) return;
+    this.isStartingCheckout.set(true);
+    this.errorMessage.set(null);
+
+    this.billingService.createCheckoutSession(interval).subscribe({
+      next: (res) => {
+        this.isStartingCheckout.set(false);
+        if (res.url) {
+          window.location.href = res.url;
+        }
+      },
+      error: (err) => {
+        this.isStartingCheckout.set(false);
+        this.errorMessage.set(
+          err?.error?.error || 'Stripe checkout is not configured yet. Add STRIPE_* keys to .env.'
+        );
+      },
+    });
+  }
+
+  openBillingPortal(): void {
+    if (this.isOpeningPortal()) return;
+    this.isOpeningPortal.set(true);
+    this.errorMessage.set(null);
+
+    this.billingService.createPortalSession().subscribe({
+      next: (res) => {
+        this.isOpeningPortal.set(false);
+        if (res.url) {
+          window.location.href = res.url;
+        }
+      },
+      error: (err) => {
+        this.isOpeningPortal.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not open Stripe billing portal right now.');
+      },
+    });
+  }
+
+  billingPlanLabel(tier: BillingStatusResponse['planTier']): string {
+    switch (tier) {
+      case 'family_annual':
+        return 'Family Pro Annual ($99/yr)';
+      case 'family_monthly':
+        return 'Family Pro Monthly ($12.99/mo)';
+      case 'lifetime_admin':
+        return 'Owner / Admin Full Access';
+      default:
+        return '7-Day Free Trial';
+    }
   }
 
   gradeLabel(level: number): string {

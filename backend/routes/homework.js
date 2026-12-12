@@ -6,6 +6,7 @@ import multer from 'multer';
 import pool from '../config/mysql.js';
 import { CONCEPT_PRACTICE_PRESETS } from '../database/seedContent.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
+import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { analyzeHomeworkImage } from '../services/homeworkAnalyzer.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
 
@@ -51,13 +52,20 @@ router.post('/analyze', upload.single('image'), async (req, res, next) => {
       return res.status(400).json({ error: 'No homework image was uploaded. Please snap or choose a photo.' });
     }
 
-    const requestedGrade = req.body.gradeLevel !== undefined ? Number(req.body.gradeLevel) : null;
-
-    // Verify student belongs to the authenticated parent
+    // Verify student belongs to the authenticated parent and lock strictly to their profile grade
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
-    const gradeLevel = requestedGrade !== null && !Number.isNaN(requestedGrade)
-      ? requestedGrade
-      : student.grade_level;
+    const gradeLevel = Number(student.grade_level);
+
+    const quota = await checkDailyFeatureQuota({
+      parentId: req.parent.id,
+      feature: 'homework_scan',
+      maxPerDay: Number(process.env.MAX_HOMEWORK_SCANS_PER_DAY || 20),
+    });
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: `Professor Owl has analyzed ${quota.limit} worksheets for your family today! Try the Practice Library below, or scan more tomorrow.`,
+      });
+    }
 
     const imageBuffer = await fs.readFile(tempFilePath);
     const analysis = await analyzeHomeworkImage({
@@ -65,6 +73,8 @@ router.post('/analyze', upload.single('image'), async (req, res, next) => {
       mimeType: req.file.mimetype,
       gradeLevel,
       studentName: student.name,
+      parentId: req.parent.id,
+      studentId: student.id,
     });
 
     // Check concept_library cache
@@ -185,6 +195,18 @@ router.post('/practice-concept', async (req, res, next) => {
       return res.status(404).json({ error: `Concept "${conceptTag}" was not found.` });
     }
     const concept = concepts[0];
+
+    if (Number(concept.grade_level) !== Number(student.grade_level)) {
+      const [[existingForStudent]] = await pool.query(
+        'SELECT id FROM homework_sessions WHERE student_id = ? AND concept_tag = ? LIMIT 1',
+        [studentId, concept.concept_tag]
+      );
+      if (!existingForStudent) {
+        return res.status(403).json({
+          error: 'This math skill belongs to a different grade level. Ask a parent to update your grade if needed.',
+        });
+      }
+    }
 
     const presets = {
       grade3_multiplication_arrays: {
@@ -349,7 +371,7 @@ router.post('/fresh-problems', async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const conceptTag = String(req.body.conceptTag || '').trim();
-    const gradeLevel = Number(req.body.gradeLevel ?? student.grade_level);
+    const gradeLevel = Number(student.grade_level);
 
     if (!conceptTag) {
       return res.status(400).json({ error: 'conceptTag is required.' });
@@ -360,6 +382,18 @@ router.post('/fresh-problems', async (req, res, next) => {
       [conceptTag]
     );
     const concept = concepts[0];
+
+    if (concept && Number(concept.grade_level) !== Number(student.grade_level)) {
+      const [[existingForStudent]] = await pool.query(
+        'SELECT id FROM homework_sessions WHERE student_id = ? AND concept_tag = ? LIMIT 1',
+        [student.id, concept.concept_tag]
+      );
+      if (!existingForStudent) {
+        return res.status(403).json({
+          error: 'This math skill belongs to a different grade level. Ask a parent to update your grade if needed.',
+        });
+      }
+    }
     const resolvedGrade = concept ? Number(concept.grade_level) : gradeLevel;
     const preset = CONCEPT_PRACTICE_PRESETS[conceptTag];
 

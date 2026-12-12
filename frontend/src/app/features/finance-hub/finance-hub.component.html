@@ -319,7 +319,7 @@
         [class.active]="hubTab() === 'lessons'"
         (click)="hubTab.set('lessons')"
       >
-        📚 {{ gradeLabel(selectedGrade()) }} Money Lessons
+        📚 {{ gradeLabel(activeStudent().gradeLevel) }} Money Lessons
       </button>
       <button
         type="button"
@@ -344,24 +344,14 @@
       <div class="card lessons-card">
         <div class="lessons-head">
           <div>
-            <h2>🌟 {{ gradeLabel(selectedGrade()) }} Money Smarts Track</h2>
+            <h2>🌟 {{ gradeLabel(activeStudent().gradeLevel) }} Money Smarts Track</h2>
             <p class="muted">
               Every lesson has 3 illustrated audio slides and 3 real-world kid scenarios!
             </p>
           </div>
-          <div class="grade-picker">
-            <label class="field-label" for="financeGradeSelect">Grade Level</label>
-            <select
-              id="financeGradeSelect"
-              class="input-control"
-              [ngModel]="selectedGrade()"
-              (ngModelChange)="onGradeChanged(+$event)"
-            >
-              @for (g of grades; track g.value) {
-                <option [value]="g.value">{{ g.label }}</option>
-              }
-            </select>
-          </div>
+          <span class="badge badge-green" title="Grade level set by parent">
+            🎓 {{ gradeLabel(activeStudent().gradeLevel) }}
+          </span>
         </div>
 
         @if (loadingLessons()) {

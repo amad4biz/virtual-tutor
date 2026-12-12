@@ -3,10 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { checkDailyFeatureQuota, logAiUsage } from '../services/aiCache.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ttsCacheDir = path.resolve(__dirname, '..', 'public', 'tts-cache');
+const ttsCacheDir = process.env.TTS_CACHE_DIR
+  ? path.resolve(process.env.TTS_CACHE_DIR)
+  : path.resolve(__dirname, '..', 'public', 'tts-cache');
 
 const ELEVENLABS_MODEL_ID = 'eleven_turbo_v2_5';
 const MAX_TEXT_LENGTH = 1200;
@@ -37,9 +40,10 @@ router.post('/speak', async (req, res, next) => {
     }
 
     await fs.mkdir(ttsCacheDir, { recursive: true });
+    const normalizedForKey = text.toLowerCase().replace(/\s+/g, ' ').trim();
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${voiceId}:${ELEVENLABS_MODEL_ID}:${voiceStyle}:${text}`)
+      .update(`${voiceId}:${ELEVENLABS_MODEL_ID}:${voiceStyle}:${normalizedForKey}`)
       .digest('hex');
     const cachedFilePath = path.join(ttsCacheDir, `${cacheKey}.mp3`);
 
@@ -51,7 +55,18 @@ router.post('/speak', async (req, res, next) => {
       res.setHeader('Cache-Control', 'public, max-age=86400');
       return res.send(cachedBuffer);
     } catch {
-      // Cache miss -> call ElevenLabs API
+      // Cache miss -> enforce daily per-family non-cached TTS cap before calling ElevenLabs
+    }
+
+    const ttsQuota = await checkDailyFeatureQuota({
+      parentId: req.parent?.id,
+      feature: 'tts_speak',
+      maxPerDay: Number(process.env.MAX_TTS_GENERATIONS_PER_DAY || 120),
+    });
+    if (!ttsQuota.allowed) {
+      return res.status(429).json({
+        error: 'Daily custom voice synthesis limit reached; using browser voice fallback.',
+      });
     }
 
     const endpoint = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
@@ -96,6 +111,13 @@ router.post('/speak', async (req, res, next) => {
 
     const audioBuffer = Buffer.from(await elevenRes.arrayBuffer());
     await fs.writeFile(cachedFilePath, audioBuffer).catch(() => {});
+    logAiUsage({
+      feature: 'tts_speak',
+      model: ELEVENLABS_MODEL_ID,
+      usageMetadata: { promptTokenCount: text.length, candidatesTokenCount: 0, totalTokenCount: text.length },
+      cacheHit: false,
+      parentId: req.parent?.id || null,
+    });
 
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('X-TTS-Cache', 'MISS');

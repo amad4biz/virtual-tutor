@@ -190,6 +190,100 @@
   gap: 14px;
 }
 
+.grade-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: #f8fbff;
+  border: 2px solid #cbd5e1;
+}
+
+.grade-control-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 260px;
+}
+
+.grade-control-copy .muted {
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.grade-control-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.grade-select {
+  min-width: 175px;
+}
+
+.reading-mode-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: #f0fdfa;
+  border: 2px solid #99f6e4;
+}
+
+.reading-mode-head .muted {
+  font-size: 0.88rem;
+  margin: 2px 0 0;
+}
+
+.reading-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.reading-mode-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.reading-mode-option:hover:not(:disabled) {
+  border-color: var(--teal);
+  transform: translateY(-1px);
+}
+
+.reading-mode-option.selected {
+  border-color: var(--teal);
+  background: #ccfbf1;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.18);
+}
+
+.mode-title {
+  font-weight: 800;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.mode-desc {
+  color: var(--ink-secondary);
+  font-weight: 600;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -581,7 +675,165 @@
 
 .danger-zone {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 10px;
+}
+
+.danger-text-btn {
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.verify-email-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.verify-email-bar .muted {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+}
+
+.verify-sent-note {
+  margin: 6px 0 0;
+  color: #15803d;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.forgot-pin-box {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+
+.forgot-pin-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.email-optin-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #f8fbff;
+  border-color: #bfdbfe;
+}
+
+.email-optin-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.email-optin-label input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.email-optin-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.optin-freq-select {
+  width: 120px;
+}
+
+.billing-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.billing-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.billing-badges,
+.billing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.billing-copy .muted {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.pin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.pin-modal-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 2px solid #fca5a5;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+}
+
+.pin-modal-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.pin-confirm-input {
+  text-align: center;
+  font-size: 1.4rem;
+  letter-spacing: 0.45em;
+  font-weight: 800;
+}
+
+.pin-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
 }
 
 @media (min-width: 768px) {

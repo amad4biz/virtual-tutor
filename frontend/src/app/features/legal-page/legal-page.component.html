@@ -1,0 +1,81 @@
+<section class="legal-page">
+  <div class="card legal-card">
+    <div class="legal-topbar">
+      <div class="legal-tabs">
+        <a class="btn btn-sm" [class.btn-primary]="docType() === 'privacy'" [class.btn-outline]="docType() !== 'privacy'" routerLink="/legal/privacy">
+          🛡️ Children’s Privacy &amp; COPPA
+        </a>
+        <a class="btn btn-sm" [class.btn-primary]="docType() === 'terms'" [class.btn-outline]="docType() !== 'terms'" routerLink="/legal/terms">
+          📄 Terms of Service
+        </a>
+      </div>
+      <a class="btn btn-outline btn-sm" [routerLink]="isAuthenticated() ? '/parents' : '/auth'">
+        ← {{ isAuthenticated() ? 'Back to Parent Dashboard' : 'Back to Sign In' }}
+      </a>
+    </div>
+
+    @if (docType() === 'privacy') {
+      <span class="badge badge-green">COPPA-Aligned Family Privacy • Effective 2026</span>
+      <h1>Children’s Privacy Policy (COPPA Notice)</h1>
+      <p class="lead">
+        Professor Owl is built for parents and elementary students (Grades K–6). We protect children’s privacy with strict data minimization, zero advertisements, and parent-controlled data rights.
+      </p>
+
+      <h2>1. Who Creates Accounts (Verifiable Parental Consent)</h2>
+      <p>
+        Only parents or legal guardians (age 18+) may create a family account and provide consent under the Children’s Online Privacy Protection Act (COPPA). Children never create passwords or enter email addresses.
+      </p>
+
+      <h2>2. What Information We Collect</h2>
+      <ul>
+        <li><strong>Parent Account</strong>: Name, email address, hashed password, hashed 4-digit Parent PIN, consent timestamp, and subscription status (payment cards are handled exclusively by Stripe and never stored on our servers).</li>
+        <li><strong>Child Profiles</strong>: First name (or nickname), grade level (K–6), avatar choice, stars, badges, math/reading/spelling/money practice scores, and phonics focus areas.</li>
+        <li><strong>Homework Photos &amp; Read-Aloud Audio</strong>: Photos of worksheets/book pages and read-aloud audio clips are sent transiently to our AI tutoring provider (Google Gemini API) solely to generate hints, OCR text, or pronunciation feedback. Uploaded temp files are immediately deleted from our server after processing and are never sold or used for advertising.</li>
+      </ul>
+
+      <h2>3. Zero Ads &amp; Zero Behavioral Tracking</h2>
+      <p>
+        Professor Owl contains <strong>zero third-party advertisements</strong>, zero behavioral ad trackers, and zero public social feeds or chat rooms for children.
+      </p>
+
+      <h2>4. Parent Rights: Review, Export &amp; Delete</h2>
+      <p>
+        At any time inside the PIN-protected <strong>Parent Dashboard</strong>, parents can:
+      </p>
+      <ul>
+        <li>Review all learning progress, reading accuracy, and phonics notes.</li>
+        <li><strong>Download a complete JSON export</strong> of their family’s records.</li>
+        <li><strong>Remove an individual child profile</strong> (requires 4-digit Parent PIN confirmation).</li>
+        <li><strong>Permanently delete the entire family account</strong> and all children’s records (requires password + Parent PIN confirmation), which also cancels any active subscription.</li>
+      </ul>
+    } @else {
+      <span class="badge badge-blue">Family Terms • Effective 2026</span>
+      <h1>Terms of Service</h1>
+      <p class="lead">
+        These Terms govern use of Professor Owl Virtual Tutor by parents, legal guardians, and their elementary-age children (Grades K–6).
+      </p>
+
+      <h2>1. Educational Support Tool</h2>
+      <p>
+        Professor Owl provides guided practice, Socratic math hints, reading fluency feedback, and financial literacy activities. It supplements—and does not replace—classroom instruction or formal educational assessments.
+      </p>
+
+      <h2>2. Free Trial, Subscriptions &amp; Cancellation</h2>
+      <ul>
+        <li>New family accounts receive a <strong>7-day Free Trial</strong> to evaluate Professor Owl across all K–6 subjects.</li>
+        <li>Paid Family Pro plans (Monthly or Annual) are billed securely via <strong>Stripe</strong> and renew automatically unless canceled.</li>
+        <li>You may cancel, upgrade, or update payment methods anytime inside the PIN-protected Parent Dashboard via the Stripe Billing Portal. Canceling stops future charges while preserving access through the end of your current billing period.</li>
+      </ul>
+
+      <h2>3. Fair Use &amp; Account Security</h2>
+      <p>
+        Daily per-family limits apply to AI photo scans, audio evaluations, and custom voice synthesis to keep the platform fast and affordable for all families. Parents are responsible for keeping their account password and 4-digit Parent PIN confidential.
+      </p>
+
+      <h2>4. Account Deletion</h2>
+      <p>
+        You may permanently delete your account and all child data anytime from the Parent Dashboard.
+      </p>
+    }
+  </div>
+</section>

@@ -80,12 +80,25 @@ export class DailyQuestsComponent implements OnDestroy {
   readonly currentMath = computed(() => this.mathQuestions()[this.currentIndex()] || null);
   readonly currentSpelling = computed(() => this.spellingQuestions()[this.currentIndex()] || null);
 
+  private lastStudentKey = '';
+  private statsLoadSeq = 0;
+
   constructor() {
     effect(() => {
       const student = this.activeStudent();
-      if (student?.id > 0) {
-        this.refreshSpellingStats(student.id);
+      if (!student || student.id <= 0) return;
+      const key = `${student.id}:${student.gradeLevel}`;
+      if (key === this.lastStudentKey) return;
+      const switching = this.lastStudentKey !== '';
+      this.lastStudentKey = key;
+
+      if (switching) {
+        this.voiceService.stop();
+        this.resetQuestState();
+        this.activeQuestType.set(null);
+        this.errorMessage.set(null);
       }
+      this.refreshSpellingStats(student.id);
     });
   }
 
@@ -94,8 +107,12 @@ export class DailyQuestsComponent implements OnDestroy {
   }
 
   refreshSpellingStats(studentId: number): void {
+    const seq = ++this.statsLoadSeq;
     this.questsService.getSpellingStats(studentId).subscribe({
-      next: (stats) => this.spellingStats.set(stats),
+      next: (stats) => {
+        if (seq !== this.statsLoadSeq) return;
+        this.spellingStats.set(stats);
+      },
       error: () => {},
     });
   }

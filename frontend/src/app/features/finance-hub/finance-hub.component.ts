@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   BadgeSummary,
@@ -38,7 +38,7 @@ interface SavingsGoalPreset {
   templateUrl: './finance-hub.component.html',
   styleUrl: './finance-hub.component.css',
 })
-export class FinanceHubComponent implements OnInit, OnDestroy {
+export class FinanceHubComponent implements OnDestroy {
   private readonly financeService = inject(FinanceService);
   private readonly dashboardService = inject(DashboardService);
   private readonly celebrationService = inject(CelebrationService);
@@ -50,22 +50,14 @@ export class FinanceHubComponent implements OnInit, OnDestroy {
   // Top hub tab: 'lessons' or 'jars_lab'
   readonly hubTab = signal<'lessons' | 'jars_lab'>('lessons');
 
-  readonly selectedGrade = signal<number>(3);
   readonly lessons = signal<FinanceLesson[]>([]);
   readonly totalCompletedRuns = signal<number>(0);
   readonly uniqueCompletedCount = signal<number>(0);
   readonly loadingLessons = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly grades = [
-    { value: 0, label: 'Kindergarten' },
-    { value: 1, label: 'Grade 1' },
-    { value: 2, label: 'Grade 2' },
-    { value: 3, label: 'Grade 3' },
-    { value: 4, label: 'Grade 4' },
-    { value: 5, label: 'Grade 5' },
-    { value: 6, label: 'Grade 6' },
-  ];
+  private lastStudentKey = '';
+  private lessonsLoadSeq = 0;
 
   // Active Lesson Runner (Step 1: Slides, Step 2: 3 Scenarios)
   readonly activeLesson = signal<FinanceLesson | null>(null);
@@ -157,42 +149,38 @@ export class FinanceHubComponent implements OnInit, OnDestroy {
   constructor() {
     effect(() => {
       const student = this.activeStudent();
-      if (!student?.id) return;
-      this.selectedGrade.set(student.gradeLevel);
-      this.loadLessons(student.id, student.gradeLevel);
-    });
-  }
+      if (!student || student.id <= 0) return;
+      const key = `${student.id}:${student.gradeLevel}`;
+      if (key === this.lastStudentKey) return;
+      const switching = this.lastStudentKey !== '';
+      this.lastStudentKey = key;
 
-  ngOnInit(): void {
-    const student = this.activeStudent();
-    if (student?.id) {
-      this.selectedGrade.set(student.gradeLevel);
-      this.loadLessons(student.id, student.gradeLevel);
-    }
+      if (switching) {
+        this.closeLesson();
+      }
+      this.loadLessons(student.id);
+    });
   }
 
   ngOnDestroy(): void {
     this.stopLessonAudio();
   }
 
-  onGradeChanged(grade: number): void {
-    this.selectedGrade.set(grade);
-    this.closeLesson();
-    this.loadLessons(this.activeStudent().id, grade);
-  }
-
-  loadLessons(studentId: number, gradeLevel: number): void {
+  loadLessons(studentId: number): void {
+    const seq = ++this.lessonsLoadSeq;
     this.loadingLessons.set(true);
     this.errorMessage.set(null);
 
-    this.financeService.getLessons(studentId, gradeLevel).subscribe({
+    this.financeService.getLessons(studentId).subscribe({
       next: (res) => {
+        if (seq !== this.lessonsLoadSeq) return;
         this.loadingLessons.set(false);
         this.lessons.set(res.lessons || []);
         this.totalCompletedRuns.set(res.summary?.totalRuns || 0);
         this.uniqueCompletedCount.set(res.summary?.uniqueLessonsCompleted || 0);
       },
       error: (err) => {
+        if (seq !== this.lessonsLoadSeq) return;
         this.loadingLessons.set(false);
         this.errorMessage.set(
           err?.error?.error || 'Could not load Money Smarts lessons right now. Please try again!'
@@ -391,7 +379,7 @@ export class FinanceHubComponent implements OnInit, OnDestroy {
           this.savingCompletion.set(false);
           this.starsEarned.set(res.starsEarned);
           this.newlyUnlockedBadges.set(res.newlyUnlockedBadges || []);
-          this.loadLessons(this.activeStudent().id, this.selectedGrade());
+          this.loadLessons(this.activeStudent().id);
         },
         error: () => {
           this.savingCompletion.set(false);

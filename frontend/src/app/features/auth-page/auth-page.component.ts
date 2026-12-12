@@ -1,33 +1,43 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-auth-page',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './auth-page.component.html',
   styleUrl: './auth-page.component.css',
 })
-export class AuthPageComponent {
+export class AuthPageComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
-  readonly mode = signal<'login' | 'register'>('login');
+  readonly enableDemoMode = environment.enableDemoMode;
+  readonly mode = signal<'login' | 'register' | 'forgot' | 'reset'>('login');
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
 
   // Login form state
   readonly loginEmail = signal<string>('');
   readonly loginPassword = signal<string>('');
+
+  // Forgot / Reset Password state
+  readonly forgotEmail = signal<string>('');
+  readonly resetToken = signal<string>('');
+  readonly resetNewPassword = signal<string>('');
 
   // Register form state
   readonly regName = signal<string>('');
   readonly regEmail = signal<string>('');
   readonly regPassword = signal<string>('');
   readonly regPinCode = signal<string>('1234');
+  readonly coppaConsent = signal<boolean>(false);
   readonly childName = signal<string>('');
   readonly childGrade = signal<number>(3);
   readonly childEmoji = signal<string>('🦊');
@@ -45,9 +55,77 @@ export class AuthPageComponent {
     { value: 6, label: 'Grade 6' },
   ];
 
-  setMode(next: 'login' | 'register'): void {
+  ngOnInit(): void {
+    const token = this.route.snapshot.queryParamMap.get('resetToken');
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (token) {
+      this.resetToken.set(token);
+      this.mode.set('reset');
+    } else if (tab === 'register') {
+      this.mode.set('register');
+    }
+  }
+
+  setMode(next: 'login' | 'register' | 'forgot' | 'reset'): void {
     this.mode.set(next);
     this.errorMessage.set(null);
+    this.successMessage.set(null);
+  }
+
+  submitForgotPassword(): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    const email = this.forgotEmail().trim();
+    if (!email) {
+      this.errorMessage.set('Please enter the parent email address for your account.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.authService.forgotPassword(email).subscribe({
+      next: (res) => {
+        this.isSubmitting.set(false);
+        this.successMessage.set(res.message);
+        if (res.devResetToken) {
+          this.resetToken.set(res.devResetToken);
+          this.mode.set('reset');
+        }
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not start password reset right now.');
+      },
+    });
+  }
+
+  submitResetPassword(): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    const token = this.resetToken().trim();
+    const newPassword = this.resetNewPassword();
+    if (!token) {
+      this.errorMessage.set('Reset token is missing. Please request a new password reset link.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      this.errorMessage.set('New password must be at least 6 characters long.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.authService.resetPassword(token, newPassword).subscribe({
+      next: (res) => {
+        this.isSubmitting.set(false);
+        this.resetNewPassword.set('');
+        this.resetToken.set('');
+        this.mode.set('login');
+        this.successMessage.set(res.message);
+      },
+      error: (err) => {
+        this.isSubmitting.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not reset password. Request a fresh link.');
+      },
+    });
   }
 
   fillDemoCredentials(): void {
@@ -97,6 +175,12 @@ export class AuthPageComponent {
       this.errorMessage.set('Parent PIN must be exactly 4 digits (for example: 1234).');
       return;
     }
+    if (!this.coppaConsent()) {
+      this.errorMessage.set(
+        'Please confirm parental consent to the Terms of Service and Children’s Privacy Policy (COPPA).'
+      );
+      return;
+    }
 
     this.isSubmitting.set(true);
     this.authService
@@ -105,6 +189,7 @@ export class AuthPageComponent {
         email,
         password,
         pinCode,
+        coppaConsent: true,
         firstChild: firstChildName
           ? {
               name: firstChildName,

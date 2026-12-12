@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import {
   BadgeSummary,
   FlowStoryboardScene,
@@ -30,6 +30,7 @@ import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component
   styleUrl: './tutor-session.component.css',
 })
 export class TutorSessionComponent implements OnInit, OnDestroy {
+  private readonly router = inject(Router);
   private readonly homeworkService = inject(HomeworkUploadService);
   private readonly dashboardService = inject(DashboardService);
   readonly voiceService = inject(VoiceService);
@@ -108,9 +109,27 @@ export class TutorSessionComponent implements OnInit, OnDestroy {
     return current ? `${current.conceptTag} ${current.conceptTitle}` : '';
   });
 
+  constructor() {
+    effect(() => {
+      const student = this.activeStudent();
+      const current = this.session();
+      if (student?.id > 0 && current && current.studentId !== student.id) {
+        this.stopLessonAudio();
+        this.homeworkService.setActiveSession(null);
+        this.router.navigate(['/math']);
+      }
+    });
+  }
+
   ngOnInit(): void {
     const current = this.session();
+    const student = this.activeStudent();
     if (!current) return;
+    if (student?.id > 0 && current.studentId !== student.id) {
+      this.homeworkService.setActiveSession(null);
+      this.router.navigate(['/math']);
+      return;
+    }
     this.slides.set(current.storyboard || []);
     this.activeStage.set((current.storyboard || []).length > 0 ? 'learn' : 'practice');
   }

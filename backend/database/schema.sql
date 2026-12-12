@@ -18,6 +18,11 @@ CREATE TABLE IF NOT EXISTS parents (
   name VARCHAR(120) NOT NULL,
   password_hash VARCHAR(255) NOT NULL DEFAULT '',
   pin_code VARCHAR(255) NOT NULL DEFAULT '1234',
+  role ENUM('parent', 'admin', 'owner') NOT NULL DEFAULT 'parent',
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  coppa_consent_at TIMESTAMP NULL,
+  coppa_consent_version VARCHAR(32) NULL,
+  coppa_consent_ip VARCHAR(64) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -37,6 +42,7 @@ CREATE TABLE IF NOT EXISTS students (
   stars_total INT UNSIGNED NOT NULL DEFAULT 0,
   stars_balance INT UNSIGNED NOT NULL DEFAULT 0,
   equipped_owl_item VARCHAR(64) NOT NULL DEFAULT 'classic_cap',
+  reading_check_mode ENUM('manual', 'auto_on_stop', 'hands_free') NOT NULL DEFAULT 'auto_on_stop',
   current_streak_days INT UNSIGNED NOT NULL DEFAULT 0,
   last_active_date DATE NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -301,12 +307,132 @@ CREATE TABLE IF NOT EXISTS spelling_word_bank (
   CONSTRAINT fk_bank_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ----------------------------------------------------------------------------
+-- 16. Shared AI Response Cache (0-Token Reuse for Words, Mini-Lessons, OCR)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ai_response_cache (
+  cache_key CHAR(64) NOT NULL,
+  feature VARCHAR(40) NOT NULL,
+  response_json JSON NOT NULL,
+  hit_count INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_hit_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (cache_key),
+  KEY idx_ai_cache_feature (feature, last_hit_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 17. AI Token Usage Telemetry & Per-Family Daily Guardrails
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ai_usage_logs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  parent_id INT UNSIGNED NULL,
+  student_id INT UNSIGNED NULL,
+  feature VARCHAR(40) NOT NULL,
+  model VARCHAR(64) NOT NULL DEFAULT '',
+  cache_hit BOOLEAN NOT NULL DEFAULT FALSE,
+  prompt_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  output_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  total_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_ai_usage_parent_feature_day (parent_id, feature, created_at),
+  KEY idx_ai_usage_feature_created (feature, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 18. Parent Progress Email Update Preferences
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS parent_email_preferences (
+  parent_id INT UNSIGNED NOT NULL,
+  enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  frequency ENUM('off', 'daily', 'weekly') NOT NULL DEFAULT 'weekly',
+  day_of_week TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0=Sun .. 6=Sat',
+  send_hour TINYINT UNSIGNED NOT NULL DEFAULT 18 COMMENT '0..23 local hour',
+  timezone VARCHAR(64) NOT NULL DEFAULT 'America/New_York',
+  recipient_emails VARCHAR(255) NULL,
+  send_when_inactive BOOLEAN NOT NULL DEFAULT FALSE,
+  last_sent_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (parent_id),
+  KEY idx_email_pref_enabled_freq (enabled, frequency),
+  CONSTRAINT fk_email_pref_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 19. Parent Email Delivery Logs (History & Manual Send Rate-Limiting)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS email_delivery_logs (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  parent_id INT UNSIGNED NOT NULL,
+  recipient_emails VARCHAR(255) NOT NULL,
+  period_days SMALLINT UNSIGNED NOT NULL DEFAULT 7,
+  trigger_type ENUM('manual', 'scheduled') NOT NULL DEFAULT 'manual',
+  provider VARCHAR(32) NOT NULL DEFAULT 'preview',
+  status ENUM('sent', 'preview', 'failed') NOT NULL DEFAULT 'preview',
+  subject VARCHAR(255) NULL,
+  error_message TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_email_logs_parent_created (parent_id, created_at),
+  CONSTRAINT fk_email_logs_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 20. Platform App Settings (Owner/Admin Global Controls e.g. Email Kill Switch)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS app_settings (
+  setting_key VARCHAR(64) NOT NULL,
+  setting_value VARCHAR(255) NOT NULL DEFAULT '',
+  updated_by INT UNSIGNED NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (setting_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 21. Single-Use Auth Action Tokens (Password Reset & Email Verification)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS auth_action_tokens (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  parent_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  purpose ENUM('password_reset', 'email_verify') NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  used_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_auth_token_hash (token_hash),
+  KEY idx_auth_tokens_parent_purpose (parent_id, purpose),
+  CONSTRAINT fk_auth_tokens_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 22. Family Subscriptions & Stripe Billing State
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS family_subscriptions (
+  parent_id INT UNSIGNED NOT NULL,
+  plan_tier ENUM('free_trial', 'family_monthly', 'family_annual', 'lifetime_admin') NOT NULL DEFAULT 'free_trial',
+  status ENUM('trialing', 'active', 'past_due', 'canceled', 'expired') NOT NULL DEFAULT 'trialing',
+  trial_ends_at TIMESTAMP NULL,
+  current_period_end TIMESTAMP NULL,
+  stripe_customer_id VARCHAR(120) NULL,
+  stripe_subscription_id VARCHAR(120) NULL,
+  cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (parent_id),
+  KEY idx_sub_stripe_customer (stripe_customer_id),
+  KEY idx_sub_stripe_subscription (stripe_subscription_id),
+  CONSTRAINT fk_sub_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- SEED DATA: 1 Parent, 1 Grade 3 Student ("Maya"), 2 Cached Concepts
 -- ============================================================================
 
-INSERT INTO parents (id, email, name, pin_code)
-VALUES (1, 'jordan.rivera@professorowl.app', 'Jordan Rivera', '1234')
+INSERT INTO parents (id, email, name, pin_code, role, email_verified)
+VALUES (1, 'jordan.rivera@professorowl.app', 'Jordan Rivera', '1234', 'owner', TRUE)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 INSERT INTO students (

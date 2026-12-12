@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+backend/node_modules
+frontend/node_modules
+media-worker/node_modules
+frontend/dist
+frontend/.angular
+backend/uploads/*
+backend/public/tts-cache/*
+backend/public/email-previews/*
+media-worker/tmp/*
+*.log

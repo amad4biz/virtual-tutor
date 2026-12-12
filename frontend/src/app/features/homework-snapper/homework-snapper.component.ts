@@ -1,6 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   CompressedImageResult,
@@ -14,19 +13,23 @@ import { PrizeTrackerBannerComponent } from '../../shared/prize-tracker-banner/p
 @Component({
   selector: 'app-homework-snapper',
   standalone: true,
-  imports: [CommonModule, FormsModule, PrizeTrackerBannerComponent],
+  imports: [CommonModule, PrizeTrackerBannerComponent],
   templateUrl: './homework-snapper.component.html',
   styleUrl: './homework-snapper.component.css',
 })
-export class HomeworkSnapperComponent implements OnInit {
+export class HomeworkSnapperComponent {
   private readonly router = inject(Router);
   readonly dashboardService = inject(DashboardService);
   readonly homeworkService = inject(HomeworkUploadService);
 
   readonly activeStudent = this.dashboardService.activeStudent;
-  readonly existingSession = this.homeworkService.activeSession;
+  readonly existingSession = computed(() => {
+    const session = this.homeworkService.activeSession();
+    const student = this.activeStudent();
+    if (!session || student.id <= 0) return null;
+    return session.studentId === student.id ? session : null;
+  });
 
-  readonly selectedGrade = signal<number>(3);
   readonly compressedImage = signal<CompressedImageResult | null>(null);
   readonly isCompressing = signal<boolean>(false);
   readonly isAnalyzing = signal<boolean>(false);
@@ -34,35 +37,32 @@ export class HomeworkSnapperComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly cachedConcepts = signal<ConceptSummaryItem[]>([]);
 
-  readonly grades = [
-    { value: 0, label: 'Kindergarten (K)' },
-    { value: 1, label: 'Grade 1' },
-    { value: 2, label: 'Grade 2' },
-    { value: 3, label: 'Grade 3' },
-    { value: 4, label: 'Grade 4' },
-    { value: 5, label: 'Grade 5' },
-    { value: 6, label: 'Grade 6' },
-  ];
+  private lastStudentKey = '';
+  private conceptsLoadSeq = 0;
 
   constructor() {
     effect(() => {
       const student = this.activeStudent();
-      this.selectedGrade.set(student.gradeLevel);
-    });
-
-    effect(() => {
-      const grade = this.selectedGrade();
-      this.loadConceptsForGrade(grade);
+      if (!student || student.id <= 0) return;
+      const key = `${student.id}:${student.gradeLevel}`;
+      if (key === this.lastStudentKey) return;
+      const hadPrevious = this.lastStudentKey !== '';
+      this.lastStudentKey = key;
+      if (hadPrevious) {
+        this.compressedImage.set(null);
+        this.errorMessage.set(null);
+      }
+      this.loadConceptsForStudent(student.id);
     });
   }
 
-  ngOnInit(): void {
-    this.loadConceptsForGrade(this.selectedGrade());
-  }
-
-  private loadConceptsForGrade(gradeLevel: number): void {
-    this.homeworkService.getCachedConcepts(gradeLevel).subscribe({
-      next: (concepts) => this.cachedConcepts.set(concepts),
+  private loadConceptsForStudent(studentId: number): void {
+    const seq = ++this.conceptsLoadSeq;
+    this.homeworkService.getCachedConcepts(studentId).subscribe({
+      next: (concepts) => {
+        if (seq !== this.conceptsLoadSeq) return;
+        this.cachedConcepts.set(concepts);
+      },
       error: () => {
         // Non-blocking if backend is starting up
       },
@@ -78,7 +78,7 @@ export class HomeworkSnapperComponent implements OnInit {
     this.isCompressing.set(true);
 
     try {
-      const result = await this.homeworkService.compressImage(file, 1600, 0.82);
+      const result = await this.homeworkService.compressImage(file, 1024, 0.75);
       this.compressedImage.set(result);
     } catch (err) {
       this.errorMessage.set(
@@ -106,7 +106,7 @@ export class HomeworkSnapperComponent implements OnInit {
     this.isAnalyzing.set(true);
 
     this.homeworkService
-      .analyzeHomework(img.blob, this.activeStudent().id, this.selectedGrade())
+      .analyzeHomework(img.blob, this.activeStudent().id)
       .subscribe({
         next: () => {
           this.isAnalyzing.set(false);

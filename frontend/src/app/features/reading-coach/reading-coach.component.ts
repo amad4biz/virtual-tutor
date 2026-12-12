@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   BadgeSummary,
   ComprehensionQuestion,
+  ReadingCheckMode,
   ReadingEvaluationResult,
   ReadingPassage,
   WordDefinitionResult,
@@ -43,6 +44,7 @@ export class ReadingCoachComponent implements OnDestroy {
   readonly activeStudent = this.dashboardService.activeStudent;
 
   readonly passages = signal<ReadingPassage[]>(LOCAL_FALLBACK_PASSAGES);
+  readonly loadingPassages = signal<boolean>(false);
   readonly selectedPassageId = signal<string>('g3-lantern-maple');
   readonly passageTitle = signal<string>(LOCAL_FALLBACK_PASSAGES[0].title);
   readonly passageText = signal<string>(LOCAL_FALLBACK_PASSAGES[0].text);
@@ -97,6 +99,14 @@ export class ReadingCoachComponent implements OnDestroy {
   readonly isEvaluating = signal<boolean>(false);
   readonly evaluation = signal<ReadingEvaluationResult | null>(null);
   readonly errorMessage = signal<string | null>(null);
+  readonly infoNotice = signal<string | null>(null);
+
+  // Configurable Auto-Check & Hands-Free Finish Detection state
+  readonly readingCheckMode = computed<ReadingCheckMode>(
+    () => this.activeStudent().readingCheckMode || 'auto_on_stop'
+  );
+  readonly autoFinishCountdown = signal<number | null>(null);
+  readonly autoFinishReason = signal<'end_of_text' | 'silence' | null>(null);
 
   // Story Comprehension Quiz state
   readonly loadingQuiz = signal<boolean>(false);
@@ -112,6 +122,30 @@ export class ReadingCoachComponent implements OnDestroy {
   private audioChunks: BlobPart[] = [];
   private timerHandle: ReturnType<typeof setInterval> | null = null;
   private recordingStartedAt = 0;
+  private shouldAutoSubmitOnStop = false;
+
+  // Hands-free Web Audio silence & SpeechRecognition end-of-passage trackers
+  private audioContext: AudioContext | null = null;
+  private vadIntervalHandle: ReturnType<typeof setInterval> | null = null;
+  private speechRecognition: {
+    continuous: boolean;
+    interimResults: boolean;
+    lang: string;
+    onresult: ((ev: unknown) => void) | null;
+    onerror: ((ev: unknown) => void) | null;
+    onend: (() => void) | null;
+    start: () => void;
+    stop: () => void;
+  } | null = null;
+  private countdownHandle: ReturnType<typeof setInterval> | null = null;
+  private speechDetectedDuringRecording = false;
+  private vadReady = false;
+  private ambientNoiseFloor = 0.022;
+  private noiseSamples: number[] = [];
+  private lastSpeechAt = 0;
+  private spokenMs = 0;
+  private reachedPassageEnd = false;
+  private expectedPassageWords: string[] = [];
 
   private listenToken = 0;
   private scrollRafId: number | null = null;
@@ -128,6 +162,7 @@ export class ReadingCoachComponent implements OnDestroy {
   };
 
   private lastLoadedKey = '';
+  private passagesLoadSeq = 0;
 
   readonly nextUnreadPassage = computed<ReadingPassage | null>(() => {
     const curId = this.selectedPassageId();
@@ -146,20 +181,40 @@ export class ReadingCoachComponent implements OnDestroy {
       if (!student || student.id <= 0) return;
       const key = `${student.id}:${student.gradeLevel}`;
       if (key === this.lastLoadedKey) return;
+      const switching = this.lastLoadedKey !== '';
       this.lastLoadedKey = key;
+
+      if (switching) {
+        this.stopStoryListen();
+        this.stopTeleprompterScroll();
+        if (this.isRecording()) {
+          this.stopRecording(false);
+        }
+        this.showStoryMaker.set(false);
+        this.storyCreatorNote.set(null);
+        this.activeWordDef.set(null);
+        this.evaluation.set(null);
+        this.resetQuiz();
+        this.clearRecording();
+      }
       this.loadPassagesForGrade(student.gradeLevel, student.id);
     });
   }
 
   private loadPassagesForGrade(gradeLevel: number, studentId?: number): void {
+    const seq = ++this.passagesLoadSeq;
+    this.loadingPassages.set(true);
     this.readingService.getStarterPassages(gradeLevel, studentId).subscribe({
       next: (list) => {
+        if (seq !== this.passagesLoadSeq) return;
+        this.loadingPassages.set(false);
         if (list.length === 0) return;
         this.passages.set(list);
         this.selectPassage(list[0]);
       },
       error: () => {
-        // Keep local fallback passage
+        if (seq !== this.passagesLoadSeq) return;
+        this.loadingPassages.set(false);
       },
     });
   }
@@ -228,6 +283,9 @@ export class ReadingCoachComponent implements OnDestroy {
   }
 
   private selectPassage(passage: ReadingPassage): void {
+    if (this.isRecording()) {
+      this.stopRecording(false);
+    }
     this.stopStoryListen();
     this.stopTeleprompterScroll();
     this.selectedPassageId.set(passage.id);
@@ -237,6 +295,7 @@ export class ReadingCoachComponent implements OnDestroy {
     this.activeSentenceIndex.set(0);
     this.activeWordDef.set(null);
     this.errorMessage.set(null);
+    this.infoNotice.set(null);
     this.evaluation.set(null);
     this.resetQuiz();
     this.clearRecording();
@@ -281,9 +340,12 @@ export class ReadingCoachComponent implements OnDestroy {
     if (this.isListeningStory()) {
       this.stopStoryListen();
     }
-    if (this.isRecording() && !this.scrollPaused()) {
-      this.scrollPaused.set(true);
-      this.scrollPauseReason.set('word');
+    if (this.isRecording()) {
+      this.cancelAutoFinishCountdown(5000);
+      if (!this.scrollPaused()) {
+        this.scrollPaused.set(true);
+        this.scrollPauseReason.set('word');
+      }
     }
 
     this.speakText(clean);
@@ -449,7 +511,7 @@ export class ReadingCoachComponent implements OnDestroy {
   // --- MediaRecorder Read-Aloud ---
   async toggleRecording(): Promise<void> {
     if (this.isRecording()) {
-      this.stopRecording();
+      this.stopRecording(true);
     } else {
       await this.startRecording();
     }
@@ -457,6 +519,7 @@ export class ReadingCoachComponent implements OnDestroy {
 
   private async startRecording(): Promise<void> {
     this.errorMessage.set(null);
+    this.infoNotice.set(null);
     this.evaluation.set(null);
     this.clearRecording();
 
@@ -469,6 +532,15 @@ export class ReadingCoachComponent implements OnDestroy {
       this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const preferredMime = this.pickAudioMimeType();
       this.audioChunks = [];
+      this.shouldAutoSubmitOnStop = false;
+      this.speechDetectedDuringRecording = false;
+      this.vadReady = false;
+      this.ambientNoiseFloor = 0.022;
+      this.noiseSamples = [];
+      this.lastSpeechAt = Date.now();
+      this.spokenMs = 0;
+      this.reachedPassageEnd = false;
+      this.expectedPassageWords = this.extractNormalizedWords(this.passageText());
 
       this.mediaRecorder = preferredMime
         ? new MediaRecorder(this.mediaStream, { mimeType: preferredMime })
@@ -483,10 +555,26 @@ export class ReadingCoachComponent implements OnDestroy {
       this.mediaRecorder.onstop = () => {
         const mimeType = this.mediaRecorder?.mimeType || 'audio/webm';
         const blob = new Blob(this.audioChunks, { type: mimeType });
+        const autoSubmit = this.shouldAutoSubmitOnStop;
+        const durationSec = Math.max(0, (Date.now() - this.recordingStartedAt) / 1000);
+        const heardSpeech = !this.vadReady || this.speechDetectedDuringRecording;
+        this.shouldAutoSubmitOnStop = false;
+
         this.recordedBlob.set(blob);
         this.revokeAudioUrl();
         this.recordedAudioUrl.set(URL.createObjectURL(blob));
+        this.stopAutoFinishMonitors();
         this.stopMediaTracks();
+
+        if (autoSubmit && this.readingCheckMode() !== 'manual') {
+          if (durationSec < 1.8 || !heardSpeech || blob.size < 400) {
+            this.infoNotice.set(
+              'We did not hear your voice yet — tap "Start Reading Aloud" and read the story when ready!'
+            );
+          } else {
+            this.submitRecording();
+          }
+        }
       };
 
       this.stopStoryListen();
@@ -498,6 +586,7 @@ export class ReadingCoachComponent implements OnDestroy {
       this.scrollPauseReason.set(null);
       this.attachManualScrollListeners();
       this.startTeleprompterScroll();
+      this.startAutoFinishMonitors();
 
       this.timerHandle = setInterval(() => {
         const elapsed = Math.floor((Date.now() - this.recordingStartedAt) / 1000);
@@ -512,8 +601,10 @@ export class ReadingCoachComponent implements OnDestroy {
     }
   }
 
-  private stopRecording(): void {
+  private stopRecording(allowAutoCheck = true): void {
+    this.shouldAutoSubmitOnStop = allowAutoCheck && this.readingCheckMode() !== 'manual';
     this.isRecording.set(false);
+    this.stopAutoFinishMonitors();
     this.stopTeleprompterScroll();
     this.detachManualScrollListeners();
     if (this.timerHandle) {
@@ -526,8 +617,228 @@ export class ReadingCoachComponent implements OnDestroy {
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       this.mediaRecorder.stop();
     } else {
+      this.shouldAutoSubmitOnStop = false;
       this.stopMediaTracks();
     }
+  }
+
+  cancelAutoFinishCountdown(extraPauseMs = 3500): void {
+    if (this.countdownHandle) {
+      clearInterval(this.countdownHandle);
+      this.countdownHandle = null;
+    }
+    this.autoFinishCountdown.set(null);
+    this.autoFinishReason.set(null);
+    if (this.isRecording()) {
+      this.lastSpeechAt = Date.now() + extraPauseMs;
+    }
+  }
+
+  private startAutoFinishCountdown(reason: 'end_of_text' | 'silence'): void {
+    if (!this.isRecording() || this.countdownHandle) return;
+    this.autoFinishReason.set(reason);
+    this.autoFinishCountdown.set(3);
+
+    this.countdownHandle = setInterval(() => {
+      if (!this.isRecording()) {
+        this.cancelAutoFinishCountdown(0);
+        return;
+      }
+      const next = (this.autoFinishCountdown() ?? 1) - 1;
+      if (next <= 0) {
+        this.cancelAutoFinishCountdown(0);
+        this.stopRecording(true);
+      } else {
+        this.autoFinishCountdown.set(next);
+      }
+    }, 1000);
+  }
+
+  private startAutoFinishMonitors(): void {
+    this.stopAutoFinishMonitors();
+    if (this.readingCheckMode() === 'manual' || !this.mediaStream) return;
+
+    // 1. Live Web Audio API voice-activity & silence detector (0 extra API tokens)
+    try {
+      const AudioCtx =
+        (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext })
+          .AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+
+      if (AudioCtx) {
+        this.audioContext = new AudioCtx();
+        const source = this.audioContext.createMediaStreamSource(this.mediaStream);
+        const analyser = this.audioContext.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+
+        const sampleBuffer = new Uint8Array(analyser.fftSize);
+        this.vadReady = true;
+
+        this.vadIntervalHandle = setInterval(() => {
+          if (!this.isRecording()) return;
+          analyser.getByteTimeDomainData(sampleBuffer);
+
+          let sumSq = 0;
+          for (let i = 0; i < sampleBuffer.length; i++) {
+            const norm = (sampleBuffer[i] - 128) / 128;
+            sumSq += norm * norm;
+          }
+          const rms = Math.sqrt(sumSq / sampleBuffer.length);
+          const now = Date.now();
+
+          if (this.noiseSamples.length < 4) {
+            this.noiseSamples.push(rms);
+            const avg =
+              this.noiseSamples.reduce((acc, v) => acc + v, 0) / this.noiseSamples.length;
+            this.ambientNoiseFloor = Math.min(0.065, Math.max(0.015, avg * 1.85));
+            return;
+          }
+
+          const speechThreshold = Math.max(0.022, this.ambientNoiseFloor);
+          if (rms >= speechThreshold) {
+            this.speechDetectedDuringRecording = true;
+            this.lastSpeechAt = now;
+            this.spokenMs += 120;
+            if (this.autoFinishCountdown() !== null) {
+              this.cancelAutoFinishCountdown(0);
+            }
+            return;
+          }
+
+          if (this.readingCheckMode() !== 'hands_free') return;
+          if (this.autoFinishCountdown() !== null) return;
+          if (this.activeWordDef() || this.loadingWord()) return;
+
+          const silenceMs = now - this.lastSpeechAt;
+          if (this.reachedPassageEnd && this.speechDetectedDuringRecording && silenceMs >= 1500) {
+            this.startAutoFinishCountdown('end_of_text');
+          } else if (
+            this.speechDetectedDuringRecording &&
+            this.spokenMs >= 2800 &&
+            silenceMs >= 4500
+          ) {
+            this.startAutoFinishCountdown('silence');
+          }
+        }, 120);
+      }
+    } catch {
+      this.vadReady = false;
+    }
+
+    // 2. Optional browser SpeechRecognition end-of-passage matcher (hands_free only)
+    if (this.readingCheckMode() === 'hands_free') {
+      this.startPassageEndRecognition();
+    }
+  }
+
+  private startPassageEndRecognition(): void {
+    if (typeof window === 'undefined' || this.expectedPassageWords.length === 0) return;
+
+    const SpeechRecCtor =
+      (window as unknown as { SpeechRecognition?: new () => NonNullable<ReadingCoachComponent['speechRecognition']> })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => NonNullable<ReadingCoachComponent['speechRecognition']> })
+        .webkitSpeechRecognition;
+
+    if (!SpeechRecCtor) return;
+
+    try {
+      const rec = new SpeechRecCtor();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = 'en-US';
+
+      const tailWords = this.expectedPassageWords.slice(-3);
+      const lastWord = this.expectedPassageWords[this.expectedPassageWords.length - 1];
+      const minSpokenCount = Math.max(3, Math.floor(this.expectedPassageWords.length * 0.55));
+
+      rec.onresult = (rawEvent: unknown) => {
+        if (!this.isRecording()) return;
+        const evt = rawEvent as {
+          results?: ArrayLike<{ 0?: { transcript?: string } }>;
+        };
+        if (!evt.results) return;
+
+        let combined = '';
+        for (let i = 0; i < evt.results.length; i++) {
+          combined += ' ' + (evt.results[i]?.[0]?.transcript || '');
+        }
+        const spokenWords = this.extractNormalizedWords(combined);
+        if (spokenWords.length === 0) return;
+
+        this.speechDetectedDuringRecording = true;
+
+        if (spokenWords.length >= minSpokenCount) {
+          const recentWindow = spokenWords.slice(-8);
+          const recentSet = new Set(recentWindow);
+          const matchedTailCount = tailWords.filter((w) => recentSet.has(w)).length;
+          const matchedLastStrongWord =
+            Boolean(lastWord) && lastWord.length >= 4 && recentWindow.slice(-3).includes(lastWord);
+
+          if (matchedTailCount >= Math.min(2, tailWords.length) || matchedLastStrongWord) {
+            this.reachedPassageEnd = true;
+          }
+        }
+      };
+
+      rec.onerror = () => {
+        // Silently fall back to Web Audio silence detector
+      };
+
+      rec.onend = () => {
+        if (this.isRecording() && this.speechRecognition === rec && !this.reachedPassageEnd) {
+          try {
+            rec.start();
+          } catch {
+            // Ignore restart failure
+          }
+        }
+      };
+
+      this.speechRecognition = rec;
+      rec.start();
+    } catch {
+      this.speechRecognition = null;
+    }
+  }
+
+  private stopAutoFinishMonitors(): void {
+    if (this.countdownHandle) {
+      clearInterval(this.countdownHandle);
+      this.countdownHandle = null;
+    }
+    this.autoFinishCountdown.set(null);
+    this.autoFinishReason.set(null);
+
+    if (this.vadIntervalHandle) {
+      clearInterval(this.vadIntervalHandle);
+      this.vadIntervalHandle = null;
+    }
+    if (this.audioContext) {
+      this.audioContext.close().catch(() => {});
+      this.audioContext = null;
+    }
+    if (this.speechRecognition) {
+      const rec = this.speechRecognition;
+      this.speechRecognition = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        rec.stop();
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  private extractNormalizedWords(text: string): string[] {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9'\s]+/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
   }
 
   submitRecording(): void {
@@ -543,6 +854,7 @@ export class ReadingCoachComponent implements OnDestroy {
     }
 
     this.errorMessage.set(null);
+    this.infoNotice.set(null);
     this.isEvaluating.set(true);
 
     this.readingService
@@ -594,7 +906,19 @@ export class ReadingCoachComponent implements OnDestroy {
   clearRecording(): void {
     this.recordedBlob.set(null);
     this.recordingSeconds.set(0);
+    this.infoNotice.set(null);
     this.revokeAudioUrl();
+  }
+
+  readingCheckModeBadge(): string {
+    switch (this.readingCheckMode()) {
+      case 'hands_free':
+        return '🪄 Hands-Free Auto-Check';
+      case 'auto_on_stop':
+        return '⚡ Auto-Check on Stop';
+      default:
+        return '✋ Review Before Check';
+    }
   }
 
   // --- Read-Along Sentence-Synced Auto-Scroll & Teleprompter Controls ---
@@ -815,6 +1139,8 @@ export class ReadingCoachComponent implements OnDestroy {
   }
 
   private cleanupRecorder(): void {
+    this.shouldAutoSubmitOnStop = false;
+    this.stopAutoFinishMonitors();
     if (this.timerHandle) {
       clearInterval(this.timerHandle);
       this.timerHandle = null;

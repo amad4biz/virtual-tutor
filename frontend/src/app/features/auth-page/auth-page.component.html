@@ -24,22 +24,24 @@
         </li>
       </ul>
 
-      <div class="demo-callout">
-        <div>
-          <strong>Want to explore immediately?</strong>
-          <p class="small-note">
-            Sign in to Maya’s seeded demo family (<code>jordan.rivera&#64;professorowl.app</code> • PIN: <code>1234</code>).
-          </p>
+      @if (enableDemoMode) {
+        <div class="demo-callout">
+          <div>
+            <strong>Want to explore immediately?</strong>
+            <p class="small-note">
+              Sign in to Maya’s seeded demo family (<code>jordan.rivera&#64;professorowl.app</code> • PIN: <code>1234</code>).
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-gold btn-block"
+            [disabled]="isSubmitting()"
+            (click)="fillDemoCredentials()"
+          >
+            ✨ Try Demo Family (Maya’s Account)
+          </button>
         </div>
-        <button
-          type="button"
-          class="btn btn-gold btn-block"
-          [disabled]="isSubmitting()"
-          (click)="fillDemoCredentials()"
-        >
-          ✨ Try Demo Family (Maya’s Account)
-        </button>
-      </div>
+      }
     </div>
 
     <!-- Sign In / Register Form Card -->
@@ -71,6 +73,13 @@
         <div class="alert alert-error" role="alert">
           <span aria-hidden="true">⚠️</span>
           <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      @if (successMessage()) {
+        <div class="alert alert-success" role="status">
+          <span aria-hidden="true">✅</span>
+          <span>{{ successMessage() }}</span>
         </div>
       }
 
@@ -108,6 +117,60 @@
 
           <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="isSubmitting()">
             {{ isSubmitting() ? 'Signing in...' : '🚀 Sign In to Family Account' }}
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-outline btn-block"
+            (click)="forgotEmail.set(loginEmail()); setMode('forgot')"
+          >
+            🔑 Forgot Password?
+          </button>
+        </form>
+      } @else if (mode() === 'forgot') {
+        <form class="auth-form" (ngSubmit)="submitForgotPassword()">
+          <div>
+            <label class="field-label" for="forgotEmail">Parent Email Address</label>
+            <input
+              id="forgotEmail"
+              name="forgotEmail"
+              type="email"
+              autocomplete="email"
+              class="input-control"
+              placeholder="parent@example.com"
+              [ngModel]="forgotEmail()"
+              (ngModelChange)="forgotEmail.set($event)"
+              required
+            />
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Sending Reset Link...' : '📧 Send Password Reset Link' }}
+          </button>
+          <button type="button" class="btn btn-outline btn-block" (click)="setMode('login')">
+            ← Back to Sign In
+          </button>
+        </form>
+      } @else if (mode() === 'reset') {
+        <form class="auth-form" (ngSubmit)="submitResetPassword()">
+          <div>
+            <label class="field-label" for="resetNewPassword">Choose a New Password (min 6 chars)</label>
+            <input
+              id="resetNewPassword"
+              name="resetNewPassword"
+              type="password"
+              autocomplete="new-password"
+              class="input-control"
+              placeholder="Enter a new password"
+              [ngModel]="resetNewPassword()"
+              (ngModelChange)="resetNewPassword.set($event)"
+              required
+            />
+          </div>
+          <button type="submit" class="btn btn-success btn-lg btn-block" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Saving Password...' : '💾 Save New Password' }}
+          </button>
+          <button type="button" class="btn btn-outline btn-block" (click)="setMode('login')">
+            ← Back to Sign In
           </button>
         </form>
       } @else {
@@ -224,11 +287,32 @@
             </div>
           </div>
 
+          <label style="display:flex;align-items:flex-start;gap:10px;font-size:.88rem;line-height:1.45;color:var(--ink-secondary);cursor:pointer;">
+            <input
+              type="checkbox"
+              name="coppaConsent"
+              style="width:18px;height:18px;margin-top:2px;flex-shrink:0;"
+              [ngModel]="coppaConsent()"
+              (ngModelChange)="coppaConsent.set(!!$event)"
+              required
+            />
+            <span>
+              I confirm I am a parent or legal guardian (18+), consent to my child using Professor Owl under COPPA, and agree to the
+              <a routerLink="/legal/terms" target="_blank">Terms of Service</a> and
+              <a routerLink="/legal/privacy" target="_blank">Children’s Privacy Policy</a>.
+            </span>
+          </label>
+
           <button type="submit" class="btn btn-success btn-lg btn-block" [disabled]="isSubmitting()">
-            {{ isSubmitting() ? 'Creating Family Account...' : '✅ Create Family Account' }}
+            {{ isSubmitting() ? 'Creating Family Account...' : '✅ Start 7-Day Free Trial & Create Account' }}
           </button>
         </form>
       }
+
+      <p style="margin:14px 0 0;text-align:center;font-size:.82rem;color:var(--ink-muted);">
+        <a routerLink="/legal/privacy">🛡️ Children’s Privacy (COPPA)</a> ·
+        <a routerLink="/legal/terms">📄 Terms of Service</a>
+      </p>
     </div>
   </div>
 </section>

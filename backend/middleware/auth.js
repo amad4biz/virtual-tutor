@@ -2,6 +2,92 @@ import jwt from 'jsonwebtoken';
 import pool from '../config/mysql.js';
 
 let warnedFallbackSecret = false;
+let parentRoleColumnEnsured = false;
+
+function parseEmailList(raw) {
+  return new Set(
+    String(raw || '')
+      .split(/[,;\s]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+export async function ensureParentRoleColumn() {
+  if (parentRoleColumnEnsured) return;
+  try {
+    const [cols] = await pool.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parents' AND COLUMN_NAME = 'role'`
+    );
+    if (cols.length === 0) {
+      await pool.query(
+        `ALTER TABLE parents
+         ADD COLUMN role ENUM('parent', 'admin', 'owner') NOT NULL DEFAULT 'parent' AFTER pin_code`
+      );
+      await pool.query(
+        `UPDATE parents SET role = 'owner' WHERE id = 1 OR email = 'jordan.rivera@professorowl.app'`
+      );
+    }
+    parentRoleColumnEnsured = true;
+  } catch {
+    // Non-fatal if DB isn't ready yet
+  }
+}
+
+export function resolveEffectiveRole(parentRow) {
+  const email = String(parentRow?.email || '').trim().toLowerCase();
+  const ownerEnv = parseEmailList(process.env.OWNER_EMAILS);
+  const adminEnv = parseEmailList(process.env.ADMIN_EMAILS);
+
+  if (email && ownerEnv.has(email)) return 'owner';
+  if (parentRow?.role === 'owner') return 'owner';
+  if (email && adminEnv.has(email)) return 'admin';
+  if (parentRow?.role === 'admin') return 'admin';
+  if (Number(parentRow?.id) === 1 && !parentRow?.role) return 'owner';
+  return 'parent';
+}
+
+/**
+ * Express middleware (after requireAuth): verifies live DB role is owner or admin.
+ */
+export async function requireAdmin(req, res, next) {
+  try {
+    await ensureParentRoleColumn();
+    const [rows] = await pool.query(
+      'SELECT id, email, name, role FROM parents WHERE id = ? LIMIT 1',
+      [req.parent?.id]
+    );
+    if (rows.length === 0) {
+      return res.status(401).json({ error: 'Account not found.' });
+    }
+    const role = resolveEffectiveRole(rows[0]);
+    req.parent.role = role;
+    if (role !== 'owner' && role !== 'admin') {
+      return res.status(403).json({
+        error: 'Owner or Admin access is required for this page.',
+        code: 'ADMIN_REQUIRED',
+      });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * Express middleware (after requireAdmin): restricts sensitive actions to owner only.
+ */
+export function requireOwner(req, res, next) {
+  if (req.parent?.role !== 'owner') {
+    return res.status(403).json({
+      error: 'Only the app Owner can change administrator roles.',
+      code: 'OWNER_REQUIRED',
+    });
+  }
+  return next();
+}
 
 export function getJwtSecret() {
   const configured = process.env.JWT_SECRET;
@@ -30,6 +116,53 @@ export function signParentToken(parent) {
       expiresIn: process.env.JWT_EXPIRES_IN || '7d',
     }
   );
+}
+
+/**
+ * Issues a short-lived JWT proving the 4-digit Parent PIN was verified on the server.
+ */
+export function signParentPinToken(parentId) {
+  return jwt.sign(
+    {
+      sub: String(parentId),
+      scope: 'parent_pin',
+    },
+    getJwtSecret(),
+    {
+      expiresIn: process.env.PARENT_PIN_TOKEN_EXPIRES_IN || '2h',
+    }
+  );
+}
+
+/**
+ * Express middleware (after requireAuth): requires a valid X-Parent-Pin-Token header
+ * belonging to the authenticated parent before allowing sensitive child profile changes.
+ */
+export function requireParentPin(req, res, next) {
+  const rawHeader = req.headers['x-parent-pin-token'];
+  const pinToken = typeof rawHeader === 'string' ? rawHeader.trim() : '';
+  if (!pinToken) {
+    return res.status(403).json({
+      error: 'Parent PIN verification is required to change child profiles or grade levels.',
+      code: 'PARENT_PIN_REQUIRED',
+    });
+  }
+
+  try {
+    const payload = jwt.verify(pinToken, getJwtSecret());
+    if (payload.scope !== 'parent_pin' || Number(payload.sub) !== Number(req.parent?.id)) {
+      return res.status(403).json({
+        error: 'Parent PIN session is invalid. Please re-enter your 4-digit Parent PIN.',
+        code: 'PARENT_PIN_REQUIRED',
+      });
+    }
+    return next();
+  } catch {
+    return res.status(403).json({
+      error: 'Parent PIN session expired. Please re-enter your 4-digit Parent PIN.',
+      code: 'PARENT_PIN_REQUIRED',
+    });
+  }
 }
 
 /**

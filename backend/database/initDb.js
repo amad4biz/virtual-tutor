@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
+import { getDbConfig } from '../config/mysql.js';
 import { hashSecret, isHashedSecret } from '../utils/password.js';
 import { seedK6Content } from './seedContent.js';
 
@@ -38,6 +39,38 @@ async function upgradeExistingParentsTable(connection, dbName) {
   if (!colMap.has('updated_at')) {
     await connection.query(
       `ALTER TABLE parents ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at`
+    );
+  }
+
+  if (!colMap.has('role')) {
+    console.log('🛡️  Upgrading parents table: adding role column (parent | admin | owner)...');
+    await connection.query(
+      `ALTER TABLE parents ADD COLUMN role ENUM('parent', 'admin', 'owner') NOT NULL DEFAULT 'parent' AFTER pin_code`
+    );
+    await connection.query(
+      `UPDATE parents SET role = 'owner' WHERE email = ? OR id = 1`,
+      [DEMO_PARENT_EMAIL]
+    );
+  }
+
+  if (!colMap.has('email_verified')) {
+    console.log('✉️  Upgrading parents table: adding email_verified column...');
+    await connection.query(
+      `ALTER TABLE parents ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE AFTER role`
+    );
+    await connection.query(
+      `UPDATE parents SET email_verified = TRUE WHERE email = ? OR id = 1`,
+      [DEMO_PARENT_EMAIL]
+    );
+  }
+
+  if (!colMap.has('coppa_consent_at')) {
+    console.log('🛡️  Upgrading parents table: adding COPPA consent columns...');
+    await connection.query(
+      `ALTER TABLE parents
+       ADD COLUMN coppa_consent_at TIMESTAMP NULL AFTER email_verified,
+       ADD COLUMN coppa_consent_version VARCHAR(32) NULL AFTER coppa_consent_at,
+       ADD COLUMN coppa_consent_ip VARCHAR(64) NULL AFTER coppa_consent_version`
     );
   }
 
@@ -99,6 +132,13 @@ async function upgradeExistingStudentsTable(connection, dbName) {
       `ALTER TABLE \`${dbName}\`.students ADD COLUMN equipped_owl_item VARCHAR(64) NOT NULL DEFAULT 'classic_cap' AFTER stars_balance`
     );
   }
+
+  if (!existing.has('reading_check_mode')) {
+    console.log('📖 Upgrading students table: adding reading_check_mode column...');
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN reading_check_mode ENUM('manual', 'auto_on_stop', 'hands_free') NOT NULL DEFAULT 'auto_on_stop' AFTER equipped_owl_item`
+    );
+  }
 }
 
 async function upgradeExistingChallengesTable(connection, dbName) {
@@ -122,19 +162,38 @@ async function upgradeExistingChallengesTable(connection, dbName) {
 
 async function initDatabase() {
   const schemaPath = path.join(__dirname, 'schema.sql');
-  const sql = await fs.readFile(schemaPath, 'utf8');
-  const dbName = process.env.DB_NAME || 'virtual_tutor_db';
+  const rawSql = await fs.readFile(schemaPath, 'utf8');
+  const dbConfig = getDbConfig();
+  const dbName = dbConfig.database;
+
+  // Strip hardcoded CREATE DATABASE / USE virtual_tutor_db so managed MySQL databases (e.g. Railway `railway`) work seamlessly
+  const sql = rawSql
+    .replace(/CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`?virtual_tutor_db`?[\s\S]*?;/i, '')
+    .replace(/USE\s+`?virtual_tutor_db`?\s*;/i, '');
 
   const connection = await mysql.createConnection({
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
+    host: dbConfig.host,
+    port: dbConfig.port,
+    user: dbConfig.user,
+    password: dbConfig.password,
+    ...(dbConfig.ssl ? { ssl: dbConfig.ssl } : {}),
     multipleStatements: true,
   });
 
   try {
-    console.log('🦉 Connecting to MySQL and initializing virtual_tutor_db...');
+    console.log(`🦉 Connecting to MySQL (${dbConfig.host}:${dbConfig.port}) and initializing database "${dbName}"...`);
+    try {
+      await connection.query(
+        `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+    } catch (err) {
+      if (err?.code !== 'ER_DBACCESS_DENIED_ERROR' && err?.code !== 'ER_ACCESS_DENIED_ERROR') {
+        throw err;
+      }
+      console.log(`ℹ️  Skipping CREATE DATABASE (using pre-provisioned database "${dbName}")`);
+    }
+
+    await connection.query(`USE \`${dbName}\``);
     // Upgrade existing tables before running seed INSERTs in schema.sql
     await upgradeExistingStudentsTable(connection, dbName);
     await connection.query(sql);

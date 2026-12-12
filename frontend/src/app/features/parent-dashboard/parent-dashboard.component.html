@@ -59,8 +59,46 @@
         </button>
       </div>
 
-      @if (parent()?.email === 'jordan.rivera@professorowl.app') {
+      @if (enableDemoMode && parent()?.email === 'jordan.rivera@professorowl.app') {
         <p class="muted demo-pin-hint">Demo family PIN: <code>1234</code></p>
+      }
+
+      @if (showForgotPinForm()) {
+        <form class="forgot-pin-box" (ngSubmit)="resetForgottenPin()">
+          <p class="muted"><strong>Reset 4-Digit PIN using your account password:</strong></p>
+          <input
+            type="password"
+            name="forgotPinPassword"
+            class="input-control"
+            placeholder="Account Password"
+            [ngModel]="forgotPinPassword()"
+            (ngModelChange)="forgotPinPassword.set($event)"
+            required
+          />
+          <input
+            type="password"
+            name="forgotPinNewPin"
+            inputmode="numeric"
+            maxlength="4"
+            class="input-control"
+            placeholder="New 4-Digit PIN"
+            [ngModel]="forgotPinNewPin()"
+            (ngModelChange)="forgotPinNewPin.set($event)"
+            required
+          />
+          <div class="forgot-pin-actions">
+            <button type="button" class="btn btn-outline btn-sm" (click)="showForgotPinForm.set(false)">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="isResettingPin()">
+              {{ isResettingPin() ? 'Resetting...' : '🔓 Reset & Unlock' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <button type="button" class="btn btn-outline" (click)="showForgotPinForm.set(true)">
+          🔑 Forgot 4-Digit PIN?
+        </button>
       }
 
       <button type="button" class="btn btn-outline" (click)="signOut()">
@@ -77,6 +115,11 @@
         </p>
       </div>
       <div class="account-actions">
+        @if (isAdminOrOwner()) {
+          <a class="btn btn-primary" routerLink="/admin">
+            🛡️ Admin Console
+          </a>
+        }
         <button
           type="button"
           class="btn btn-outline"
@@ -97,6 +140,26 @@
       <div class="alert alert-success" role="status">
         <span aria-hidden="true">✅</span>
         <span>{{ pinUpdateMessage() }}</span>
+      </div>
+    }
+
+    @if (parent() && parent()!.emailVerified === false) {
+      <div class="card verify-email-bar">
+        <div>
+          <strong>✉️ Please verify your parent email ({{ parent()!.email }})</strong>
+          <p class="muted">Confirming your email keeps password recovery and family privacy controls secure.</p>
+          @if (verifyNotice()) {
+            <p class="verify-sent-note">✅ {{ verifyNotice() }}</p>
+          }
+        </div>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [disabled]="isSendingVerify()"
+          (click)="resendVerificationEmail()"
+        >
+          {{ isSendingVerify() ? 'Sending...' : '📧 Resend Verification Email' }}
+        </button>
       </div>
     }
 
@@ -183,6 +246,81 @@
           </button>
         }
       </div>
+
+      @if (activeStudent().id > 0) {
+        <form class="grade-control-bar" (ngSubmit)="saveActiveChildGrade()">
+          <div class="grade-control-copy">
+            <label class="field-label" for="editChildGrade">
+              🎓 {{ activeStudent().name }}’s Assigned Grade (Parent-Locked)
+            </label>
+            <p class="muted">
+              Only parents can change a child’s grade level. Math, Reading, Quests, and Money Smarts stay locked to this grade.
+            </p>
+          </div>
+          <div class="grade-control-actions">
+            <select
+              id="editChildGrade"
+              name="editChildGrade"
+              class="input-control grade-select"
+              [ngModel]="editChildGrade()"
+              (ngModelChange)="editChildGrade.set(+$event); gradeUpdateMessage.set(null)"
+            >
+              @for (g of grades; track g.value) {
+                <option [value]="g.value">{{ g.label }}</option>
+              }
+            </select>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="isSavingGrade() || editChildGrade() === activeStudent().gradeLevel"
+            >
+              {{ isSavingGrade() ? 'Saving...' : '💾 Save Grade' }}
+            </button>
+          </div>
+        </form>
+      }
+
+      @if (gradeUpdateMessage()) {
+        <div class="alert alert-success" role="status">
+          <span aria-hidden="true">✅</span>
+          <span>{{ gradeUpdateMessage() }}</span>
+        </div>
+      }
+
+      @if (activeStudent().id > 0) {
+        <div class="reading-mode-bar">
+          <div class="reading-mode-head">
+            <span class="field-label">
+              🎙️ {{ activeStudent().name }}’s Read-Aloud Check Mode
+            </span>
+            <p class="muted">
+              Choose how Professor Owl checks {{ activeStudent().name }}’s reading after they finish a story.
+            </p>
+          </div>
+          <div class="reading-mode-grid" role="radiogroup" aria-label="Read-Aloud Check Mode">
+            @for (opt of readingCheckModeOptions; track opt.value) {
+              <button
+                type="button"
+                role="radio"
+                class="reading-mode-option"
+                [attr.aria-checked]="activeReadingCheckMode() === opt.value"
+                [class.selected]="activeReadingCheckMode() === opt.value"
+                [disabled]="isSavingReadingMode()"
+                (click)="setReadingCheckMode(opt.value)"
+              >
+                <span class="mode-title">{{ opt.emoji }} {{ opt.label }}</span>
+                <small class="mode-desc">{{ opt.description }}</small>
+              </button>
+            }
+          </div>
+          @if (readingModeNotice()) {
+            <div class="alert alert-success" role="status">
+              <span aria-hidden="true">✅</span>
+              <span>{{ readingModeNotice() }}</span>
+            </div>
+          }
+        </div>
+      }
 
       @if (showAddChildForm()) {
         <form class="add-child-form" (ngSubmit)="addChild()">
@@ -877,11 +1015,241 @@
         }
       </article>
 
-      @if (students().length > 1) {
-        <div class="danger-zone">
-          <button type="button" class="btn btn-outline" (click)="removeActiveChild()">
+      <!-- Family Subscription & Stripe Billing Card -->
+      @if (billingStatus(); as sub) {
+        <div class="card billing-bar">
+          <div class="billing-copy">
+            <div class="billing-badges">
+              <span class="badge" [class.badge-green]="sub.status === 'active'" [class.badge-gold]="sub.status === 'trialing'" [class.badge-coral]="sub.status === 'expired' || sub.status === 'past_due' || sub.status === 'canceled'">
+                💳 {{ billingPlanLabel(sub.planTier) }}
+              </span>
+              @if (sub.status === 'trialing') {
+                <span class="badge badge-blue">⏳ {{ sub.trialDaysRemaining }} {{ sub.trialDaysRemaining === 1 ? 'day' : 'days' }} left</span>
+              } @else if (sub.cancelAtPeriodEnd && sub.currentPeriodEnd) {
+                <span class="badge badge-gold">Ends {{ sub.currentPeriodEnd | date: 'mediumDate' }}</span>
+              }
+            </div>
+            <p class="muted">
+              Supports up to <strong>{{ sub.maxChildren }} children</strong> •
+              <a routerLink="/legal/privacy">Children’s Privacy (COPPA)</a> ·
+              <a routerLink="/legal/terms">Terms</a>
+            </p>
+            @if (billingNotice()) {
+              <p class="verify-sent-note">{{ billingNotice() }}</p>
+            }
+          </div>
+
+          <div class="billing-actions">
+            @if (sub.planTier === 'free_trial' || sub.status === 'expired' || sub.status === 'canceled') {
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                [disabled]="isStartingCheckout()"
+                (click)="startUpgrade('annual')"
+              >
+                {{ isStartingCheckout() ? 'Opening Checkout...' : '⭐ Family Pro Annual ($99/yr — Save 36%)' }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                [disabled]="isStartingCheckout()"
+                (click)="startUpgrade('monthly')"
+              >
+                Monthly ($12.99/mo)
+              </button>
+            } @else if (sub.hasStripeCustomer) {
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                [disabled]="isOpeningPortal()"
+                (click)="openBillingPortal()"
+              >
+                {{ isOpeningPortal() ? 'Opening Portal...' : '⚙️ Manage Billing / Cancel' }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Simple 1-Line Parent Progress Email Opt-In -->
+      <div class="card email-optin-line">
+        <label class="email-optin-label">
+          <input
+            type="checkbox"
+            [checked]="emailOptIn()"
+            [disabled]="isSavingEmailOptIn()"
+            (change)="toggleParentEmailOptIn($any($event.target).checked)"
+          />
+          <span>
+            📧 Email me progress updates on how my kids are doing (sent to <strong>{{ parent()?.email }}</strong>)
+          </span>
+        </label>
+
+        <div class="email-optin-right">
+          @if (emailOptIn()) {
+            <select
+              aria-label="Email frequency"
+              class="input-control optin-freq-select"
+              [ngModel]="emailFrequency()"
+              [disabled]="isSavingEmailOptIn()"
+              (ngModelChange)="changeParentEmailFrequency($event)"
+            >
+              <option value="weekly">Weekly</option>
+              <option value="daily">Daily</option>
+            </select>
+          }
+          @if (emailOptIn() && !globalEmailEnabled()) {
+            <span class="badge badge-gold">⏸️ Paused by Admin</span>
+          } @else if (emailOptInNotice()) {
+            <span class="badge badge-green">✅ {{ emailOptInNotice() }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="danger-zone">
+        <button
+          type="button"
+          class="btn btn-outline"
+          [disabled]="isExportingData()"
+          (click)="downloadFamilyData()"
+        >
+          {{ isExportingData() ? 'Preparing Download...' : '📥 Download Family Data (JSON)' }}
+        </button>
+
+        @if (students().length > 1) {
+          <button type="button" class="btn btn-outline" (click)="openRemoveChildModal()">
             🗑️ Remove {{ activeStudent().name }}’s Profile
           </button>
+        }
+
+        <button type="button" class="btn btn-outline danger-text-btn" (click)="openDeleteAccountModal()">
+          ⚠️ Delete Family Account
+        </button>
+      </div>
+
+      @if (showDeleteAccountModal()) {
+        <div class="pin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle">
+          <form class="card pin-modal-card" (ngSubmit)="confirmDeleteAccount()">
+            <span class="badge badge-coral">⚠️ Permanent Account Deletion</span>
+            <h2 id="deleteAccountTitle">Delete Entire Family Account?</h2>
+            <p class="muted">
+              This permanently deletes your parent account and <strong>all child profiles, stars, math sessions, reading logs, and badges</strong>. This cannot be undone.
+            </p>
+
+            @if (deleteAccountError()) {
+              <div class="alert alert-error" role="alert">
+                <span aria-hidden="true">⚠️</span>
+                <span>{{ deleteAccountError() }}</span>
+              </div>
+            }
+
+            <div>
+              <label class="field-label" for="delAccPassword">Account Password</label>
+              <input
+                id="delAccPassword"
+                name="deleteAccountPassword"
+                type="password"
+                autocomplete="current-password"
+                class="input-control"
+                placeholder="Enter your password"
+                [disabled]="isDeletingAccount()"
+                [ngModel]="deleteAccountPassword()"
+                (ngModelChange)="deleteAccountPassword.set($event); deleteAccountError.set(null)"
+                required
+              />
+            </div>
+
+            <div>
+              <label class="field-label" for="delAccPin">4-Digit Parent PIN</label>
+              <input
+                id="delAccPin"
+                name="deleteAccountPin"
+                type="password"
+                inputmode="numeric"
+                maxlength="4"
+                autocomplete="off"
+                class="input-control pin-confirm-input"
+                placeholder="••••"
+                [disabled]="isDeletingAccount()"
+                [ngModel]="deleteAccountPin()"
+                (ngModelChange)="deleteAccountPin.set($event); deleteAccountError.set(null)"
+                required
+              />
+            </div>
+
+            <div class="pin-modal-actions">
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="isDeletingAccount()"
+                (click)="cancelDeleteAccount()"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="btn btn-danger"
+                [disabled]="isDeletingAccount() || !deleteAccountPassword() || deleteAccountPin().trim().length !== 4"
+              >
+                {{ isDeletingAccount() ? 'Deleting...' : '⚠️ Permanently Delete Account' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+
+      @if (showRemoveChildModal()) {
+        <div class="pin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="removeChildTitle">
+          <form class="card pin-modal-card" (ngSubmit)="confirmRemoveActiveChild()">
+            <span class="badge badge-coral">⚠️ Confirm Profile Removal</span>
+            <h2 id="removeChildTitle">Remove {{ activeStudent().name }}’s Profile?</h2>
+            <p class="muted">
+              This permanently deletes <strong>{{ activeStudent().name }}</strong>’s stars, learning streak, math history, reading logs, and badges. Enter your 4-digit Parent PIN to confirm.
+            </p>
+
+            @if (removeConfirmError()) {
+              <div class="alert alert-error" role="alert">
+                <span aria-hidden="true">⚠️</span>
+                <span>{{ removeConfirmError() }}</span>
+              </div>
+            }
+
+            <div>
+              <label class="field-label" for="removeChildPinInput">4-Digit Parent PIN</label>
+              <input
+                id="removeChildPinInput"
+                name="removeConfirmPin"
+                type="password"
+                inputmode="numeric"
+                maxlength="4"
+                autocomplete="off"
+                class="input-control pin-confirm-input"
+                placeholder="••••"
+                [disabled]="isRemovingChild()"
+                [ngModel]="removeConfirmPin()"
+                (ngModelChange)="removeConfirmPin.set($event); removeConfirmError.set(null)"
+                required
+              />
+            </div>
+
+            <div class="pin-modal-actions">
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="isRemovingChild()"
+                (click)="cancelRemoveChild()"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="btn btn-danger"
+                [disabled]="isRemovingChild() || removeConfirmPin().trim().length !== 4"
+              >
+                {{ isRemovingChild() ? 'Removing...' : '🗑️ Confirm & Remove' }}
+              </button>
+            </div>
+          </form>
         </div>
       }
     }
