@@ -57,3 +57,7 @@ A full-stack monorepo for an elementary school (Grades K–6) virtual tutor app 
 | `POST` | `/api/dashboard/sessions/:id/complete` | Complete homework session, award stars & update mastery |
 | `GET` | `/api/dashboard/parent/:studentId` | Parent dashboard KPIs, concept mastery, phonics gaps & activity |
 | `PATCH` | `/api/dashboard/phonics/:gapId` | Update phonics gap status (`active`, `improving`, `mastered`) |
+
+## Production Deployment & Operations
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the live Railway + Cloudflare Pages architecture, redeploy commands, custom API domain (`tutor-api.balalpoulo.com`) DNS instructions, and step-by-step Resend email & Stripe billing setup.
