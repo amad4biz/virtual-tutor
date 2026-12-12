@@ -129,9 +129,9 @@ async function sendVerificationEmail(parent) {
 
   await sendEmail({
     to: [parent.email],
-    subject: '🦉 Verify your Professor Owl parent email',
+    subject: '🦉 Verify your Tutor Balal parent email',
     html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
-      <h2>🦉 Welcome to Professor Owl, ${escapeHtml(parent.name)}!</h2>
+      <h2>🦉 Welcome to Tutor Balal, ${escapeHtml(parent.name)}!</h2>
       <p>Please confirm your parent email address so you can recover your password, receive progress updates, and manage your family’s privacy settings.</p>
       <p style="margin:24px 0;">
         <a href="${escapeHtml(verifyUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
@@ -140,7 +140,7 @@ async function sendVerificationEmail(parent) {
       </p>
       <p style="color:#64748b;font-size:13px;">This link expires in 24 hours. If you didn’t create this account, you can safely ignore this email.</p>
     </div>`,
-    text: `Welcome to Professor Owl, ${parent.name}!\nVerify your parent email address (expires in 24 hours):\n${verifyUrl}`,
+    text: `Welcome to Tutor Balal, ${parent.name}!\nVerify your parent email address (expires in 24 hours):\n${verifyUrl}`,
   });
 
   return verifyUrl;
@@ -475,10 +475,10 @@ router.post('/forgot-password', authFormLimiter, async (req, res, next) => {
 
     const sendRes = await sendEmail({
       to: [parent.email],
-      subject: '🔐 Reset your Professor Owl parent password',
+      subject: '🔐 Reset your Tutor Balal parent password',
       html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
         <h2>🔐 Password Reset Request</h2>
-        <p>Hi ${escapeHtml(parent.name)}, click the button below to choose a new password for your Professor Owl family account:</p>
+        <p>Hi ${escapeHtml(parent.name)}, click the button below to choose a new password for your Tutor Balal family account:</p>
         <p style="margin:24px 0;">
           <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
             Reset My Password
@@ -486,7 +486,7 @@ router.post('/forgot-password', authFormLimiter, async (req, res, next) => {
         </p>
         <p style="color:#64748b;font-size:13px;">This link expires in 30 minutes and can only be used once. If you didn’t request this, ignore this email.</p>
       </div>`,
-      text: `Hi ${parent.name},\nReset your Professor Owl password (expires in 30 minutes):\n${resetUrl}`,
+      text: `Hi ${parent.name},\nReset your Tutor Balal password (expires in 30 minutes):\n${resetUrl}`,
     });
 
     if (process.env.NODE_ENV !== 'production' && sendRes.provider === 'preview') {
@@ -621,7 +621,7 @@ router.get('/verify-email', async (req, res) => {
       .status(200)
       .type('html')
       .send(
-        `<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>✅ Parent Email Verified!</h2><p>Thank you — your Professor Owl parent email is confirmed.</p><p><a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">Open Parent Dashboard →</a></p></body></html>`
+        `<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>✅ Parent Email Verified!</h2><p>Thank you — your Tutor Balal parent email is confirmed.</p><p><a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">Open Parent Dashboard →</a></p></body></html>`
       );
   } catch {
     return res

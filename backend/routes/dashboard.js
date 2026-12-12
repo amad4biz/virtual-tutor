@@ -647,7 +647,7 @@ router.get('/export', requireParentPin, async (req, res, next) => {
       });
     }
 
-    res.setHeader('Content-Disposition', 'attachment; filename="professor-owl-family-data.json"');
+    res.setHeader('Content-Disposition', 'attachment; filename="tutor-balal-family-data.json"');
     return res.json({
       exportedAt: new Date().toISOString(),
       parent: parentRow,

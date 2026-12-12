@@ -6,7 +6,7 @@ export const SHOP_CATALOG = [
     category: 'owl_accessory',
     name: 'Professor Cap',
     emoji: '🎓',
-    description: 'Professor Owl’s classic scholarly graduation cap.',
+    description: 'Tutor Balal’s classic scholarly graduation cap.',
     costStars: 0,
   },
   {
@@ -88,7 +88,7 @@ export const BADGE_CATALOG = [
     badgeKey: 'first_spark',
     title: 'First Spark',
     iconEmoji: '✨',
-    description: 'Earned your first stars with Professor Owl!',
+    description: 'Earned your first stars with Tutor Balal!',
     goalHint: 'Complete any math problem, reading check, or daily quest.',
   },
   {

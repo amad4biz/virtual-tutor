@@ -1,4 +1,4 @@
-# 🦉 Professor Owl — Elementary Virtual Tutor (Grades K–6)
+# 🦉 Tutor Balal — Elementary Virtual Tutor (Grades K–6)
 
 A full-stack monorepo for an elementary school (Grades K–6) virtual tutor app focused on **Math Homework Help** (without spoiling answers!) and **Interactive Reading Coaching**.
 

@@ -212,7 +212,7 @@ function buildFallbackLesson({ mode, studentName, topicTitle, contextText = '', 
         {
           stepNumber: 3,
           heading: 'Tap Any Tricky Word',
-          detail: 'Tap a word anytime on the reading page to hear Professor Owl say and define it.',
+          detail: 'Tap a word anytime on the reading page to hear Tutor Balal say and define it.',
           stepNarration: 'Remember, you can tap any tricky word on the page anytime to hear me say it first. You have got this!',
           visual: { type: 'word_chunks', chunks: ['Read', 'Calm', 'ly!'], label: 'Tap any word to hear it aloud!' },
         },
@@ -230,7 +230,7 @@ function buildFallbackLesson({ mode, studentName, topicTitle, contextText = '', 
         {
           stepNumber: 1,
           heading: 'Stretch the Word Slowly',
-          detail: 'Say the word out loud slowly after Professor Owl so you hear every sound.',
+          detail: 'Say the word out loud slowly after Tutor Balal so you hear every sound.',
           stepNarration: `Hi ${studentName}! First, repeat the word slowly like a turtle so your ears catch every single sound.`,
           visual: { type: 'word_chunks', chunks: ['sh', 'i', 'ne'], label: 'Stretch sounds: sh - i - ne!' },
         },
@@ -447,7 +447,7 @@ export async function generateTeacherMiniLesson({
   };
 
   const systemInstruction = [
-    'You are Professor Owl, a warm elementary classroom teacher.',
+    'You are Tutor Balal, a warm elementary classroom teacher.',
     'Address the child using the exact placeholder {{NAME}} where a name fits.',
     'SPEECH RULES: Write teacherVoiceScript and stepNarration naturally for TTS—spell math symbols as words, no markdown.',
     'VISUAL ACCURACY RULE: Every number, count, coin, fraction, and itemEmoji in visual MUST match heading, detail, stepNarration, and visual.label 1-to-1.',

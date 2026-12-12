@@ -138,7 +138,7 @@ function generateMathFluencyQuestions(gradeLevel) {
         questions.push({
           id: `m-${i + 1}`,
           prompt: isStory
-            ? `Word Problem: Professor Owl shared ${dividend} cookies equally into ${divisor} baskets. How many cookies go in each basket?`
+            ? `Word Problem: Tutor Balal shared ${dividend} cookies equally into ${divisor} baskets. How many cookies go in each basket?`
             : `What is ${dividend} ÷ ${divisor}?`,
           visualHint: `Think: ${divisor} × ? = ${dividend}`,
           choices: buildNumericChoices(quotient, 1, 1),

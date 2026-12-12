@@ -60,7 +60,7 @@ export class VoiceService {
   }
 
   /**
-   * Speaks text using Professor Owl's ElevenLabs voice (/api/tts/speak with server + client caching),
+   * Speaks text using Tutor Balal's ElevenLabs voice (/api/tts/speak with server + client caching),
    * gracefully falling back to Web Speech API if offline or out of ElevenLabs credits.
    */
   speak(text: string, onEnd?: () => void, options?: SpeakOptions): void {

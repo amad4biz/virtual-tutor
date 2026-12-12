@@ -72,7 +72,7 @@ function probeDurationSeconds(filePath) {
 }
 
 /**
- * Call ElevenLabs TTS API (eleven_turbo_v2_5) to synthesize Professor Owl's narration MP3.
+ * Call ElevenLabs TTS API (eleven_turbo_v2_5) to synthesize Tutor Balal's narration MP3.
  */
 async function synthesizeNarration(text, outputMp3Path) {
   if (!ELEVENLABS_API_KEY || ELEVENLABS_API_KEY === 'your_elevenlabs_api_key') {

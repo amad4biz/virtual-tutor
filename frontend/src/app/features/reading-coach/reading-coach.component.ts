@@ -897,7 +897,7 @@ export class ReadingCoachComponent implements OnDestroy {
           this.isEvaluating.set(false);
           this.errorMessage.set(
             err?.error?.error ||
-              'Professor Owl could not check your recording yet. Verify the API server and GEMINI_API_KEY.'
+              'Tutor Balal could not check your recording yet. Verify the API server and GEMINI_API_KEY.'
           );
         },
       });

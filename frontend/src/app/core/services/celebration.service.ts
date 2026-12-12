@@ -67,7 +67,7 @@ export class CelebrationService {
       bigBurst: true,
     });
 
-    // Short 180ms beat so the cheerful fanfare chime rings cleanly before Professor Owl speaks
+    // Short 180ms beat so the cheerful fanfare chime rings cleanly before Tutor Balal speaks
     setTimeout(() => {
       this.voiceService.speak(params.spokenPhrase, undefined, { respectMute: true });
     }, 180);

@@ -1,7 +1,7 @@
 {
   "name": "professor-owl-tutor",
   "version": "1.0.0",
-  "description": "Professor Owl Elementary Virtual Tutor (Grades K-6) - Math Homework Help & Interactive Reading Coaching",
+  "description": "Tutor Balal Elementary Virtual Tutor (Grades K-6) - Math Homework Help & Interactive Reading Coaching",
   "private": true,
   "scripts": {
     "install:all": "npm install && npm --prefix backend install && npm --prefix media-worker install && npm --prefix frontend install",

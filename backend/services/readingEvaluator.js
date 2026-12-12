@@ -190,7 +190,7 @@ export async function evaluateReadingAudio({
   const expectedWords = cleanExpected.split(/\s+/).filter(Boolean);
 
   const systemInstruction = [
-    'You are Professor Owl, a warm K-6 reading specialist.',
+    'You are Tutor Balal, a warm K-6 reading specialist.',
     'Transcribe the child audio accurately and compare against expectedText.',
     'List ONLY words that were mispronounced, skipped, or self_corrected in misreadWords (omit correct words).',
     'Select STRICTLY ONE highest-leverage focusPhonicsRule with 4 short practiceWords.',

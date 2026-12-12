@@ -18,7 +18,7 @@ const router = express.Router();
 
 /**
  * POST /api/tts/speak
- * Synthesizes warm Professor Owl speech via ElevenLabs (eleven_turbo_v2_5) with
+ * Synthesizes warm Tutor Balal speech via ElevenLabs (eleven_turbo_v2_5) with
  * SHA-256 disk caching so repeated words, hints, and stories cost zero extra credits.
  */
 router.post('/speak', async (req, res, next) => {

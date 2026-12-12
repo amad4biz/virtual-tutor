@@ -38,7 +38,7 @@ export function getEmailProviderStatus() {
   }
 
   const fromAddress =
-    process.env.EMAIL_FROM || 'Professor Owl <onboarding@resend.dev>';
+    process.env.EMAIL_FROM || 'Tutor Balal <onboarding@resend.dev>';
 
   const configured =
     (provider === 'resend' && hasResendKey) ||

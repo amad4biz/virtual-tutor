@@ -77,7 +77,7 @@ export class TeacherExplainerService {
           this.isLoading.set(false);
           this.errorMessage.set(
             err?.error?.error ||
-              'Professor Owl could not prepare the mini-lesson right now. Please try again!'
+              'Tutor Balal could not prepare the mini-lesson right now. Please try again!'
           );
         },
       });

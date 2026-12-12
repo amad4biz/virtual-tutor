@@ -142,7 +142,7 @@ export const CURATED_MATH_CONCEPTS = [
     practiceProblems: [
       {
         label: 'Visual Warm-Up',
-        question: 'Professor Owl drew a bright shape with 3 straight sides and 3 pointy corners. Which shape did he draw?',
+        question: 'Tutor Balal drew a bright shape with 3 straight sides and 3 pointy corners. Which shape did he draw?',
         visualModelText: '    /\\\n   /  \\\n  /____\\',
         choices: ['Circle', 'Triangle', 'Square', 'Oval'],
         correctChoice: 'Triangle',
@@ -874,7 +874,7 @@ export const CURATED_MATH_CONCEPTS = [
     practiceProblems: [
       {
         label: 'Visual Warm-Up',
-        question: 'Professor Owl arranged shiny acorns in 4 equal rows with 5 acorns in each row. How many acorns are there in total?',
+        question: 'Tutor Balal arranged shiny acorns in 4 equal rows with 5 acorns in each row. How many acorns are there in total?',
         visualModelText: '🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰',
         choices: ['15', '20', '24', '9'],
         correctChoice: '20',

@@ -3,7 +3,7 @@
     class="lesson-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Professor Owl Illustrated Voice Mini-Lesson"
+    aria-label="Tutor Balal Illustrated Voice Mini-Lesson"
     (click)="onBackdropClick($event)"
   >
     <div class="lesson-modal card">
@@ -16,7 +16,7 @@
           />
         </div>
         <div class="lesson-head-copy">
-          <span class="badge badge-gold">🎓 Professor Owl Illustrated Mini-Lesson</span>
+          <span class="badge badge-gold">🎓 Tutor Balal Illustrated Mini-Lesson</span>
           @if (lesson()) {
             <h2>{{ lesson()!.lessonTitle }}</h2>
           } @else {
@@ -36,7 +36,7 @@
       @if (isLoading()) {
         <div class="loading-stage">
           <div class="loading-owl" aria-hidden="true">🦉🎨</div>
-          <p>Professor Owl is preparing illustrated slides and voice coaching for {{ activeStudent().name }}...</p>
+          <p>Tutor Balal is preparing illustrated slides and voice coaching for {{ activeStudent().name }}...</p>
         </div>
       } @else if (errorMessage()) {
         <div class="alert alert-error" role="alert">
@@ -95,7 +95,7 @@
         <div class="voice-bar">
           <div class="voice-status">
             @if (isLoadingAudio()) {
-              <span class="badge badge-blue">🔊 Warming up Professor Owl’s voice...</span>
+              <span class="badge badge-blue">🔊 Warming up Tutor Balal’s voice...</span>
             } @else if (isSpeaking()) {
               <span class="badge badge-green">
                 <span class="sound-bars" aria-hidden="true"><span></span><span></span><span></span></span>

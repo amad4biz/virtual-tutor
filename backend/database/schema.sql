@@ -1,5 +1,5 @@
 -- ============================================================================
--- Professor Owl Elementary Virtual Tutor (Grades K-6)
+-- Tutor Balal Elementary Virtual Tutor (Grades K-6)
 -- MySQL 8+ Schema & Seed Data (virtual_tutor_db)
 -- ============================================================================
 

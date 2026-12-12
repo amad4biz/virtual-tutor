@@ -195,7 +195,7 @@ export const SPELLING_BANKS = {
     { word: 'balance', sentence: 'Keep both sides of the scale in balance.', hint: 'Soft c before silent e' },
     { word: 'chimney', sentence: 'Smoke drifted up from the brick chimney.', hint: 'Ends with -ey' },
     { word: 'dolphin', sentence: 'A clever dolphin leaped above the waves.', hint: 'ph makes the /f/ sound' },
-    { word: 'feather', sentence: 'Professor Owl smoothed a soft feather.', hint: 'ea makes short e, like weather' },
+    { word: 'feather', sentence: 'Tutor Balal smoothed a soft feather.', hint: 'ea makes short e, like weather' },
     { word: 'revenue', sentence: 'All the sales from a lemonade stand are revenue.', hint: 'Three syllables: rev - e - nue' },
   ],
 

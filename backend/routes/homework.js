@@ -63,7 +63,7 @@ router.post('/analyze', upload.single('image'), async (req, res, next) => {
     });
     if (!quota.allowed) {
       return res.status(429).json({
-        error: `Professor Owl has analyzed ${quota.limit} worksheets for your family today! Try the Practice Library below, or scan more tomorrow.`,
+        error: `Tutor Balal has analyzed ${quota.limit} worksheets for your family today! Try the Practice Library below, or scan more tomorrow.`,
       });
     }
 
@@ -212,7 +212,7 @@ router.post('/practice-concept', async (req, res, next) => {
       grade3_multiplication_arrays: {
         detectedProblemSummary: 'Using equal rows and columns (arrays) to solve multiplication.',
         twinProblem: {
-          question: 'Professor Owl arranged shiny acorns in 4 equal rows with 5 acorns in each row. How many acorns are there in total?',
+          question: 'Tutor Balal arranged shiny acorns in 4 equal rows with 5 acorns in each row. How many acorns are there in total?',
           visualModelText: '🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰\n🌰 🌰 🌰 🌰 🌰',
           choices: ['15', '20', '24', '9'],
           correctChoice: '20',

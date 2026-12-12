@@ -1,7 +1,7 @@
 <div class="app-shell" [class.unauth-shell]="!isAuthenticated()">
   <header class="top-header">
     <div class="header-inner">
-      <a class="brand" [routerLink]="isAuthenticated() ? '/math' : '/'" aria-label="Professor Owl Home">
+      <a class="brand" [routerLink]="isAuthenticated() ? '/math' : '/'" aria-label="Tutor Balal Home">
         <span class="owl-badge" aria-hidden="true">
           <app-owl-mascot
             [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
@@ -9,7 +9,7 @@
           />
         </span>
         <div class="brand-text">
-          <span class="brand-title">Professor Owl</span>
+          <span class="brand-title">Tutor Balal</span>
           <span class="brand-subtitle">Grades K–6 Virtual Tutor</span>
         </div>
       </a>

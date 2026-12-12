@@ -1,6 +1,6 @@
-# Professor Owl — Production Deployment & Operations Guide
+# Tutor Balal — Production Deployment & Operations Guide
 
-Step-by-step runbook for operating, redeploying, and completing optional production integrations (**Custom API Domain**, **Resend Emails**, and **Stripe Billing**) for Professor Owl.
+Step-by-step runbook for operating, redeploying, and completing optional production integrations (**Custom API Domain**, **Resend Emails**, and **Stripe Billing**) for Tutor Balal.
 
 ---
 
@@ -98,7 +98,7 @@ In Railway → `professor-owl-api` → **Variables**, set:
 | :--- | :--- |
 | `EMAIL_PROVIDER` | `resend` |
 | `RESEND_API_KEY` | `re_...` *(your Resend key)* |
-| `EMAIL_FROM` | `Professor Owl <tutor@balalpoulo.com>` *(must match your verified Resend domain)* |
+| `EMAIL_FROM` | `Tutor Balal <tutor@balalpoulo.com>` *(must match your verified Resend domain)* |
 | `ENABLE_EMAIL_SCHEDULER` | `true` |
 
 ### Step 4.4 — Test Live Delivery
@@ -114,7 +114,7 @@ Currently `STRIPE_ENFORCE_PAYWALL` is unset (`false`) so all features are open w
 
 ### Step 5.1 — Create Products & Recurring Prices in Stripe
 1. Open **Stripe Dashboard → Product catalog → Add product** (start in **Test mode** first, then repeat in **Live mode** when ready).
-2. Create **Professor Owl Family Pro** with two recurring prices:
+2. Create **Tutor Balal Family Pro** with two recurring prices:
    - **Monthly:** `$12.99 / month` → copy its Price ID (`price_...`) for `STRIPE_PRICE_MONTHLY`
    - **Annual:** `$99.00 / year` → copy its Price ID (`price_...`) for `STRIPE_PRICE_ANNUAL`
 
@@ -173,12 +173,12 @@ In Railway → `professor-owl-api` → **Variables**, set:
 | `TTS_CACHE_DIR` | `/data/tts-cache` | Stored on persistent Railway Volume |
 | `PUBLIC_VIDEOS_DIR` | `/data/videos` | Stored on persistent Railway Volume |
 | `GEMINI_API_KEY` | *(secret)* | Powers homework analysis, stories, quizzes, reading eval |
-| `ELEVENLABS_API_KEY` | *(secret)* | Powers Professor Owl voice synthesis |
+| `ELEVENLABS_API_KEY` | *(secret)* | Powers Tutor Balal voice synthesis |
 | `ELEVENLABS_VOICE_ID` | `EXAVITQu4vr4xnSDxMaL` | Voice ID |
 | `OWNER_EMAILS` | `jordan.rivera@professorowl.app,amadou4life@gmail.com` | Grants Owner/Admin Console access (`/admin`) |
 | `EMAIL_PROVIDER` | `preview` → `resend` | See Section 4 |
 | `RESEND_API_KEY` | *(secret)* | See Section 4 |
-| `EMAIL_FROM` | `Professor Owl <tutor@balalpoulo.com>` | See Section 4 |
+| `EMAIL_FROM` | `Tutor Balal <tutor@balalpoulo.com>` | See Section 4 |
 | `ENABLE_EMAIL_SCHEDULER` | `true` | Runs parent digest scheduler |
 | `STRIPE_SECRET_KEY` | *(secret)* | See Section 5 |
 | `STRIPE_WEBHOOK_SECRET` | *(secret)* | See Section 5 |

@@ -1,7 +1,7 @@
 {
   "name": "professor-owl-backend",
   "version": "1.0.0",
-  "description": "Express API & Gemini 2.5 Flash tutoring services for Professor Owl Virtual Tutor",
+  "description": "Express API & Gemini 2.5 Flash tutoring services for Tutor Balal Virtual Tutor",
   "type": "module",
   "private": true,
   "scripts": {

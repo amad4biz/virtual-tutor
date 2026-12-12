@@ -334,7 +334,7 @@ export class ParentDashboardComponent implements OnInit {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'professor-owl-family-data.json';
+        link.download = 'tutor-balal-family-data.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },

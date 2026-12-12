@@ -1,7 +1,7 @@
 {
   "name": "professor-owl-media-worker",
   "version": "1.0.0",
-  "description": "BullMQ + ElevenLabs TTS + FFmpeg video stitching worker for Professor Owl explainer videos",
+  "description": "BullMQ + ElevenLabs TTS + FFmpeg video stitching worker for Tutor Balal explainer videos",
   "type": "module",
   "private": true,
   "scripts": {

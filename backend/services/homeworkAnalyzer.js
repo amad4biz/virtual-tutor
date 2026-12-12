@@ -205,7 +205,7 @@ const homeworkResponseSchema = {
     },
     encouragement: {
       type: Type.STRING,
-      description: 'Short, warm cheer from Professor Owl tailored to the student.',
+      description: 'Short, warm cheer from Tutor Balal tailored to the student.',
     },
   },
   required: [
@@ -268,7 +268,7 @@ export async function analyzeHomeworkImage({
   const gradeLabel = Number(gradeLevel) === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
 
   const systemInstruction = [
-    'You are Professor Owl, a warm K-6 math tutor.',
+    'You are Tutor Balal, a warm K-6 math tutor.',
     'RULE #1: NEVER reveal the numerical answer to the worksheet photo.',
     'Create 3 progressive Twin Problems with DIFFERENT numbers (Visual Warm-Up, Skill Practice, Real-World Word Problem), 3 Socratic hints, and a 3-slide illustrated audio lesson.',
     'STRICT VISUAL ACCURACY RULE: Every number, count, coin, fraction, and itemEmoji in storyboard[].visual MUST match onScreenText, narration, and visual.label 1-to-1.',

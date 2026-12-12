@@ -550,7 +550,7 @@ const GENERATORS = {
     return [
       {
         label: 'Visual Warm-Up',
-        question: `Professor Owl arranged ${it.plural} in ${r1} equal rows with ${c1} in each row. How many ${it.plural} in total?`,
+        question: `Tutor Balal arranged ${it.plural} in ${r1} equal rows with ${c1} in each row. How many ${it.plural} in total?`,
         visualModelText: gridAscii,
         ...uniqueNumChoices(r1 * c1, { min: 4, step: c1 <= 4 ? 2 : 3 }),
         celebrationExplanation: `Spot on! ${r1} rows × ${c1} = ${r1 * c1} ${it.plural}!`,

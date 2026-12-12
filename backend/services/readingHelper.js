@@ -293,7 +293,7 @@ export async function defineWordForChild({
         contents: `Define "${cleanWord}" for a ${gradeLabel} student. Context: "${String(contextSentence || '').slice(0, 180)}".`,
         config: {
           systemInstruction:
-            'You are Professor Owl, a K-6 reading tutor. Give a short, kid-friendly 1-sentence definition.',
+            'You are Tutor Balal, a K-6 reading tutor. Give a short, kid-friendly 1-sentence definition.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -409,7 +409,7 @@ export async function generateComprehensionQuiz({
         contents: `Create 2 ${fresh ? 'brand-new different-angle' : 'fun'} reading comprehension MCQs for a ${gradeLabel} student based ONLY on "${passageTitle}":\n"""\n${passageText.slice(0, 900)}\n"""`,
         config: {
           systemInstruction:
-            'You are Professor Owl, a K-6 reading teacher. Write 2 short MCQs with 4 clear choices each.',
+            'You are Tutor Balal, a K-6 reading teacher. Write 2 short MCQs with 4 clear choices each.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -538,7 +538,7 @@ Length: ${lengthGuide}. ${phonicsNote}
 Include 2 MCQs (4 choices each) grounded in the story.`,
     config: {
       systemInstruction:
-        'You are Professor Owl, a K-6 children’s author. Write warm, 100% kid-safe stories calibrated strictly to the requested grade.',
+        'You are Tutor Balal, a K-6 children’s author. Write warm, 100% kid-safe stories calibrated strictly to the requested grade.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,

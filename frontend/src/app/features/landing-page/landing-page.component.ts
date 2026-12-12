@@ -17,13 +17,13 @@ export class LandingPageComponent {
       emoji: '🧮',
       badge: 'Math Without Spoilers',
       title: 'Snap Homework → Twin Problems & Visual Slides',
-      desc: 'Snap any K–6 worksheet photo. Professor Owl never spoils the homework answer — instead it teaches the concept with illustrated audio slides, Socratic hints, and 3 Twin Problems.',
+      desc: 'Snap any K–6 worksheet photo. Tutor Balal never spoils the homework answer — instead it teaches the concept with illustrated audio slides, Socratic hints, and 3 Twin Problems.',
     },
     {
       emoji: '📖',
       badge: 'Hands-Free Read-Aloud',
       title: 'Live Reading Coach & Phonics Spotlight',
-      desc: 'Kids read grade-matched stories or scan real book pages. Professor Owl checks accuracy, WPM, highlights tricky words, and coaches 1 age-appropriate phonics rule at a time.',
+      desc: 'Kids read grade-matched stories or scan real book pages. Tutor Balal checks accuracy, WPM, highlights tricky words, and coaches 1 age-appropriate phonics rule at a time.',
     },
     {
       emoji: '⚡',
@@ -41,15 +41,15 @@ export class LandingPageComponent {
 
   readonly faqs = [
     {
-      q: 'Will Professor Owl just give my child the homework answer?',
-      a: 'Never! Professor Owl uses Socratic hints and Twin Problems with different numbers so your child actually learns how to solve their worksheet independently.',
+      q: 'Will Tutor Balal just give my child the homework answer?',
+      a: 'Never! Tutor Balal uses Socratic hints and Twin Problems with different numbers so your child actually learns how to solve their worksheet independently.',
     },
     {
       q: 'Can my child switch themselves down to Kindergarten to earn easy stars?',
       a: 'No — every child’s grade level is parent-locked across Math, Reading, Quests, and Money Smarts. Only a parent with the 4-digit PIN can change a child’s grade.',
     },
     {
-      q: 'Is Professor Owl safe and private for kids under 13?',
+      q: 'Is Tutor Balal safe and private for kids under 13?',
       a: 'Yes. There are zero ads, zero chat rooms, and zero behavioral trackers. Worksheet photos and read-aloud clips are processed transiently and deleted immediately. Parents can export or delete all family data anytime.',
     },
     {

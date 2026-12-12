@@ -167,7 +167,7 @@ router.post('/generate-story', requireAuth, async (req, res, next) => {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const topic = String(req.body.topic || 'Adventure').trim().slice(0, 60);
 
-    // Pull 1 active phonics gap so Professor Owl weaves practice words into the new story!
+    // Pull 1 active phonics gap so Tutor Balal weaves practice words into the new story!
     const [gaps] = await pool.query(
       `SELECT phonics_rule FROM student_phonics_gaps
        WHERE student_id = ? AND status IN ('active', 'improving')

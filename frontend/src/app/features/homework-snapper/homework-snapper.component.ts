@@ -116,7 +116,7 @@ export class HomeworkSnapperComponent {
           this.isAnalyzing.set(false);
           this.errorMessage.set(
             err?.error?.error ||
-              'Professor Owl could not analyze that photo yet. Check your API server and GEMINI_API_KEY.'
+              'Tutor Balal could not analyze that photo yet. Check your API server and GEMINI_API_KEY.'
           );
         },
       });

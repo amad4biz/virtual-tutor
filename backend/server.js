@@ -117,7 +117,7 @@ app.get('/api/dashboard/email-unsubscribe', async (req, res) => {
       .status(400)
       .type('html')
       .send(
-        '<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>🦉 Invalid or Expired Link</h2><p>Please sign in to your Professor Owl Parent Dashboard to update your email settings.</p></body></html>'
+        '<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>🦉 Invalid or Expired Link</h2><p>Please sign in to your Tutor Balal Parent Dashboard to update your email settings.</p></body></html>'
       );
   }
   try {
@@ -130,7 +130,7 @@ app.get('/api/dashboard/email-unsubscribe', async (req, res) => {
       .status(200)
       .type('html')
       .send(
-        '<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>✅ Unsubscribed from Progress Emails</h2><p>Automatic Professor Owl email updates have been turned off. You can re-enable them anytime in your Parent Dashboard.</p></body></html>'
+        '<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>✅ Unsubscribed from Progress Emails</h2><p>Automatic Tutor Balal email updates have been turned off. You can re-enable them anytime in your Parent Dashboard.</p></body></html>'
       );
   } catch {
     return res
@@ -188,12 +188,12 @@ app.use((err, _req, res, _next) => {
   const status = err.statusCode || (err.name === 'MulterError' ? 400 : 500);
   console.error(`[API Error ${status}]`, err.message);
   res.status(status).json({
-    error: err.message || 'Something went wrong on the Professor Owl server.',
+    error: err.message || 'Something went wrong on the Tutor Balal server.',
   });
 });
 
 app.listen(PORT, () => {
-  console.log(`🦉 Professor Owl API running at http://localhost:${PORT}`);
+  console.log(`🦉 Tutor Balal API running at http://localhost:${PORT}`);
   console.log(`🎬 Serving explainer videos from ${videosDir}`);
   startEmailScheduler();
 });

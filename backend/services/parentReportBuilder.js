@@ -460,7 +460,7 @@ export function renderParentProgressEmail(
           ? `${childNames[0]} & ${childNames[1]}`
           : `${childNames[0]} + ${childNames.length - 1} more`;
 
-  const subject = `🦉 Professor Owl ${report.periodLabel} Update: ${namesSummary}`;
+  const subject = `🦉 Tutor Balal ${report.periodLabel} Update: ${namesSummary}`;
 
   const childBlocksHtml = report.children
     .map((child) => {
@@ -680,7 +680,7 @@ export function renderParentProgressEmail(
   <div style="max-width:640px;margin:0 auto;padding:24px 14px;">
     <div style="background:linear-gradient(135deg,#1d4ed8,#0f766e);border-radius:18px;padding:22px 24px;color:#ffffff;margin-bottom:18px;">
       <div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">
-        🦉 Professor Owl • ${escapeHtml(report.periodLabel)} Family Progress Digest
+        🦉 Tutor Balal • ${escapeHtml(report.periodLabel)} Family Progress Digest
       </div>
       <h1 style="margin:6px 0 4px;font-size:22px;line-height:1.25;">
         Hi ${escapeHtml(report.parent.name)}! Here’s how ${escapeHtml(namesSummary)} did.
@@ -694,7 +694,7 @@ export function renderParentProgressEmail(
     ${ctaHtml}
 
     <div style="text-align:center;padding:12px 8px;color:#64748b;font-size:12px;">
-      <p style="margin:0;">Sent by Professor Owl Virtual Tutor • 100% factual summary from your family’s practice log.</p>
+      <p style="margin:0;">Sent by Tutor Balal Virtual Tutor • 100% factual summary from your family’s practice log.</p>
       ${unsubHtml}
     </div>
   </div>
@@ -703,7 +703,7 @@ export function renderParentProgressEmail(
 
   // Plain-text fallback
   const textLines = [
-    `Professor Owl ${report.periodLabel} Progress Update`,
+    `Tutor Balal ${report.periodLabel} Progress Update`,
     `Hi ${report.parent.name},`,
     `Here is a summary of the last ${report.periodDays} ${report.periodDays === 1 ? 'day' : 'days'}:`,
     '',

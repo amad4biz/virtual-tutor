@@ -8,14 +8,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/landing-page/landing-page.component').then((m) => m.LandingPageComponent),
     canActivate: [landingGuard],
-    title: 'Professor Owl — K–6 Math & Reading Virtual Tutor',
+    title: 'Tutor Balal — K–6 Math & Reading Virtual Tutor',
   },
   {
     path: 'auth',
     loadComponent: () =>
       import('./features/auth-page/auth-page.component').then((m) => m.AuthPageComponent),
     canActivate: [guestGuard],
-    title: 'Parent Sign In — Professor Owl',
+    title: 'Parent Sign In — Tutor Balal',
   },
   {
     path: 'profiles',
@@ -24,7 +24,7 @@ export const routes: Routes = [
         (m) => m.ProfilePickerComponent
       ),
     canActivate: [authGuard],
-    title: 'Who’s Learning Today? — Professor Owl',
+    title: 'Who’s Learning Today? — Tutor Balal',
   },
   {
     path: 'math',
@@ -33,7 +33,7 @@ export const routes: Routes = [
         (m) => m.HomeworkSnapperComponent
       ),
     canActivate: [authGuard],
-    title: 'Math Helper — Professor Owl',
+    title: 'Math Helper — Tutor Balal',
   },
   {
     path: 'math/session',
@@ -42,7 +42,7 @@ export const routes: Routes = [
         (m) => m.TutorSessionComponent
       ),
     canActivate: [authGuard],
-    title: 'Tutor Session — Professor Owl',
+    title: 'Tutor Session — Tutor Balal',
   },
   {
     path: 'reading',
@@ -51,28 +51,28 @@ export const routes: Routes = [
         (m) => m.ReadingCoachComponent
       ),
     canActivate: [authGuard],
-    title: 'Reading Coach — Professor Owl',
+    title: 'Reading Coach — Tutor Balal',
   },
   {
     path: 'quests',
     loadComponent: () =>
       import('./features/daily-quests/daily-quests.component').then((m) => m.DailyQuestsComponent),
     canActivate: [authGuard],
-    title: 'Daily Quests — Professor Owl',
+    title: 'Daily Quests — Tutor Balal',
   },
   {
     path: 'finance',
     loadComponent: () =>
       import('./features/finance-hub/finance-hub.component').then((m) => m.FinanceHubComponent),
     canActivate: [authGuard],
-    title: 'Money Smarts — Professor Owl',
+    title: 'Money Smarts — Tutor Balal',
   },
   {
     path: 'rewards',
     loadComponent: () =>
       import('./features/rewards-hub/rewards-hub.component').then((m) => m.RewardsHubComponent),
     canActivate: [authGuard],
-    title: 'Star Shop & Badges — Professor Owl',
+    title: 'Star Shop & Badges — Tutor Balal',
   },
   {
     path: 'parents',
@@ -81,7 +81,7 @@ export const routes: Routes = [
         (m) => m.ParentDashboardComponent
       ),
     canActivate: [authGuard],
-    title: 'Parent Dashboard — Professor Owl',
+    title: 'Parent Dashboard — Tutor Balal',
   },
   {
     path: 'admin',
@@ -90,21 +90,21 @@ export const routes: Routes = [
         (m) => m.AdminConsoleComponent
       ),
     canActivate: [authGuard, adminGuard],
-    title: 'Owner & Admin Console — Professor Owl',
+    title: 'Owner & Admin Console — Tutor Balal',
   },
   {
     path: 'legal/privacy',
     loadComponent: () =>
       import('./features/legal-page/legal-page.component').then((m) => m.LegalPageComponent),
     data: { doc: 'privacy' },
-    title: 'Children’s Privacy Policy (COPPA) — Professor Owl',
+    title: 'Children’s Privacy Policy (COPPA) — Tutor Balal',
   },
   {
     path: 'legal/terms',
     loadComponent: () =>
       import('./features/legal-page/legal-page.component').then((m) => m.LegalPageComponent),
     data: { doc: 'terms' },
-    title: 'Terms of Service — Professor Owl',
+    title: 'Terms of Service — Tutor Balal',
   },
   { path: '**', redirectTo: '' },
 ];

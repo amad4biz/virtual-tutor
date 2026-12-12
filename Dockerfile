@@ -1,5 +1,5 @@
 # ==============================================================================
-# Professor Owl Virtual Tutor — Backend API Dockerfile (Railway)
+# Tutor Balal Virtual Tutor — Backend API Dockerfile (Railway)
 # Frontend Angular 19 SPA is hosted separately on Cloudflare Pages.
 # ==============================================================================
 
