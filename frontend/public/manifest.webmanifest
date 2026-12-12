@@ -1,22 +1,33 @@
 {
+  "id": "/",
   "name": "Tutor Balal — K–6 Virtual Tutor",
   "short_name": "Tutor Balal",
   "description": "COPPA-safe Grades K–6 math homework helper, hands-free read-aloud coach, spelling bee, and personal finance tutor.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#f8fafc",
   "theme_color": "#1D4ED8",
+  "categories": ["education", "kids"],
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/favicon-32x32.png",
@@ -27,6 +38,29 @@
       "src": "/favicon.ico",
       "sizes": "48x48 32x32 16x16",
       "type": "image/x-icon"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Math Helper",
+      "short_name": "Math",
+      "description": "Step-by-step K–6 math homework help",
+      "url": "/math",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Reading Coach",
+      "short_name": "Reading",
+      "description": "Hands-free read-aloud phonics practice",
+      "url": "/reading",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Parent Dashboard",
+      "short_name": "Parents",
+      "description": "Family progress, learner profiles, and settings",
+      "url": "/parents",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

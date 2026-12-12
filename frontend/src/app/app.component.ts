@@ -8,6 +8,7 @@ import { ChallengesService } from './core/services/challenges.service';
 import { DashboardService } from './core/services/dashboard.service';
 import { HomeworkUploadService } from './core/services/homework-upload.service';
 import { PlatformConfigService } from './core/services/platform-config.service';
+import { PwaService } from './core/services/pwa.service';
 import { TeacherExplainerService } from './core/services/teacher-explainer.service';
 import { VoiceService } from './core/services/voice.service';
 import { CelebrationOverlayComponent } from './shared/celebration-overlay/celebration-overlay.component';
@@ -34,6 +35,7 @@ export class AppComponent implements OnInit {
   readonly dashboardService = inject(DashboardService);
   readonly voiceService = inject(VoiceService);
   readonly platformConfig = inject(PlatformConfigService);
+  readonly pwaService = inject(PwaService);
   private readonly router = inject(Router);
   private readonly challengesService = inject(ChallengesService);
   private readonly homeworkService = inject(HomeworkUploadService);

@@ -8,8 +8,8 @@ Step-by-step runbook for operating, redeploying, and completing optional product
 
 | Layer | Provider | Live URL / Resource |
 | :--- | :--- | :--- |
-| **Frontend (Angular 19 SPA)** | Cloudflare Pages (`professor-owl`) | `https://tutor.balalpoulo.com` (`https://professor-owl.pages.dev`) |
-| **Backend API (Node 20 / Express)** | Railway (`professor-owl` / `production`) | `https://professor-owl-api-production.up.railway.app` (custom domain pending DNS: `https://tutor-api.balalpoulo.com`) |
+| **Frontend (Angular 19 PWA)** | Cloudflare Pages (`professor-owl`) | `https://tutor.balalpoulo.com` (`https://professor-owl.pages.dev`) |
+| **Backend API (Node 20 / Express)** | Railway (`professor-owl` / `production`) | `https://tutor-api.balalpoulo.com` *(active custom domain)* |
 | **Database (MySQL 9)** | Railway (`MySQL` service) | Private network `mysql.railway.internal:3306`, DB `railway` (TLS enabled) |
 | **Persistent Storage** | Railway Volume (`professor-owl-data`) | 5 GB mounted at `/data` (`TTS_CACHE_DIR=/data/tts-cache`, `PUBLIC_VIDEOS_DIR=/data/videos`) |
 
@@ -30,7 +30,7 @@ railway up --project bbd6c983-59e9-4f07-b6fb-dcebf63def9f --environment producti
 ```
 Verify health after rollout:
 ```powershell
-curl.exe -sS https://professor-owl-api-production.up.railway.app/api/health
+curl.exe -sS https://tutor-api.balalpoulo.com/api/health
 ```
 Expected: `{"status":"ok","service":"professor-owl-backend","dbConnected":true,"geminiConfigured":true,...}`
 
@@ -47,11 +47,9 @@ curl.exe -sSI https://tutor.balalpoulo.com/rewards
 
 ---
 
-## 3. Step-by-Step: Activate Custom API Subdomain (`tutor-api.balalpoulo.com`)
+## 3. Custom API Subdomain (`tutor-api.balalpoulo.com`) — Active ✅
 
-The custom domain `tutor-api.balalpoulo.com` is already attached to `professor-owl-api` in Railway and waiting for DNS verification.
-
-### Step 3.1 — Add 2 DNS Records in your `balalpoulo.com` DNS Panel (`ns1.da.hostns.io` / `ns2.da.hostns.io`)
+The custom domain `tutor-api.balalpoulo.com` is verified, SSL-active, and wired into both Railway (`API_PUBLIC_URL`) and the frontend (`environment.prod.ts`). Keep these DNS records intact in your `balalpoulo.com` DNS panel (`ns1.da.hostns.io` / `ns2.da.hostns.io`):
 | Type | Name / Host | Target / Value | TTL |
 | :--- | :--- | :--- | :--- |
 | `CNAME` | `tutor-api` | `j7g1gphr.up.railway.app.` | `3600` |
@@ -168,14 +166,14 @@ In Railway → `professor-owl-api` → **Variables**, set:
 | `DB_SSL` | `true` | Required for MySQL 9 TLS handshake |
 | `DB_SSL_REJECT_UNAUTHORIZED` | `false` | Accepts Railway MySQL's self-signed CA |
 | `APP_PUBLIC_URL` | `https://tutor.balalpoulo.com` | Used in email & Stripe return links |
-| `API_PUBLIC_URL` | `https://professor-owl-api-production.up.railway.app` | Update to `https://tutor-api.balalpoulo.com` after Step 3 |
+| `API_PUBLIC_URL` | `https://tutor-api.balalpoulo.com` | Active custom API domain |
 | `CORS_ORIGIN` | `https://tutor.balalpoulo.com,https://professor-owl.pages.dev,http://localhost:4200,capacitor://localhost,http://localhost,https://localhost` | Comma-separated allowed origins |
 | `TTS_CACHE_DIR` | `/data/tts-cache` | Stored on persistent Railway Volume |
 | `PUBLIC_VIDEOS_DIR` | `/data/videos` | Stored on persistent Railway Volume |
 | `GEMINI_API_KEY` | *(secret)* | Powers homework analysis, stories, quizzes, reading eval |
 | `ELEVENLABS_API_KEY` | *(secret)* | Powers Tutor Balal voice synthesis |
 | `ELEVENLABS_VOICE_ID` | `EXAVITQu4vr4xnSDxMaL` | Voice ID |
-| `OWNER_EMAILS` | `jordan.rivera@professorowl.app,amadou4life@gmail.com` | Grants Owner/Admin Console access (`/admin`) |
+| `OWNER_EMAILS` | `amadou4life@gmail.com` | Grants Owner/Admin Console access (`/admin`) |
 | `EMAIL_PROVIDER` | `preview` → `resend` | See Section 4 |
 | `RESEND_API_KEY` | *(secret)* | See Section 4 |
 | `EMAIL_FROM` | `Tutor Balal <tutor@balalpoulo.com>` | See Section 4 |

@@ -124,6 +124,76 @@
   <app-celebration-overlay />
   <app-teacher-mini-lesson />
 
+  @if (pwaService.isOffline()) {
+    <div class="pwa-banner-wrap" role="status" aria-live="polite">
+      <div class="pwa-banner pwa-banner-offline">
+        <div class="pwa-banner-text">
+          <span aria-hidden="true">📡</span>
+          <span>You’re offline — some interactive AI lessons need an internet connection.</span>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (pwaService.showUpdateBanner()) {
+    <div class="pwa-banner-wrap" role="status" aria-live="polite">
+      <div class="pwa-banner pwa-banner-update">
+        <div class="pwa-banner-text">
+          <span aria-hidden="true">✨</span>
+          <span>A new version of Tutor Balal is ready!</span>
+        </div>
+        <div class="pwa-banner-actions">
+          <button type="button" class="pwa-btn-primary" (click)="pwaService.applyUpdate()">
+            Refresh Now
+          </button>
+          <button
+            type="button"
+            class="pwa-btn-dismiss"
+            aria-label="Dismiss update notice"
+            (click)="pwaService.dismissUpdateBanner()"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (pwaService.showInstallBanner()) {
+    <div class="pwa-banner-wrap" role="region" aria-label="Install Tutor Balal App">
+      <div class="pwa-banner pwa-banner-install">
+        <div class="pwa-banner-text">
+          <span aria-hidden="true">📲</span>
+          @if (pwaService.canPromptNativeInstall()) {
+            <span><strong>Install Tutor Balal</strong> for full-screen, app-like learning on your device.</span>
+          } @else {
+            <span><strong>Add Tutor Balal to Home Screen:</strong> tap <strong>Share</strong> then <strong>Add to Home Screen</strong>.</span>
+          }
+        </div>
+        <div class="pwa-banner-actions">
+          @if (pwaService.canPromptNativeInstall()) {
+            <button
+              type="button"
+              class="pwa-btn-primary"
+              [disabled]="pwaService.installing()"
+              (click)="pwaService.promptInstall()"
+            >
+              {{ pwaService.installing() ? 'Installing…' : 'Install App' }}
+            </button>
+          }
+          <button
+            type="button"
+            class="pwa-btn-dismiss"
+            aria-label="Dismiss install banner"
+            (click)="pwaService.dismissInstallBanner()"
+          >
+            Not now
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
   @if (isAuthenticated() && apiOfflineNotice()) {
     <div class="offline-banner">
       <div class="main-container">
