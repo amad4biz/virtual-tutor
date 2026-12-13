@@ -13,6 +13,8 @@ import {
 import { FormsModule } from '@angular/forms';
 import {
   ArabicLetterItem,
+  ArabicReadingLevel,
+  ArabicReadingWord,
   DailyDuaItem,
   HifzAyahItem,
   HifzEvaluationResult,
@@ -24,7 +26,7 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { IslamicService } from '../../core/services/islamic.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 
-export type IslamicTab = 'hifz' | 'alphabet' | 'lessons' | 'duas';
+export type IslamicTab = 'hifz' | 'alphabet' | 'qaida' | 'lessons' | 'duas';
 export type RecallStage = 'read' | 'peek' | 'heart';
 
 interface AlphabetQuizRound {
@@ -76,12 +78,27 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   // Local-only in-browser recording ("Record & Compare") + optional AI Recitation Check
   readonly isRecordingSelf = signal<boolean>(false);
-  readonly recordingMode = signal<'self' | 'ai'>('self');
+  readonly recordingMode = signal<'self' | 'ai' | 'qaida'>('self');
   readonly selfRecordingUrl = signal<string | null>(null);
   readonly isCheckingRecitation = signal<boolean>(false);
   readonly hifzEvaluation = signal<HifzEvaluationResult | null>(null);
   readonly micError = signal<string | null>(null);
   readonly isSpeakingArabic = signal<boolean>(false);
+
+  // ---- Arabic Blending & Reading (Qaida) Studio state ----
+  readonly selectedQaidaLevelId = signal<string>('qaida-1-joining');
+  readonly selectedQaidaWordIndex = signal<number>(0);
+  readonly qaidaWordBlended = signal<boolean>(true);
+  readonly qaidaActivePieceIndex = signal<number>(-1);
+  readonly isBlendingSequence = signal<boolean>(false);
+  readonly inQaidaQuiz = signal<boolean>(false);
+  readonly qaidaQuestionIndex = signal<number>(0);
+  readonly qaidaSelectedChoice = signal<string | null>(null);
+  readonly qaidaCorrectCount = signal<number>(0);
+  readonly isSavingQaida = signal<boolean>(false);
+  readonly qaidaEvaluation = signal<HifzEvaluationResult | null>(null);
+  readonly isCheckingQaidaWord = signal<boolean>(false);
+  readonly qaidaMicError = signal<string | null>(null);
 
   // ---- Arabic Alphabet Studio state ----
   readonly selectedLetterId = signal<string>('alif');
@@ -117,6 +134,31 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly assignedLessonSlug = computed<string | null>(
     () => this.parentAssignment()?.assignedLessonSlug ?? null
   );
+  readonly assignedQaidaId = computed<string | null>(
+    () => this.parentAssignment()?.assignedQaidaId ?? null
+  );
+  readonly visibleQaidaLevels = computed<ArabicReadingLevel[]>(() => {
+    const list = this.overview()?.qaida || [];
+    const assigned = this.assignedQaidaId();
+    if (!assigned) return list;
+    const match = list.filter((l) => l.id === assigned);
+    return match.length > 0 ? match : list;
+  });
+  readonly activeQaidaLevel = computed<ArabicReadingLevel | null>(() => {
+    const list = this.visibleQaidaLevels();
+    if (list.length === 0) return null;
+    const assigned = this.assignedQaidaId();
+    if (assigned) {
+      return list.find((l) => l.id === assigned) || list[0];
+    }
+    return list.find((l) => l.id === this.selectedQaidaLevelId()) || list[0];
+  });
+  readonly activeQaidaWord = computed<ArabicReadingWord | null>(() => {
+    const level = this.activeQaidaLevel();
+    if (!level || level.words.length === 0) return null;
+    const idx = Math.max(0, Math.min(level.words.length - 1, this.selectedQaidaWordIndex()));
+    return level.words[idx] || level.words[0];
+  });
   readonly assignedSurahSummary = computed(() => {
     const num = this.assignedSurahNumber();
     if (!num) return null;
@@ -167,6 +209,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   private audioEl: HTMLAudioElement | null = null;
   private arabicAudioEl: HTMLAudioElement | null = null;
   private readonly arabicAudioCache = new Map<string, string>();
+  private blendSequenceToken = 0;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private recordedChunks: Blob[] = [];
@@ -192,6 +235,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.blendSequenceToken++;
     this.stopAudioPlayback();
     this.stopArabicAudio();
     this.stopSelfRecording();
@@ -214,6 +258,16 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
         this.overview.set(data);
         const firstNew = data.hifz.mission.todaysNewAyat[0];
         this.selectedAyahNumber.set(firstNew ? firstNew.number : 1);
+        const assignedQaida = data.assignment?.assignedQaidaId;
+        if (assignedQaida) {
+          this.selectedQaidaLevelId.set(assignedQaida);
+        } else if (data.qaida && data.qaida.length > 0) {
+          const currentExists = data.qaida.some((q) => q.id === this.selectedQaidaLevelId());
+          if (!currentExists) {
+            const firstUnmastered = data.qaida.find((q) => !q.mastered) || data.qaida[0];
+            this.selectedQaidaLevelId.set(firstUnmastered.id);
+          }
+        }
         this.resetRecallForAyah();
       },
       error: (err) => {
@@ -226,7 +280,11 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   }
 
   setTab(tab: IslamicTab): void {
+    this.blendSequenceToken++;
+    this.isBlendingSequence.set(false);
+    this.qaidaActivePieceIndex.set(-1);
     this.stopAudioPlayback();
+    this.stopArabicAudio();
     this.activeTab.set(tab);
     this.noticeMessage.set(null);
     if (tab === 'alphabet') {
@@ -316,6 +374,34 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     if (!lesson) return;
     this.setTab('lessons');
     this.openLesson(lesson);
+  }
+
+  openAssignedQaida(): void {
+    const qaidaId = this.parentAssignment()?.assignedQaidaId;
+    if (!qaidaId) return;
+    this.setTab('qaida');
+    this.selectQaidaLevel(qaidaId);
+  }
+
+  teachQaidaLevel(): void {
+    const level = this.activeQaidaLevel();
+    const student = this.activeStudent();
+    if (!level || !student?.id) return;
+    this.stopArabicAudio();
+    const sampleWords = level.words
+      .slice(0, 4)
+      .map(
+        (w) =>
+          `${w.pieces.map((p) => p.arabic).join(' + ')} = ${w.arabic} (${w.transliteration}, "${w.meaning}")`
+      )
+      .join('\n');
+    this.teacherExplainer.openLesson({
+      studentId: student.id,
+      mode: 'arabic_reading',
+      topicTitle: `${level.badge}: ${level.title}`,
+      contextText: `Rule: ${level.ruleTitle}\n${level.ruleSummary}\nTip: ${level.tip}\nWords:\n${sampleWords}`,
+      gradeLevel: student.gradeLevel,
+    });
   }
 
   // =========================================================================
@@ -567,22 +653,28 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.currentRepeat.set(0);
   }
 
-  // Browser mic recording: 'self' stays 100% local, 'ai' sends transient clip to Gemini for word-by-word feedback
-  async toggleSelfRecording(mode: 'self' | 'ai' = 'self'): Promise<void> {
+  // Browser mic recording: 'self' stays 100% local, 'ai' checks Hifz ayat, 'qaida' checks joined Arabic word
+  async toggleSelfRecording(mode: 'self' | 'ai' | 'qaida' = 'self'): Promise<void> {
     this.micError.set(null);
+    this.qaidaMicError.set(null);
     if (this.isRecordingSelf()) {
       this.stopSelfRecording();
       return;
     }
     this.stopAudioPlayback();
+    this.stopArabicAudio();
     this.clearSelfRecordingUrl();
     if (mode === 'ai') {
       this.hifzEvaluation.set(null);
+    } else if (mode === 'qaida') {
+      this.qaidaEvaluation.set(null);
     }
     this.recordingMode.set(mode);
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      this.micError.set('Microphone recording is not supported in this browser.');
+      const msg = 'Microphone recording is not supported in this browser.';
+      if (mode === 'qaida') this.qaidaMicError.set(msg);
+      else this.micError.set(msg);
       return;
     }
 
@@ -601,15 +693,53 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
         this.isRecordingSelf.set(false);
         if (this.recordingMode() === 'ai') {
           this.submitAiRecitationCheck(blob);
+        } else if (this.recordingMode() === 'qaida') {
+          this.submitQaidaWordCheck(blob);
         }
       };
       this.mediaRecorder = recorder;
       recorder.start();
       this.isRecordingSelf.set(true);
     } catch {
-      this.micError.set('Please allow microphone access to record your recitation.');
+      const msg = 'Please allow microphone access to record your reading.';
+      if (mode === 'qaida') this.qaidaMicError.set(msg);
+      else this.micError.set(msg);
       this.isRecordingSelf.set(false);
     }
+  }
+
+  private submitQaidaWordCheck(audioBlob: Blob): void {
+    const level = this.activeQaidaLevel();
+    const word = this.activeQaidaWord();
+    const studentId = this.activeStudent().id;
+    if (!level || !word || !studentId) return;
+
+    this.isCheckingQaidaWord.set(true);
+    this.qaidaMicError.set(null);
+    this.islamicService
+      .evaluateQaidaWord({
+        studentId,
+        levelId: level.id,
+        wordId: word.id,
+        audioBlob,
+      })
+      .subscribe({
+        next: (result) => {
+          this.isCheckingQaidaWord.set(false);
+          this.qaidaEvaluation.set(result);
+          if (result.passed) {
+            this.celebrationService.celebrateQuickWin(
+              `MashaAllah, ${this.activeStudent().name}! Great reading of "${word.arabic}" (${result.accuracyPct}% match)!`
+            );
+          }
+        },
+        error: (err) => {
+          this.isCheckingQaidaWord.set(false);
+          this.qaidaMicError.set(
+            err?.error?.error || 'Could not check your reading right now. Tap Hear Word and try again!'
+          );
+        },
+      });
   }
 
   private submitAiRecitationCheck(audioBlob: Blob): void {
@@ -987,6 +1117,236 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     } else {
       this.quizStreak.set(0);
     }
+  }
+
+  // =========================================================================
+  // Arabic Blending & Reading (Qaida) Studio
+  // =========================================================================
+
+  selectQaidaLevel(levelId: string): void {
+    this.blendSequenceToken++;
+    this.isBlendingSequence.set(false);
+    this.qaidaActivePieceIndex.set(-1);
+    this.stopArabicAudio();
+    this.selectedQaidaLevelId.set(levelId);
+    this.selectedQaidaWordIndex.set(0);
+    this.qaidaWordBlended.set(true);
+    this.inQaidaQuiz.set(false);
+    this.qaidaQuestionIndex.set(0);
+    this.qaidaSelectedChoice.set(null);
+    this.qaidaCorrectCount.set(0);
+    this.qaidaEvaluation.set(null);
+    this.qaidaMicError.set(null);
+  }
+
+  selectQaidaWord(index: number): void {
+    const level = this.activeQaidaLevel();
+    if (!level || index < 0 || index >= level.words.length) return;
+    this.blendSequenceToken++;
+    this.isBlendingSequence.set(false);
+    this.qaidaActivePieceIndex.set(-1);
+    this.stopArabicAudio();
+    this.selectedQaidaWordIndex.set(index);
+    this.qaidaWordBlended.set(true);
+    this.qaidaEvaluation.set(null);
+    this.qaidaMicError.set(null);
+  }
+
+  prevQaidaWord(): void {
+    const idx = this.selectedQaidaWordIndex();
+    if (idx > 0) this.selectQaidaWord(idx - 1);
+  }
+
+  nextQaidaWord(): void {
+    const level = this.activeQaidaLevel();
+    if (!level) return;
+    const idx = this.selectedQaidaWordIndex();
+    if (idx + 1 < level.words.length) {
+      this.selectQaidaWord(idx + 1);
+    }
+  }
+
+  private speakArabicPromise(arabicText: string, fallbackEnglish = ''): Promise<void> {
+    return new Promise((resolve) => {
+      const clean = String(arabicText || '').trim();
+      if (!clean) {
+        resolve();
+        return;
+      }
+
+      const playBlobUrl = (url: string) => {
+        this.stopArabicAudio();
+        const audio = new Audio(url);
+        this.arabicAudioEl = audio;
+        this.isSpeakingArabic.set(true);
+        audio.onended = () => {
+          this.isSpeakingArabic.set(false);
+          resolve();
+        };
+        audio.onerror = () => {
+          this.isSpeakingArabic.set(false);
+          this.speakArabicBrowserFallback(clean, fallbackEnglish);
+          setTimeout(resolve, 650);
+        };
+        audio.play().catch(() => {
+          this.isSpeakingArabic.set(false);
+          this.speakArabicBrowserFallback(clean, fallbackEnglish);
+          setTimeout(resolve, 650);
+        });
+      };
+
+      const cached = this.arabicAudioCache.get(clean);
+      if (cached) {
+        playBlobUrl(cached);
+        return;
+      }
+
+      this.isSpeakingArabic.set(true);
+      this.islamicService.synthesizeArabicSpeech(clean).subscribe({
+        next: (blob) => {
+          if (!blob || blob.size < 100) {
+            this.isSpeakingArabic.set(false);
+            this.speakArabicBrowserFallback(clean, fallbackEnglish);
+            setTimeout(resolve, 650);
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          this.arabicAudioCache.set(clean, url);
+          playBlobUrl(url);
+        },
+        error: () => {
+          this.isSpeakingArabic.set(false);
+          this.speakArabicBrowserFallback(clean, fallbackEnglish);
+          setTimeout(resolve, 650);
+        },
+      });
+    });
+  }
+
+  async playBlendSequence(): Promise<void> {
+    const word = this.activeQaidaWord();
+    if (!word) return;
+
+    if (this.isBlendingSequence()) {
+      this.blendSequenceToken++;
+      this.isBlendingSequence.set(false);
+      this.qaidaActivePieceIndex.set(-1);
+      this.stopArabicAudio();
+      return;
+    }
+
+    const token = ++this.blendSequenceToken;
+    this.isBlendingSequence.set(true);
+    this.qaidaWordBlended.set(false);
+
+    for (let i = 0; i < word.pieces.length; i++) {
+      if (this.blendSequenceToken !== token) return;
+      this.qaidaActivePieceIndex.set(i);
+      await this.speakArabicPromise(word.pieces[i].arabic, word.pieces[i].sound);
+      if (this.blendSequenceToken !== token) return;
+      await new Promise((r) => setTimeout(r, 220));
+    }
+
+    if (this.blendSequenceToken !== token) return;
+    this.qaidaActivePieceIndex.set(-1);
+    this.qaidaWordBlended.set(true);
+    await this.speakArabicPromise(word.arabic, word.transliteration);
+
+    if (this.blendSequenceToken === token) {
+      this.isBlendingSequence.set(false);
+    }
+  }
+
+  startQaidaQuiz(): void {
+    const level = this.activeQaidaLevel();
+    if (!level || level.quiz.length === 0) return;
+    this.blendSequenceToken++;
+    this.isBlendingSequence.set(false);
+    this.qaidaActivePieceIndex.set(-1);
+    this.inQaidaQuiz.set(true);
+    this.qaidaQuestionIndex.set(0);
+    this.qaidaSelectedChoice.set(null);
+    this.qaidaCorrectCount.set(0);
+    const firstQ = level.quiz[0];
+    if (firstQ?.audioArabic) {
+      this.speakArabic(firstQ.audioArabic, firstQ.correctChoice);
+    }
+  }
+
+  exitQaidaQuiz(): void {
+    this.inQaidaQuiz.set(false);
+    this.qaidaSelectedChoice.set(null);
+  }
+
+  chooseQaidaAnswer(choice: string): void {
+    if (this.qaidaSelectedChoice()) return;
+    const level = this.activeQaidaLevel();
+    if (!level) return;
+    const q = level.quiz[this.qaidaQuestionIndex()];
+    this.qaidaSelectedChoice.set(choice);
+    if (choice === q.correctChoice) {
+      this.qaidaCorrectCount.update((c) => c + 1);
+    }
+  }
+
+  nextQaidaQuestion(): void {
+    const level = this.activeQaidaLevel();
+    if (!level) return;
+    if (this.qaidaQuestionIndex() + 1 < level.quiz.length) {
+      const nextIdx = this.qaidaQuestionIndex() + 1;
+      this.qaidaQuestionIndex.set(nextIdx);
+      this.qaidaSelectedChoice.set(null);
+      const nextQ = level.quiz[nextIdx];
+      if (nextQ?.audioArabic) {
+        this.speakArabic(nextQ.audioArabic, nextQ.correctChoice);
+      }
+      return;
+    }
+
+    const studentId = this.activeStudent().id;
+    const score = Math.round((this.qaidaCorrectCount() / level.quiz.length) * 100);
+    this.isSavingQaida.set(true);
+    this.islamicService.completeQaidaLevel({ studentId, levelId: level.id, score }).subscribe({
+      next: (res) => {
+        this.isSavingQaida.set(false);
+        this.inQaidaQuiz.set(false);
+        this.dashboardService.loadStudents().subscribe();
+        this.overview.update((curr) => {
+          if (!curr || !curr.qaida) return curr;
+          const updated = curr.qaida.map((q) =>
+            q.id === level.id
+              ? { ...q, mastered: true, practiceCount: q.practiceCount + 1, bestScore: Math.max(q.bestScore || 0, score) }
+              : q
+          );
+          return {
+            ...curr,
+            qaida: updated,
+            assignment: curr.assignment
+              ? {
+                  ...curr.assignment,
+                  assignedQaidaCompleted:
+                    curr.assignment.assignedQaidaId === level.id
+                      ? true
+                      : curr.assignment.assignedQaidaCompleted,
+                }
+              : curr.assignment,
+            stats: {
+              ...curr.stats,
+              qaidaMastered: updated.filter((q) => q.mastered).length,
+            },
+          };
+        });
+        this.celebrationService.celebrateBigWin({
+          title: `MashaAllah, ${this.activeStudent().name}!`,
+          subtitle: `You completed ${level.badge}: ${level.title} (+${res.starsAwarded} ⭐)!`,
+          spokenPhrase: `MashaAllah ${this.activeStudent().name}! You are reading Arabic words like a pro!`,
+        });
+      },
+      error: () => {
+        this.isSavingQaida.set(false);
+        this.inQaidaQuiz.set(false);
+      },
+    });
   }
 
   // =========================================================================

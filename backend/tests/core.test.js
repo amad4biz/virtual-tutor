@@ -33,6 +33,7 @@ import {
 } from '../services/emailTemplates.js';
 import { inferErrorSource, redactSensitiveText } from '../services/errorLogger.js';
 import { ARABIC_ALPHABET } from '../data/arabicAlphabet.js';
+import { ARABIC_READING_LEVELS } from '../data/arabicReadingLessons.js';
 import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
 import {
   QURAN_HIFZ_SURAHS,
@@ -593,8 +594,8 @@ test('Hifz Arabic word breakdown normalizes Tashkeel and computes deterministic 
   assert.equal(silent.passed, false);
 });
 
-test('Teacher mini-lesson supports grounded Islamic Hifz, Arabic Letter, and Islamic Lesson modes', () => {
-  for (const mode of ['islamic_hifz', 'arabic_letter', 'islamic_lesson']) {
+test('Teacher mini-lesson supports grounded Islamic Hifz, Arabic Letter, Arabic Reading, and Islamic Lesson modes', () => {
+  for (const mode of ['islamic_hifz', 'arabic_letter', 'arabic_reading', 'islamic_lesson']) {
     const lesson = buildFallbackLesson({
       mode,
       studentName: 'Aliou',
@@ -612,11 +613,12 @@ test('Teacher mini-lesson supports grounded Islamic Hifz, Arabic Letter, and Isl
   }
 });
 
-test('Parent Islamic assignment summary tracks assigned Surah, lesson completion, note, and lock', () => {
+test('Parent Islamic assignment summary tracks assigned Surah, Qaida level, lesson completion, note, and lock', () => {
   const summary = buildAssignmentSummary({
     settings: {
       assignedSurahNumber: 112,
       assignedLessonSlug: 'g13-how-to-make-wudu',
+      assignedQaidaId: 'qaida-2-fatha',
       assignedNote: 'Practice 3 times before dinner!',
       lockAssignment: true,
     },
@@ -631,6 +633,7 @@ test('Parent Islamic assignment summary tracks assigned Surah, lesson completion
       },
     ],
     completedLessons: new Set(['g13-how-to-make-wudu']),
+    completedQaida: new Set(['qaida-2-fatha']),
   });
 
   assert.equal(summary.hasAssignment, true);
@@ -641,6 +644,30 @@ test('Parent Islamic assignment summary tracks assigned Surah, lesson completion
   assert.equal(summary.assignedSurahCompleted, false);
   assert.equal(summary.assignedLessonSlug, 'g13-how-to-make-wudu');
   assert.equal(summary.assignedLessonCompleted, true);
+  assert.equal(summary.assignedQaidaId, 'qaida-2-fatha');
+  assert.equal(summary.assignedQaidaCompleted, true);
   assert.equal(summary.assignedNote, 'Practice 3 times before dinner!');
   assert.equal(summary.lockAssignment, true);
+});
+
+test('Arabic Reading (Qaida) curriculum provides 8 progressive letter-joining levels with valid words & quizzes', () => {
+  assert.equal(ARABIC_READING_LEVELS.length, 8);
+  for (let i = 0; i < ARABIC_READING_LEVELS.length; i++) {
+    const level = ARABIC_READING_LEVELS[i];
+    assert.equal(level.order, i + 1);
+    assert.ok(level.id && level.title && level.ruleSummary);
+    assert.ok(level.words.length >= 6);
+    for (const word of level.words) {
+      assert.ok(word.id && word.arabic && word.transliteration && word.meaning);
+      assert.ok(word.pieces.length >= 2);
+      for (const piece of word.pieces) {
+        assert.ok(piece.arabic && piece.form && piece.sound);
+      }
+    }
+    assert.equal(level.quiz.length, 3);
+    for (const q of level.quiz) {
+      assert.ok(q.audioArabic && q.choices.length === 4);
+      assert.ok(q.choices.includes(q.correctChoice));
+    }
+  }
 });

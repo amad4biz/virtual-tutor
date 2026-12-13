@@ -55,6 +55,7 @@ export class ParentDashboardComponent implements OnInit {
   readonly islamicOverview = signal<IslamicOverviewResponse | null>(null);
   readonly assignedSurahNumber = signal<string>('');
   readonly assignedLessonSlug = signal<string>('');
+  readonly assignedQaidaId = signal<string>('');
   readonly assignedNote = signal<string>('');
   readonly assignedDailyGoal = signal<1 | 2>(1);
   readonly assignedReciterId = signal<string>('husary_muallim');
@@ -275,6 +276,7 @@ export class ParentDashboardComponent implements OnInit {
           data.settings.assignedSurahNumber ? String(data.settings.assignedSurahNumber) : ''
         );
         this.assignedLessonSlug.set(data.settings.assignedLessonSlug || '');
+        this.assignedQaidaId.set(data.settings.assignedQaidaId || '');
         this.assignedNote.set(data.settings.assignedNote || '');
         this.assignedDailyGoal.set(data.settings.dailyAyatGoal === 2 ? 2 : 1);
         this.assignedReciterId.set(data.settings.reciterId || 'husary_muallim');
@@ -299,6 +301,7 @@ export class ParentDashboardComponent implements OnInit {
         studentId: student.id,
         assignedSurahNumber: surahVal ? Number(surahVal) : null,
         assignedLessonSlug: this.assignedLessonSlug().trim() || null,
+        assignedQaidaId: this.assignedQaidaId().trim() || null,
         assignedNote: this.assignedNote().trim(),
         dailyAyatGoal: this.assignedDailyGoal(),
         reciterId: this.assignedReciterId(),
@@ -333,6 +336,7 @@ export class ParentDashboardComponent implements OnInit {
   clearIslamicAssignment(): void {
     this.assignedSurahNumber.set('');
     this.assignedLessonSlug.set('');
+    this.assignedQaidaId.set('');
     this.assignedNote.set('');
     this.lockIslamicAssignment.set(false);
     this.saveIslamicAssignment();

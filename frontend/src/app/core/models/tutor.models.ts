@@ -387,6 +387,7 @@ export type TeacherExplainMode =
   | 'finance_lesson'
   | 'islamic_hifz'
   | 'arabic_letter'
+  | 'arabic_reading'
   | 'islamic_lesson';
 
 export interface TeacherMiniLessonRequest {
@@ -992,12 +993,55 @@ export interface DailyDuaItem {
   memorized: boolean;
 }
 
+export interface ArabicReadingPiece {
+  arabic: string;
+  form: string;
+  sound: string;
+  nonConnector: boolean;
+}
+
+export interface ArabicReadingWord {
+  id: string;
+  arabic: string;
+  transliteration: string;
+  meaning: string;
+  emoji: string;
+  pieces: ArabicReadingPiece[];
+}
+
+export interface ArabicReadingQuizQuestion {
+  type: 'join' | 'listen';
+  prompt: string;
+  pieces: string[];
+  audioArabic: string;
+  choices: string[];
+  correctChoice: string;
+  explanation: string;
+}
+
+export interface ArabicReadingLevel {
+  id: string;
+  order: number;
+  emoji: string;
+  badge: string;
+  title: string;
+  ruleTitle: string;
+  ruleSummary: string;
+  tip: string;
+  words: ArabicReadingWord[];
+  quiz: ArabicReadingQuizQuestion[];
+  mastered: boolean;
+  practiceCount: number;
+  bestScore: number | null;
+}
+
 export interface IslamicStudentSettings {
   dailyAyatGoal: 1 | 2;
   reciterId: string;
   activeSurahNumber: number;
   assignedSurahNumber?: number | null;
   assignedLessonSlug?: string | null;
+  assignedQaidaId?: string | null;
   assignedNote?: string;
   lockAssignment?: boolean;
 }
@@ -1014,6 +1058,10 @@ export interface IslamicAssignment {
   assignedLessonTitle: string | null;
   assignedLessonEmoji: string | null;
   assignedLessonCompleted: boolean;
+  assignedQaidaId?: string | null;
+  assignedQaidaTitle?: string | null;
+  assignedQaidaEmoji?: string | null;
+  assignedQaidaCompleted?: boolean;
   assignedNote: string;
   lockAssignment: boolean;
 }
@@ -1026,12 +1074,15 @@ export interface IslamicOverviewResponse {
   stats: {
     lettersMastered: number;
     totalLetters: number;
+    qaidaMastered?: number;
+    totalQaidaLevels?: number;
     ayatMemorized: number;
     surahsCompleted: number;
     lessonsCompleted: number;
     duasMemorized: number;
   };
   alphabet: ArabicLetterItem[];
+  qaida?: ArabicReadingLevel[];
   hifz: {
     mission: HifzMission;
     surahs: HifzSurahSummary[];
@@ -1046,8 +1097,10 @@ export interface HifzEvaluationWord {
 }
 
 export interface HifzEvaluationResult {
-  surahNumber: number;
-  ayahNumber: number;
+  surahNumber?: number;
+  ayahNumber?: number;
+  levelId?: string;
+  wordId?: string;
   heardArabic: string;
   accuracyPct: number;
   passed: boolean;

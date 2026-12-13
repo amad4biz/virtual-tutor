@@ -565,6 +565,7 @@
             <div class="islamic-mini-stats">
               <span class="badge badge-teal">📖 {{ islamData.stats.ayatMemorized }} ayat</span>
               <span class="badge badge-blue">🔤 {{ islamData.stats.lettersMastered }}/28 letters</span>
+              <span class="badge badge-green">🧩 {{ islamData.stats.qaidaMastered || 0 }}/{{ islamData.stats.totalQaidaLevels || 8 }} Qaida</span>
               <span class="badge badge-gold">🕌 {{ islamData.stats.lessonsCompleted }} lessons</span>
             </div>
           </div>
@@ -588,6 +589,24 @@
                   @for (s of islamData.hifz.surahs; track s.surahNumber) {
                     <option [value]="s.surahNumber">
                       {{ s.emoji }} {{ s.name }} ({{ s.memorizedCount }}/{{ s.totalAyat }} ayat{{ s.completed ? ' ✅' : '' }})
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <label class="field-label" for="assignQaidaSelect">🧩 Assigned Arabic Reading (Qaida)</label>
+                <select
+                  id="assignQaidaSelect"
+                  name="assignedQaidaId"
+                  class="input-control"
+                  [ngModel]="assignedQaidaId()"
+                  (ngModelChange)="assignedQaidaId.set($event)"
+                >
+                  <option value="">— No specific Qaida level (Show all 8) —</option>
+                  @for (q of islamData.qaida || []; track q.id) {
+                    <option [value]="q.id">
+                      {{ q.emoji }} {{ q.badge }}: {{ q.title }}{{ q.mastered ? ' ✅' : '' }}
                     </option>
                   }
                 </select>

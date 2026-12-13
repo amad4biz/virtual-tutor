@@ -67,6 +67,19 @@
               ({{ assign.assignedSurahMemorized }}/{{ assign.assignedSurahTotal }} ayat{{ assign.assignedSurahCompleted ? ' ✅' : '' }})
             </button>
           }
+          @if (assign.assignedQaidaId) {
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-success]="assign.assignedQaidaCompleted"
+              [class.btn-primary]="!assign.assignedQaidaCompleted"
+              (click)="openAssignedQaida()"
+            >
+              {{ assign.assignedQaidaEmoji || '🧩' }}
+              {{ assign.assignedQaidaTitle }}
+              {{ assign.assignedQaidaCompleted ? ' ✅' : ' →' }}
+            </button>
+          }
           @if (assign.assignedLessonSlug) {
             <button
               type="button"
@@ -104,6 +117,15 @@
       (click)="setTab('alphabet')"
     >
       🔤 Arabic Alphabet (28)
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'qaida'"
+      (click)="setTab('qaida')"
+    >
+      🧩 Blend &amp; Read (Qaida)
     </button>
     <button
       type="button"
@@ -807,7 +829,285 @@
     }
 
     <!-- =================================================================== -->
-    <!-- TAB 3: LEARN ABOUT ISLAM (CURATED K–6 LESSONS + MINI-QUIZ)          -->
+    <!-- TAB 3: BLEND & READ — ARABIC LETTER-JOINING & QAIDA STUDIO          -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'qaida') {
+      <div class="qaida-layout">
+        <!-- Distraction-free note OR 8-Level Qaida Ladder -->
+        @if (assignedQaidaId()) {
+          <div class="assigned-lesson-focus-note">
+            <span class="badge badge-gold">📌 Assigned by Mom/Dad</span>
+            <span class="muted">Focus on your assigned Arabic reading level below — no distractions!</span>
+          </div>
+        } @else {
+          <div class="qaida-levels-strip" role="tablist" aria-label="Arabic Reading Qaida Levels">
+            @for (lvl of visibleQaidaLevels(); track lvl.id) {
+              <button
+                type="button"
+                role="tab"
+                class="qaida-level-pill"
+                [class.active]="activeQaidaLevel()?.id === lvl.id"
+                [class.mastered]="lvl.mastered"
+                (click)="selectQaidaLevel(lvl.id)"
+              >
+                <span class="qaida-pill-top">
+                  <span>{{ lvl.emoji }} {{ lvl.badge }}</span>
+                  @if (lvl.mastered) {
+                    <span aria-label="Mastered">⭐</span>
+                  }
+                </span>
+                <small>{{ lvl.title }}</small>
+              </button>
+            }
+          </div>
+        }
+
+        @if (activeQaidaLevel(); as level) {
+          <article class="card qaida-studio-card">
+            <div class="qaida-head">
+              <div>
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                  <span class="badge badge-teal">{{ level.emoji }} {{ level.badge }} of 8</span>
+                  @if (assignedQaidaId() === level.id) {
+                    <span class="badge badge-gold">📌 Assigned by Parent</span>
+                  }
+                  @if (level.mastered) {
+                    <span class="badge badge-green">⭐ Mastered</span>
+                  }
+                </div>
+                <h2>{{ level.title }}</h2>
+                <p class="muted">{{ level.ruleSummary }}</p>
+              </div>
+              <div class="qaida-head-actions">
+                <button type="button" class="btn btn-gold btn-sm" (click)="teachQaidaLevel()">
+                  🎓 Teach Me First
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class.btn-primary]="!inQaidaQuiz()"
+                  [class.btn-outline]="inQaidaQuiz()"
+                  (click)="inQaidaQuiz() ? exitQaidaQuiz() : startQaidaQuiz()"
+                >
+                  {{ inQaidaQuiz() ? '← Back to Word Blender' : '🎯 Take 3-Question Check (+15 ⭐)' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="qaida-tip-strip">
+              💡 <strong>Reading Tip:</strong> {{ level.tip }}
+            </div>
+
+            @if (inQaidaQuiz()) {
+              @let q = level.quiz[qaidaQuestionIndex()];
+              <div class="qaida-quiz-box">
+                <div class="qaida-quiz-top">
+                  <span class="badge badge-gold">
+                    Question {{ qaidaQuestionIndex() + 1 }} of {{ level.quiz.length }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    (click)="speakArabic(q.audioArabic, q.correctChoice)"
+                  >
+                    🔊 Hear Word
+                  </button>
+                </div>
+
+                <h3>{{ q.prompt }}</h3>
+
+                @if (q.pieces.length > 0) {
+                  <div class="qaida-quiz-pieces" dir="rtl">
+                    @for (p of q.pieces; track $index) {
+                      <button
+                        type="button"
+                        class="qaida-quiz-tile"
+                        (click)="speakArabic(p, p)"
+                      >
+                        {{ p }}
+                      </button>
+                      @if ($index + 1 < q.pieces.length) {
+                        <span class="qaida-plus" aria-hidden="true">+</span>
+                      }
+                    }
+                  </div>
+                }
+
+                <div class="qaida-choices-grid" dir="rtl">
+                  @for (ch of q.choices; track ch) {
+                    <button
+                      type="button"
+                      class="qaida-choice-btn"
+                      [class.correct]="qaidaSelectedChoice() && ch === q.correctChoice"
+                      [class.wrong]="qaidaSelectedChoice() === ch && ch !== q.correctChoice"
+                      [disabled]="!!qaidaSelectedChoice()"
+                      (click)="chooseQaidaAnswer(ch)"
+                    >
+                      {{ ch }}
+                    </button>
+                  }
+                </div>
+
+                @if (qaidaSelectedChoice()) {
+                  <div class="quiz-feedback">
+                    <p>{{ q.explanation }}</p>
+                    <button
+                      type="button"
+                      class="btn btn-success"
+                      [disabled]="isSavingQaida()"
+                      (click)="nextQaidaQuestion()"
+                    >
+                      {{ qaidaQuestionIndex() + 1 < level.quiz.length ? 'Next Question →' : '🎉 Finish Level &amp; Claim Stars!' }}
+                    </button>
+                  </div>
+                }
+              </div>
+            } @else {
+              @if (activeQaidaWord(); as word) {
+              <!-- Word Selector Chips -->
+              <div class="qaida-word-chips" dir="rtl" aria-label="Words in this level">
+                @for (w of level.words; track w.id; let idx = $index) {
+                  <button
+                    type="button"
+                    class="qaida-word-chip"
+                    [class.active]="idx === selectedQaidaWordIndex()"
+                    (click)="selectQaidaWord(idx)"
+                  >
+                    <span class="qaida-chip-ar">{{ w.arabic }}</span>
+                    <small dir="ltr">{{ w.transliteration }}</small>
+                  </button>
+                }
+              </div>
+
+              <!-- Interactive Letter-by-Letter → Joined Word Blender Stage -->
+              <div class="qaida-blender-stage">
+                <div class="qaida-step-label">
+                  <span>1️⃣ Tap each letter tile (Right → Left) to hear its sound:</span>
+                  <span class="muted">Word {{ selectedQaidaWordIndex() + 1 }} of {{ level.words.length }}</span>
+                </div>
+
+                <div class="qaida-pieces-row" dir="rtl">
+                  @for (piece of word.pieces; track $index) {
+                    <button
+                      type="button"
+                      class="qaida-piece-card"
+                      [class.speaking]="qaidaActivePieceIndex() === $index"
+                      [class.non-connector]="piece.nonConnector"
+                      (click)="speakArabic(piece.arabic, piece.sound)"
+                    >
+                      <span class="piece-glyph">{{ piece.arabic }}</span>
+                      <span class="piece-form">Shape: <strong>{{ piece.form }}</strong></span>
+                      <span class="piece-sound" dir="ltr">“{{ piece.sound }}”</span>
+                      @if (piece.nonConnector) {
+                        <span class="shy-tag" dir="ltr">✋ Shy left</span>
+                      }
+                    </button>
+                    @if ($index + 1 < word.pieces.length) {
+                      <span class="qaida-plus" aria-hidden="true">+</span>
+                    }
+                  }
+                </div>
+
+                <div class="qaida-arrow-row" aria-hidden="true">⬇️</div>
+
+                <div class="qaida-joined-card" [class.blended-pop]="qaidaWordBlended()">
+                  <div class="qaida-joined-word" dir="rtl">{{ word.arabic }}</div>
+                  <div class="qaida-joined-meta">
+                    <span class="qaida-translit">{{ word.transliteration }}</span>
+                    <span class="muted">{{ word.emoji }} {{ word.meaning }}</span>
+                  </div>
+                </div>
+
+                <!-- Audio & AI Read-Aloud Controls -->
+                <div class="qaida-action-bar">
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    (click)="playBlendSequence()"
+                  >
+                    {{ isBlendingSequence() ? '⏹️ Stop Blending' : '✨ Blend Piece-by-Piece → Word' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline"
+                    (click)="speakArabic(word.arabic, word.transliteration)"
+                  >
+                    🔊 Hear Full Word
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-gold]="!(isRecordingSelf() && recordingMode() === 'qaida')"
+                    [class.btn-danger]="isRecordingSelf() && recordingMode() === 'qaida'"
+                    [disabled]="isCheckingQaidaWord() || (isRecordingSelf() && recordingMode() !== 'qaida')"
+                    (click)="toggleSelfRecording('qaida')"
+                  >
+                    @if (isCheckingQaidaWord()) {
+                      ✨ Checking Reading...
+                    } @else if (isRecordingSelf() && recordingMode() === 'qaida') {
+                      ⏹️ Stop &amp; Check with AI
+                    } @else {
+                      🤖 Check My Reading (AI)
+                    }
+                  </button>
+                </div>
+
+                @if (qaidaMicError()) {
+                  <small class="error-inline">{{ qaidaMicError() }}</small>
+                }
+
+                @if (qaidaEvaluation(); as qEval) {
+                  <div class="ai-eval-card" [class.ai-eval-passed]="qEval.passed">
+                    <div class="ai-eval-head">
+                      <strong>🤖 AI Word Reading Feedback</strong>
+                      <span class="badge" [class.badge-green]="qEval.passed" [class.badge-gold]="!qEval.passed">
+                        {{ qEval.accuracyPct }}% Match {{ qEval.passed ? '🌟' : '💪' }}
+                      </span>
+                    </div>
+                    <p class="ai-praise">{{ qEval.encouragementMessage }}</p>
+                    <p class="muted ai-tip">💡 <strong>Tip:</strong> {{ qEval.tajweedTip }}</p>
+                  </div>
+                }
+
+                <!-- Word Navigation Footer -->
+                <div class="qaida-word-nav">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    [disabled]="selectedQaidaWordIndex() === 0"
+                    (click)="prevQaidaWord()"
+                  >
+                    ← Previous Word
+                  </button>
+                  @if (selectedQaidaWordIndex() + 1 < level.words.length) {
+                    <button type="button" class="btn btn-primary btn-sm" (click)="nextQaidaWord()">
+                      Next Word →
+                    </button>
+                  } @else {
+                    <button type="button" class="btn btn-success btn-sm" (click)="startQaidaQuiz()">
+                      🎯 Ready for the 3-Question Check! →
+                    </button>
+                  }
+                </div>
+              </div>
+              }
+            }
+
+            @if (assignedQaidaId() === level.id && level.mastered) {
+              <div class="assigned-complete-callout" role="status">
+                <strong>🏆 MashaAllah! You mastered {{ level.badge }}: {{ level.title }}!</strong>
+                <p class="muted">
+                  Ask Mom or Dad in the Parent Dashboard to assign your next Arabic reading level, or keep practicing these words!
+                </p>
+              </div>
+            }
+          </article>
+        }
+      </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: LEARN ABOUT ISLAM (CURATED K–6 LESSONS + MINI-QUIZ)          -->
     <!-- =================================================================== -->
     @if (activeTab() === 'lessons') {
       @if (activeLesson(); as lesson) {

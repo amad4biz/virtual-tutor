@@ -5,6 +5,10 @@ import express from 'express';
 import multer from 'multer';
 import pool from '../config/mysql.js';
 import { ARABIC_ALPHABET, ARABIC_LETTER_MAP } from '../data/arabicAlphabet.js';
+import {
+  ARABIC_READING_LEVELS,
+  ARABIC_READING_LEVEL_MAP,
+} from '../data/arabicReadingLessons.js';
 import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
 import {
   HIFZ_RECITERS,
@@ -43,6 +47,7 @@ export async function ensureIslamicTables() {
       active_surah_number SMALLINT UNSIGNED NOT NULL DEFAULT 108,
       assigned_surah_number SMALLINT UNSIGNED NULL,
       assigned_lesson_slug VARCHAR(80) NULL,
+      assigned_qaida_id VARCHAR(80) NULL,
       assigned_note VARCHAR(240) NULL,
       lock_assignment BOOLEAN NOT NULL DEFAULT FALSE,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -57,15 +62,22 @@ export async function ensureIslamicTables() {
       `SELECT COLUMN_NAME
        FROM information_schema.COLUMNS
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'student_islamic_settings'
-         AND COLUMN_NAME = 'assigned_surah_number'`
+         AND COLUMN_NAME IN ('assigned_surah_number', 'assigned_qaida_id')`
     );
-    if (cols.length === 0) {
+    const existingCols = new Set(cols.map((c) => c.COLUMN_NAME));
+    if (!existingCols.has('assigned_surah_number')) {
       await pool.query(`
         ALTER TABLE student_islamic_settings
           ADD COLUMN assigned_surah_number SMALLINT UNSIGNED NULL AFTER active_surah_number,
           ADD COLUMN assigned_lesson_slug VARCHAR(80) NULL AFTER assigned_surah_number,
-          ADD COLUMN assigned_note VARCHAR(240) NULL AFTER assigned_lesson_slug,
+          ADD COLUMN assigned_qaida_id VARCHAR(80) NULL AFTER assigned_lesson_slug,
+          ADD COLUMN assigned_note VARCHAR(240) NULL AFTER assigned_qaida_id,
           ADD COLUMN lock_assignment BOOLEAN NOT NULL DEFAULT FALSE AFTER assigned_note
+      `);
+    } else if (!existingCols.has('assigned_qaida_id')) {
+      await pool.query(`
+        ALTER TABLE student_islamic_settings
+          ADD COLUMN assigned_qaida_id VARCHAR(80) NULL AFTER assigned_lesson_slug
       `);
     }
   } catch {
@@ -76,7 +88,7 @@ export async function ensureIslamicTables() {
     CREATE TABLE IF NOT EXISTS islamic_progress (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       student_id INT UNSIGNED NOT NULL,
-      item_type ENUM('letter', 'lesson', 'dua') NOT NULL,
+      item_type ENUM('letter', 'lesson', 'dua', 'qaida') NOT NULL,
       item_key VARCHAR(80) NOT NULL,
       mastered BOOLEAN NOT NULL DEFAULT FALSE,
       practice_count INT UNSIGNED NOT NULL DEFAULT 1,
@@ -89,6 +101,24 @@ export async function ensureIslamicTables() {
       CONSTRAINT fk_islamic_progress_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  // Idempotent migration: add 'qaida' to islamic_progress.item_type ENUM if needed
+  try {
+    const [[enumCol]] = await pool.query(
+      `SELECT COLUMN_TYPE
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'islamic_progress'
+         AND COLUMN_NAME = 'item_type' LIMIT 1`
+    );
+    if (enumCol && !String(enumCol.COLUMN_TYPE || '').includes("'qaida'")) {
+      await pool.query(
+        `ALTER TABLE islamic_progress
+         MODIFY COLUMN item_type ENUM('letter', 'lesson', 'dua', 'qaida') NOT NULL`
+      );
+    }
+  } catch {
+    // Non-fatal if DB is still initializing
+  }
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS quran_hifz_progress (
@@ -114,16 +144,24 @@ export async function ensureIslamicTables() {
   islamicTablesEnsured = true;
 }
 
-export function buildAssignmentSummary({ settings, surahProgressSummary = [], completedLessons = new Set() }) {
+export function buildAssignmentSummary({
+  settings,
+  surahProgressSummary = [],
+  completedLessons = new Set(),
+  completedQaida = new Set(),
+}) {
   const assignedSurah = settings.assignedSurahNumber
     ? surahProgressSummary.find((s) => s.surahNumber === settings.assignedSurahNumber) || null
     : null;
   const assignedLesson = settings.assignedLessonSlug
     ? ISLAMIC_LESSONS.find((l) => l.slug === settings.assignedLessonSlug) || null
     : null;
+  const assignedQaida = settings.assignedQaidaId
+    ? ARABIC_READING_LEVEL_MAP.get(settings.assignedQaidaId) || null
+    : null;
 
   return {
-    hasAssignment: Boolean(assignedSurah || assignedLesson || settings.assignedNote),
+    hasAssignment: Boolean(assignedSurah || assignedLesson || assignedQaida || settings.assignedNote),
     assignedSurahNumber: assignedSurah ? assignedSurah.surahNumber : null,
     assignedSurahName: assignedSurah ? assignedSurah.name : null,
     assignedSurahEmoji: assignedSurah ? assignedSurah.emoji : null,
@@ -134,6 +172,10 @@ export function buildAssignmentSummary({ settings, surahProgressSummary = [], co
     assignedLessonTitle: assignedLesson ? assignedLesson.title : null,
     assignedLessonEmoji: assignedLesson ? assignedLesson.emoji : null,
     assignedLessonCompleted: assignedLesson ? completedLessons.has(assignedLesson.slug) : false,
+    assignedQaidaId: assignedQaida ? assignedQaida.id : null,
+    assignedQaidaTitle: assignedQaida ? `${assignedQaida.badge}: ${assignedQaida.title}` : null,
+    assignedQaidaEmoji: assignedQaida ? assignedQaida.emoji : null,
+    assignedQaidaCompleted: assignedQaida ? completedQaida.has(assignedQaida.id) : false,
     assignedNote: settings.assignedNote || '',
     lockAssignment: Boolean(settings.lockAssignment),
   };
@@ -143,7 +185,7 @@ async function getStudentIslamicSettings(studentId) {
   await ensureIslamicTables();
   const [[row]] = await pool.query(
     `SELECT daily_ayat_goal, reciter_id, active_surah_number,
-            assigned_surah_number, assigned_lesson_slug, assigned_note, lock_assignment
+            assigned_surah_number, assigned_lesson_slug, assigned_qaida_id, assigned_note, lock_assignment
      FROM student_islamic_settings
      WHERE student_id = ? LIMIT 1`,
     [studentId]
@@ -156,6 +198,10 @@ async function getStudentIslamicSettings(studentId) {
     const assignedLessonSlug =
       row.assigned_lesson_slug && ISLAMIC_LESSONS.some((l) => l.slug === row.assigned_lesson_slug)
         ? row.assigned_lesson_slug
+        : null;
+    const assignedQaidaId =
+      row.assigned_qaida_id && ARABIC_READING_LEVEL_MAP.has(String(row.assigned_qaida_id))
+        ? String(row.assigned_qaida_id)
         : null;
     const lockAssignment = Boolean(row.lock_assignment);
     const activeSurahNumber = assignedSurahNumber
@@ -170,6 +216,7 @@ async function getStudentIslamicSettings(studentId) {
       activeSurahNumber,
       assignedSurahNumber,
       assignedLessonSlug,
+      assignedQaidaId,
       assignedNote: row.assigned_note ? String(row.assigned_note) : '',
       lockAssignment,
     };
@@ -180,6 +227,7 @@ async function getStudentIslamicSettings(studentId) {
     activeSurahNumber: 108,
     assignedSurahNumber: null,
     assignedLessonSlug: null,
+    assignedQaidaId: null,
     assignedNote: '',
     lockAssignment: false,
   };
@@ -210,7 +258,9 @@ router.get('/overview', async (req, res, next) => {
     ]);
 
     const letterProgress = new Map();
+    const qaidaProgress = new Map();
     const completedLessons = new Set();
+    const completedQaida = new Set();
     const memorizedDuas = new Set();
 
     for (const row of progressRows) {
@@ -219,6 +269,15 @@ router.get('/overview', async (req, res, next) => {
           mastered: Boolean(row.mastered),
           practiceCount: Number(row.practice_count || 0),
         });
+      } else if (row.item_type === 'qaida') {
+        qaidaProgress.set(row.item_key, {
+          mastered: Boolean(row.mastered),
+          practiceCount: Number(row.practice_count || 0),
+          bestScore: row.best_score !== null && row.best_score !== undefined ? Number(row.best_score) : null,
+        });
+        if (row.mastered) {
+          completedQaida.add(row.item_key);
+        }
       } else if (row.item_type === 'lesson' && row.mastered) {
         completedLessons.add(row.item_key);
       } else if (row.item_type === 'dua' && row.mastered) {
@@ -232,6 +291,16 @@ router.get('/overview', async (req, res, next) => {
         ...item,
         mastered: Boolean(p?.mastered),
         practiceCount: Number(p?.practiceCount || 0),
+      };
+    });
+
+    const qaida = ARABIC_READING_LEVELS.map((level) => {
+      const p = qaidaProgress.get(level.id);
+      return {
+        ...level,
+        mastered: Boolean(p?.mastered),
+        practiceCount: Number(p?.practiceCount || 0),
+        bestScore: p?.bestScore ?? null,
       };
     });
 
@@ -277,6 +346,7 @@ router.get('/overview', async (req, res, next) => {
       settings,
       surahProgressSummary,
       completedLessons,
+      completedQaida,
     });
 
     return res.json({
@@ -291,12 +361,15 @@ router.get('/overview', async (req, res, next) => {
       stats: {
         lettersMastered: alphabet.filter((l) => l.mastered).length,
         totalLetters: alphabet.length,
+        qaidaMastered: qaida.filter((q) => q.mastered).length,
+        totalQaidaLevels: qaida.length,
         ayatMemorized: hifzRows.filter((r) => Boolean(r.memorized)).length,
         surahsCompleted: surahProgressSummary.filter((s) => s.completed).length,
         lessonsCompleted: completedLessons.size,
         duasMemorized: memorizedDuas.size,
       },
       alphabet,
+      qaida,
       hifz: {
         mission: hifzMission,
         surahs: surahProgressSummary,
@@ -422,6 +495,14 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
         ? String(rawLesson)
         : current.assignedLessonSlug;
 
+    const rawQaida = req.body?.assignedQaidaId;
+    const assignedQaidaId =
+      rawQaida === null || rawQaida === ''
+        ? null
+        : rawQaida !== undefined && ARABIC_READING_LEVEL_MAP.has(String(rawQaida))
+        ? String(rawQaida)
+        : current.assignedQaidaId;
+
     const assignedNote =
       req.body?.assignedNote !== undefined
         ? String(req.body.assignedNote || '').trim().slice(0, 240)
@@ -449,14 +530,15 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
     await pool.query(
       `INSERT INTO student_islamic_settings (
          student_id, daily_ayat_goal, reciter_id, active_surah_number,
-         assigned_surah_number, assigned_lesson_slug, assigned_note, lock_assignment
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         assigned_surah_number, assigned_lesson_slug, assigned_qaida_id, assigned_note, lock_assignment
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          daily_ayat_goal = VALUES(daily_ayat_goal),
          reciter_id = VALUES(reciter_id),
          active_surah_number = VALUES(active_surah_number),
          assigned_surah_number = VALUES(assigned_surah_number),
          assigned_lesson_slug = VALUES(assigned_lesson_slug),
+         assigned_qaida_id = VALUES(assigned_qaida_id),
          assigned_note = VALUES(assigned_note),
          lock_assignment = VALUES(lock_assignment)`,
       [
@@ -466,6 +548,7 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
         activeSurahNumber,
         assignedSurahNumber,
         assignedLessonSlug,
+        assignedQaidaId,
         assignedNote || null,
         lockAssignment ? 1 : 0,
       ]
@@ -473,8 +556,8 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
 
     const [[progressRows], [hifzRows]] = await Promise.all([
       pool.query(
-        `SELECT item_key FROM islamic_progress
-         WHERE student_id = ? AND item_type = 'lesson' AND mastered = TRUE`,
+        `SELECT item_type, item_key FROM islamic_progress
+         WHERE student_id = ? AND item_type IN ('lesson', 'qaida') AND mastered = TRUE`,
         [student.id]
       ),
       pool.query(
@@ -486,7 +569,12 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
       ),
     ]);
 
-    const completedLessons = new Set(progressRows.map((r) => r.item_key));
+    const completedLessons = new Set(
+      progressRows.filter((r) => r.item_type === 'lesson').map((r) => r.item_key)
+    );
+    const completedQaida = new Set(
+      progressRows.filter((r) => r.item_type === 'qaida').map((r) => r.item_key)
+    );
     const surahProgressSummary = QURAN_HIFZ_SURAHS.map((s) => {
       const memCount = hifzRows.filter(
         (r) => Number(r.surah_number) === s.surahNumber && Boolean(r.memorized)
@@ -507,6 +595,7 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
       activeSurahNumber,
       assignedSurahNumber,
       assignedLessonSlug,
+      assignedQaidaId,
       assignedNote,
       lockAssignment,
     };
@@ -514,6 +603,7 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
       settings: nextSettings,
       surahProgressSummary,
       completedLessons,
+      completedQaida,
     });
     const mission = buildDailyHifzMission({
       activeSurahNumber,
@@ -726,6 +816,125 @@ router.post('/hifz/evaluate', audioUpload.single('audio'), async (req, res, next
     return res.json({
       surahNumber,
       ayahNumber,
+      ...evaluation,
+    });
+  } catch (err) {
+    return next(err);
+  } finally {
+    if (uploadedPath) {
+      await fs.unlink(uploadedPath).catch(() => {});
+    }
+  }
+});
+
+/**
+ * POST /api/islamic/qaida/complete
+ * Marks an Arabic Reading (Qaida) blending level mastered and awards stars.
+ */
+router.post('/qaida/complete', async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const levelId = String(req.body?.levelId || '').trim();
+    const score = Math.max(0, Math.min(100, Math.round(Number(req.body?.score ?? 100))));
+
+    const level = ARABIC_READING_LEVEL_MAP.get(levelId);
+    if (!level) {
+      return res.status(404).json({ error: 'Arabic reading (Qaida) level not found.' });
+    }
+
+    const [[existing]] = await pool.query(
+      `SELECT mastered FROM islamic_progress
+       WHERE student_id = ? AND item_type = 'qaida' AND item_key = ? LIMIT 1`,
+      [student.id, levelId]
+    );
+    const wasDone = Boolean(existing?.mastered);
+
+    await pool.query(
+      `INSERT INTO islamic_progress (student_id, item_type, item_key, mastered, practice_count, best_score)
+       VALUES (?, 'qaida', ?, TRUE, 1, ?)
+       ON DUPLICATE KEY UPDATE
+         mastered = TRUE,
+         practice_count = practice_count + 1,
+         best_score = GREATEST(COALESCE(best_score, 0), VALUES(best_score))`,
+      [student.id, levelId, score]
+    );
+
+    const starsAwarded = wasDone ? 5 : 15;
+    const reward = await awardStarsAndCheckBadges(student.id, starsAwarded);
+
+    return res.json({
+      levelId,
+      mastered: true,
+      starsAwarded,
+      reward,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/islamic/qaida/evaluate
+ * COPPA-safe transient AI audio check for reading a single joined Arabic Qaida word aloud.
+ * Deletes temporary audio immediately in finally; never saves raw child audio.
+ */
+router.post('/qaida/evaluate', audioUpload.single('audio'), async (req, res, next) => {
+  const uploadedPath = req.file?.path;
+  try {
+    await ensureIslamicTables();
+    if (!uploadedPath) {
+      return res.status(400).json({ error: 'Please record yourself reading the word first.' });
+    }
+
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const levelId = String(req.body?.levelId || '').trim();
+    const wordId = String(req.body?.wordId || '').trim();
+
+    const level = ARABIC_READING_LEVEL_MAP.get(levelId);
+    const word = level?.words.find((w) => w.id === wordId);
+    if (!level || !word) {
+      return res.status(400).json({ error: 'Invalid Qaida reading level or word.' });
+    }
+
+    const isStaff = req.parent?.role === 'owner' || req.parent?.role === 'admin';
+    if (!isStaff) {
+      const quota = await checkDailyFeatureQuota({
+        parentId: req.parent.id,
+        feature: 'hifz_evaluate',
+        maxPerDay: Number(process.env.MAX_HIFZ_CHECKS_PER_DAY || 30),
+      });
+      if (!quota.allowed) {
+        return res.status(429).json({
+          error: `Daily AI pronunciation check limit (${quota.limit}/day) reached. You can still tap Hear Word & play quizzes unlimited times!`,
+          code: 'HIFZ_DAILY_QUOTA',
+        });
+      }
+    }
+
+    const audioBuffer = await fs.readFile(uploadedPath);
+    if (!audioBuffer || audioBuffer.length < 300) {
+      return res.status(400).json({
+        error: 'Recording was too short. Read the Arabic word clearly, then tap Stop & Check!',
+      });
+    }
+
+    const evaluation = await evaluateHifzRecitation({
+      audioBuffer,
+      mimeType: req.file.mimetype || 'audio/webm',
+      surahName: `${level.badge}: ${level.title}`,
+      ayahNumber: 1,
+      expectedArabic: word.arabic,
+      expectedTransliteration: word.transliteration,
+      gradeLevel: student.grade_level,
+      studentName: student.name,
+      parentId: req.parent.id,
+      studentId: student.id,
+    });
+
+    return res.json({
+      levelId,
+      wordId,
       ...evaluation,
     });
   } catch (err) {

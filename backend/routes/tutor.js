@@ -13,6 +13,7 @@ const ALLOWED_MODES = new Set([
   'finance_lesson',
   'islamic_hifz',
   'arabic_letter',
+  'arabic_reading',
   'islamic_lesson',
 ]);
 

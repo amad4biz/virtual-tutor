@@ -119,6 +119,7 @@ function buildTeacherLessonSchema(mode) {
     mode === 'quest_spelling' ||
     mode === 'islamic_hifz' ||
     mode === 'arabic_letter' ||
+    mode === 'arabic_reading' ||
     mode === 'islamic_lesson'
       ? wordChunksVisualSchema
       : mode === 'finance_lesson'
@@ -224,6 +225,40 @@ export function buildFallbackLesson({ mode, studentName, topicTitle, contextText
         },
       ],
       readyCheckLine: `Bismillah, ${studentName}! Tap "I’m Ready to Try" to start your Hifz mission.`,
+    };
+  }
+
+  if (mode === 'arabic_reading') {
+    return {
+      lessonTitle: simpler
+        ? `Easy Word Blending: ${topicTitle || 'Arabic Reading'}`
+        : `Blend & Read: ${topicTitle || 'Arabic Words'}`,
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Reading Arabic words is just like snapping puzzle pieces together from right to left. First tap each letter tile to hear its vowel sound, watch how friendly letters hold hands while the six shy letters leave a small space on the left, then glide the sounds together into one smooth word!`,
+      everydayAnalogy: '🧩 Connecting Arabic letters is like linking train cars from right to left—every vowel tells each car which sound to sing!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Read Right → Left Piece by Piece',
+          detail: 'Tap each separated Arabic letter tile from right to left and say its short sound aloud.',
+          stepNarration: `Assalamu Alaikum ${studentName}! Start on the right side and tap each letter tile one by one to hear its exact vowel sound.`,
+          visual: { type: 'word_chunks', chunks: ['كَ', 'تَ', 'بَ'], label: 'Step 1: Say each piece clearly!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Watch Friendly Letters Hold Hands',
+          detail: 'Friendly letters connect smoothly, while the 6 shy letters (ا د ذ ر ز و) never connect on the left.',
+          stepNarration: 'Now notice which letters stretch out a hand to connect, and watch out for the six shy letters that stay solo on the left!',
+          visual: { type: 'word_chunks', chunks: ['كَـ', 'ـتَـ', 'ـبَ'], label: 'Step 2: Connect the shapes smoothly!' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Snap Together & Read Smoothly',
+          detail: 'Blend the pieces in one gentle breath—then try reading the word aloud or taking the 3-question check!',
+          stepNarration: 'Finally, glide the sounds together smoothly into one real Arabic word. MashaAllah, you are reading Quranic words!',
+          visual: { type: 'word_chunks', chunks: ['كَتَبَ', '=', 'ka-ta-ba'], label: 'Step 3: Blend into the full word!' },
+        },
+      ],
+      readyCheckLine: `Bismillah, ${studentName}! Ready to blend and read ${topicTitle || 'these Arabic words'}?`,
     };
   }
 
@@ -558,6 +593,10 @@ export async function generateTeacherMiniLesson({
     arabic_letter: [
       `Teach {{NAME}} the Arabic letter "${topicTitle}" using ONLY the verified forms, dots, Harakat vowels, and example word inside contextText.`,
       'Show the letter shapes or vowel syllables (e.g. isolated/connected forms or Fatha/Kasra/Damma) inside word_chunks diagrams across the 3 slides.',
+    ].join(' '),
+    arabic_reading: [
+      `Teach {{NAME}} the Arabic letter-joining and word-reading skill "${topicTitle}" using ONLY the verified rule and vocalized Arabic words inside contextText.`,
+      'Show how individual vocalized Arabic letter pieces snap together from right to left into a connected word inside the word_chunks diagrams across the 3 slides, and NEVER invent Arabic words or alter Tashkeel.',
     ].join(' '),
     islamic_lesson: [
       `Warm up {{NAME}} before learning "${topicTitle}".`,

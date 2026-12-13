@@ -36,6 +36,7 @@ export class IslamicService {
     studentId: number;
     assignedSurahNumber?: number | null;
     assignedLessonSlug?: string | null;
+    assignedQaidaId?: string | null;
     assignedNote?: string;
     dailyAyatGoal?: 1 | 2;
     reciterId?: string;
@@ -130,6 +131,38 @@ export class IslamicService {
       starsAwarded: number;
       reward?: Record<string, unknown> | null;
     }>('/api/islamic/duas/toggle', payload);
+  }
+
+  completeQaidaLevel(payload: {
+    studentId: number;
+    levelId: string;
+    score?: number;
+  }): Observable<{
+    levelId: string;
+    mastered: boolean;
+    starsAwarded: number;
+    reward?: Record<string, unknown>;
+  }> {
+    return this.http.post<{
+      levelId: string;
+      mastered: boolean;
+      starsAwarded: number;
+      reward?: Record<string, unknown>;
+    }>('/api/islamic/qaida/complete', payload);
+  }
+
+  evaluateQaidaWord(payload: {
+    studentId: number;
+    levelId: string;
+    wordId: string;
+    audioBlob: Blob;
+  }): Observable<HifzEvaluationResult> {
+    const formData = new FormData();
+    formData.append('studentId', String(payload.studentId));
+    formData.append('levelId', payload.levelId);
+    formData.append('wordId', payload.wordId);
+    formData.append('audio', payload.audioBlob, 'qaida-word.webm');
+    return this.http.post<HifzEvaluationResult>('/api/islamic/qaida/evaluate', formData);
   }
 
   evaluateHifzRecitation(payload: {
