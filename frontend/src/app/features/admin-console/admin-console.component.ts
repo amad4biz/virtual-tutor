@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -92,11 +92,13 @@ export class AdminConsoleComponent implements OnInit {
   readonly previewingFamilyId = signal<number | null>(null);
   readonly updatingRoleId = signal<number | null>(null);
 
-  // Live email preview drawer
+  // Live email preview modal dialog
   readonly showPreview = signal<boolean>(false);
   readonly previewSubject = signal<string>('');
   readonly previewHtml = signal<SafeHtml | null>(null);
   readonly previewFamilyName = signal<string>('');
+  readonly previewFamily = signal<AdminFamilyRow | null>(null);
+  readonly previewViewport = signal<'desktop' | 'mobile'>('desktop');
 
   readonly isOwner = computed<boolean>(() => this.overview()?.viewerRole === 'owner');
   readonly platformConfig = computed<PlatformFeatureConfig | null>(
@@ -646,9 +648,11 @@ export class AdminConsoleComponent implements OnInit {
     this.adminService.previewFamilyEmail(family.parentId, this.previewPeriodDays()).subscribe({
       next: (res) => {
         this.previewingFamilyId.set(null);
+        this.previewFamily.set(family);
         this.previewFamilyName.set(family.name);
         this.previewSubject.set(res.subject);
         this.previewHtml.set(this.sanitizer.bypassSecurityTrustHtml(res.html));
+        this.previewViewport.set('desktop');
         this.showPreview.set(true);
       },
       error: (err) => {
@@ -683,9 +687,11 @@ export class AdminConsoleComponent implements OnInit {
                 `Preview generated for ${family.name}. Add RESEND_API_KEY in Railway to deliver live emails.`
             );
             if (res.html) {
+              this.previewFamily.set(family);
               this.previewFamilyName.set(family.name);
               this.previewSubject.set(res.subject);
               this.previewHtml.set(this.sanitizer.bypassSecurityTrustHtml(res.html));
+              this.previewViewport.set('desktop');
               this.showPreview.set(true);
             }
           }
@@ -847,6 +853,13 @@ export class AdminConsoleComponent implements OnInit {
         );
       },
     });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showPreview()) {
+      this.closePreview();
+    }
   }
 
   closePreview(): void {

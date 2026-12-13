@@ -1171,28 +1171,80 @@
           }
         </div>
       </article>
+    }
+  } @else if (isLoading()) {
+    <div class="card loading-box">Loading Owner &amp; Admin Console...</div>
+  }
 
-      @if (showPreview() && previewHtml()) {
-        <article class="card preview-card">
-          <div class="preview-head">
-            <div>
-              <span class="badge badge-blue">👁️ Email Preview • {{ previewFamilyName() }}</span>
-              <strong>{{ previewSubject() }}</strong>
+  <!-- Email Digest Preview Modal Dialog -->
+  @if (showPreview() && previewHtml()) {
+    <div
+      class="preview-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="emailPreviewDialogTitle"
+      (click)="closePreview()"
+    >
+      <div class="card preview-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="preview-modal-header">
+          <div class="preview-modal-title-group">
+            <span class="badge badge-blue">👁️ Email Preview • {{ previewFamilyName() }}</span>
+            <strong id="emailPreviewDialogTitle" class="preview-modal-subject">{{ previewSubject() }}</strong>
+          </div>
+
+          <div class="preview-modal-actions">
+            <div class="tier-segment" role="group" aria-label="Preview screen width">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="previewViewport() === 'desktop'"
+                (click)="previewViewport.set('desktop')"
+              >
+                💻 Desktop
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="previewViewport() === 'mobile'"
+                (click)="previewViewport.set('mobile')"
+              >
+                📱 Mobile
+              </button>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" (click)="closePreview()">
-              ✖️ Close Preview
+
+            @if (previewFamily(); as fam) {
+              <button
+                type="button"
+                class="btn btn-teal btn-sm"
+                [disabled]="!globalEmailEnabled() || sendingFamilyId() === fam.parentId"
+                [title]="globalEmailEnabled() ? 'Send progress email now' : 'Turn Global Email Sending ON first'"
+                (click)="sendFamilyEmailNow(fam)"
+              >
+                {{ sendingFamilyId() === fam.parentId ? 'Sending...' : '📤 Send Now' }}
+              </button>
+            }
+
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              aria-label="Close email preview"
+              (click)="closePreview()"
+            >
+              ✖️ Close
             </button>
           </div>
+        </div>
+
+        <div class="preview-modal-body" [class.mobile-mode]="previewViewport() === 'mobile'">
           <iframe
             class="preview-frame"
+            [class.preview-frame-mobile]="previewViewport() === 'mobile'"
             title="Admin Email Digest Preview"
             sandbox=""
             [srcdoc]="previewHtml()"
           ></iframe>
-        </article>
-      }
-    }
-  } @else if (isLoading()) {
-    <div class="card loading-box">Loading Owner &amp; Admin Console...</div>
+        </div>
+      </div>
+    </div>
   }
 </section>
