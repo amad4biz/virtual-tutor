@@ -77,9 +77,9 @@ curl.exe -sS https://tutor-api.balalpoulo.com/api/health
 
 ---
 
-## 4. Step-by-Step: Configure Live Parent Emails (Resend)
+## 4. Live Parent Emails (Resend) — Active ✅
 
-Currently `EMAIL_PROVIDER=preview` (emails are rendered locally in preview mode instead of sent). To enable real verification emails, password resets, and weekly parent progress digests:
+Resend is verified on `balalpoulo.com` (`resend._domainkey.balalpoulo.com`) and live on Railway (`EMAIL_PROVIDER=resend`, `EMAIL_FROM=Tutor Balal <tutor@balalpoulo.com>`, `EMAIL_REPLY_TO=tutor@balalpoulo.com`). See [docs/EMAIL_OPERATIONS.md](./docs/EMAIL_OPERATIONS.md) for the full 5-email inventory and 1-click Admin test instructions.
 
 ### Step 4.1 — Verify Your Sending Domain in Resend
 1. Sign in at [resend.com/domains](https://resend.com/domains) and click **Add Domain**.
@@ -174,9 +174,10 @@ In Railway → `professor-owl-api` → **Variables**, set:
 | `ELEVENLABS_API_KEY` | *(secret)* | Powers Tutor Balal voice synthesis |
 | `ELEVENLABS_VOICE_ID` | `EXAVITQu4vr4xnSDxMaL` | Voice ID |
 | `OWNER_EMAILS` | `amadou4life@gmail.com` | Grants Owner/Admin Console access (`/admin`) |
-| `EMAIL_PROVIDER` | `preview` → `resend` | See Section 4 |
-| `RESEND_API_KEY` | *(secret)* | See Section 4 |
-| `EMAIL_FROM` | `Tutor Balal <tutor@balalpoulo.com>` | See Section 4 |
+| `EMAIL_PROVIDER` | `resend` | Active via Resend (see [docs/EMAIL_OPERATIONS.md](./docs/EMAIL_OPERATIONS.md)) |
+| `RESEND_API_KEY` | *(secret)* | Active Resend sending key |
+| `EMAIL_FROM` | `Tutor Balal <tutor@balalpoulo.com>` | Verified on `balalpoulo.com` |
+| `EMAIL_REPLY_TO` | `tutor@balalpoulo.com` | Routes parent replies cleanly |
 | `ENABLE_EMAIL_SCHEDULER` | `true` | Runs parent digest scheduler |
 | `STRIPE_SECRET_KEY` | *(secret)* | See Section 5 |
 | `STRIPE_WEBHOOK_SECRET` | *(secret)* | See Section 5 |

@@ -58,6 +58,11 @@ A full-stack monorepo for an elementary school (Grades K–6) virtual tutor app 
 | `GET` | `/api/dashboard/parent/:studentId` | Parent dashboard KPIs, concept mastery, phonics gaps & activity |
 | `PATCH` | `/api/dashboard/phonics/:gapId` | Update phonics gap status (`active`, `improving`, `mastered`) |
 
-## Production Deployment & Operations
+## Production Deployment, Playbooks & Operations
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the live Railway + Cloudflare Pages architecture, redeploy commands, custom API domain (`tutor-api.balalpoulo.com`) DNS instructions, and step-by-step Resend email & Stripe billing setup.
+- **[DEPLOYMENT.md](./DEPLOYMENT.md)** — Live Railway + Cloudflare Pages architecture, redeploy commands, custom domains (`tutor.balalpoulo.com` & `tutor-api.balalpoulo.com`), and Stripe billing setup.
+- **[docs/README.md](./docs/README.md)** — Full documentation index:
+  - [Marketing & Soft-Launch Playbook](./docs/MARKETING_AND_LAUNCH.md)
+  - [Email Operations Guide](./docs/EMAIL_OPERATIONS.md)
+  - [Admin Console & Approval Gate Guide](./docs/ADMIN_AND_APPROVALS.md)
+  - [PWA & Core Architecture Guide](./docs/PWA_AND_ARCHITECTURE.md)
