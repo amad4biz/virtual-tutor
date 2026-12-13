@@ -23,6 +23,13 @@ import {
 } from '../middleware/security.js';
 import { getPlanCatalog, verifyStripeWebhookSignature } from '../services/billingService.js';
 import { getEmailProviderStatus, parseRecipientEmails } from '../services/emailSender.js';
+import {
+  renderAccountApprovedEmail,
+  renderAdminTestEmail,
+  renderPasswordResetEmail,
+  renderPendingSignupOwnerAlertEmail,
+  renderVerifyEmail,
+} from '../services/emailTemplates.js';
 import { inferErrorSource, redactSensitiveText } from '../services/errorLogger.js';
 import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
@@ -459,5 +466,24 @@ test('getEmailProviderStatus exposes replyTo and preview fallback cleanly', () =
     else process.env.EMAIL_REPLY_TO = prevReply;
     if (prevProv === undefined) delete process.env.EMAIL_PROVIDER;
     else process.env.EMAIL_PROVIDER = prevProv;
+  }
+});
+
+test('branded transactional email templates render HTML5 shell, escape XSS, and provide plain text', () => {
+  const templates = [
+    renderVerifyEmail({ parentName: '<script>x</script> Sarah', verifyUrl: 'https://tutor-api.balalpoulo.com/api/auth/verify-email?token=abc' }),
+    renderPasswordResetEmail({ parentName: 'Sarah', resetUrl: 'https://tutor.balalpoulo.com/auth?resetToken=xyz' }),
+    renderPendingSignupOwnerAlertEmail({ parentName: 'Sarah', parentEmail: 'sarah@example.com', childCount: 2, adminUrl: 'https://tutor.balalpoulo.com/admin' }),
+    renderAccountApprovedEmail({ parentName: 'Sarah', loginUrl: 'https://tutor.balalpoulo.com/auth' }),
+    renderAdminTestEmail({ provider: 'resend', fromAddress: 'Tutor Balal <tutor@balalpoulo.com>', replyTo: 'tutor@balalpoulo.com', sentAt: '2026-12-13T00:00:00Z' }),
+  ];
+
+  for (const tpl of templates) {
+    assert.ok(tpl.subject.length > 5);
+    assert.ok(tpl.html.startsWith('<!doctype html>'));
+    assert.ok(tpl.html.includes('icon-192.png'));
+    assert.ok(tpl.html.includes('Balal Poulo'));
+    assert.equal(tpl.html.includes('<script>'), false);
+    assert.ok(tpl.text.length > 20);
   }
 });

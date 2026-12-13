@@ -23,7 +23,11 @@ import {
   ensureFamilyTrial,
 } from '../services/billingService.js';
 import { sendEmail } from '../services/emailSender.js';
-import { escapeHtml } from '../services/parentReportBuilder.js';
+import {
+  renderPasswordResetEmail,
+  renderPendingSignupOwnerAlertEmail,
+  renderVerifyEmail,
+} from '../services/emailTemplates.js';
 import { getPlatformConfig } from '../services/platformConfig.js';
 import { mapStudentRow } from '../services/rewardsEngine.js';
 import { hashSecret, isHashedSecret, verifySecret } from '../utils/password.js';
@@ -138,21 +142,11 @@ function getApiBaseUrl() {
 async function sendVerificationEmail(parent) {
   const rawToken = await createActionToken(parent.id, 'email_verify', 24 * 60);
   const verifyUrl = `${getApiBaseUrl()}/api/auth/verify-email?token=${encodeURIComponent(rawToken)}`;
+  const emailContent = renderVerifyEmail({ parentName: parent.name, verifyUrl });
 
   await sendEmail({
     to: [parent.email],
-    subject: '🦉 Verify your Tutor Balal parent email',
-    html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
-      <h2>🦉 Welcome to Tutor Balal, ${escapeHtml(parent.name)}!</h2>
-      <p>Please confirm your parent email address so you can recover your password, receive progress updates, and manage your family’s privacy settings.</p>
-      <p style="margin:24px 0;">
-        <a href="${escapeHtml(verifyUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
-          ✅ Verify My Email Address
-        </a>
-      </p>
-      <p style="color:#64748b;font-size:13px;">This link expires in 24 hours. If you didn’t create this account, you can safely ignore this email.</p>
-    </div>`,
-    text: `Welcome to Tutor Balal, ${parent.name}!\nVerify your parent email address (expires in 24 hours):\n${verifyUrl}`,
+    ...emailContent,
   });
 
   return verifyUrl;
@@ -174,19 +168,16 @@ async function notifyOwnerOfPendingSignup(parent, childCount) {
   const ownerEmails = getOwnerNotificationEmails();
   if (ownerEmails.length === 0) return;
   const adminUrl = `${getAppBaseUrl()}/admin`;
+  const emailContent = renderPendingSignupOwnerAlertEmail({
+    parentName: parent.name,
+    parentEmail: parent.email,
+    childCount,
+    adminUrl,
+  });
+
   await sendEmail({
     to: ownerEmails,
-    subject: `🛡️ New Tutor Balal signup waiting for approval: ${parent.name}`,
-    html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
-      <h2>🛡️ New Family Account Pending Approval</h2>
-      <p><strong>${escapeHtml(parent.name)}</strong> (${escapeHtml(parent.email)}) just requested free access to Tutor Balal${childCount > 0 ? ` with ${childCount} child profile` : ''}.</p>
-      <p style="margin:24px 0;">
-        <a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
-          Review &amp; Approve in Admin Console
-        </a>
-      </p>
-    </div>`,
-    text: `New Tutor Balal signup pending approval: ${parent.name} (${parent.email}). Review at ${adminUrl}`,
+    ...emailContent,
   });
 }
 
@@ -568,20 +559,10 @@ router.post('/forgot-password', authFormLimiter, async (req, res, next) => {
     const rawToken = await createActionToken(parent.id, 'password_reset', 30);
     const resetUrl = `${getAppBaseUrl()}/auth?resetToken=${encodeURIComponent(rawToken)}`;
 
+    const emailContent = renderPasswordResetEmail({ parentName: parent.name, resetUrl });
     const sendRes = await sendEmail({
       to: [parent.email],
-      subject: '🔐 Reset your Tutor Balal parent password',
-      html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
-        <h2>🔐 Password Reset Request</h2>
-        <p>Hi ${escapeHtml(parent.name)}, click the button below to choose a new password for your Tutor Balal family account:</p>
-        <p style="margin:24px 0;">
-          <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
-            Reset My Password
-          </a>
-        </p>
-        <p style="color:#64748b;font-size:13px;">This link expires in 30 minutes and can only be used once. If you didn’t request this, ignore this email.</p>
-      </div>`,
-      text: `Hi ${parent.name},\nReset your Tutor Balal password (expires in 30 minutes):\n${resetUrl}`,
+      ...emailContent,
     });
 
     if (process.env.NODE_ENV !== 'production' && sendRes.provider === 'preview') {

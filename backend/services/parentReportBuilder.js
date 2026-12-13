@@ -669,32 +669,47 @@ export function renderParentProgressEmail(
        </p>`
     : '';
 
+  const appBase = String(process.env.APP_PUBLIC_URL || 'https://tutor.balalpoulo.com').replace(/\/+$/, '');
+  const logoUrl = `${appBase}/icon-192.png`;
+  const preheaderText = `${report.periodLabel} update for ${namesSummary} — wins, tricky spots, and a 5-minute parent plan.`;
+
   const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="x-apple-disable-message-reformatting" />
   <title>${escapeHtml(subject)}</title>
 </head>
-<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="display:none;font-size:1px;color:#f1f5f9;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">${escapeHtml(preheaderText)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
   <div style="max-width:640px;margin:0 auto;padding:24px 14px;">
-    <div style="background:linear-gradient(135deg,#1d4ed8,#0f766e);border-radius:18px;padding:22px 24px;color:#ffffff;margin-bottom:18px;">
-      <div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">
-        🦉 Tutor Balal • ${escapeHtml(report.periodLabel)} Family Progress Digest
-      </div>
-      <h1 style="margin:6px 0 4px;font-size:22px;line-height:1.25;">
-        Hi ${escapeHtml(report.parent.name)}! Here’s how ${escapeHtml(namesSummary)} did.
-      </h1>
-      <p style="margin:0;font-size:14px;opacity:.92;">
-        Summary of the last ${report.periodDays} ${report.periodDays === 1 ? 'day' : 'days'} — wins, tricky spots, and a quick 5-minute parent game plan.
-      </p>
+    <div style="background-color:#1d4ed8;background-image:linear-gradient(135deg,#1d4ed8,#0f766e);border-radius:18px;padding:22px 24px;color:#ffffff;margin-bottom:18px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        <tr>
+          <td width="56" valign="top" style="padding-right:14px;">
+            <img src="${escapeHtml(logoUrl)}" alt="Tutor Balal" width="46" height="46" style="display:block;width:46px;height:46px;border-radius:12px;border:2px solid rgba(255,255,255,0.35);background:#ffffff;" />
+          </td>
+          <td valign="middle">
+            <div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#dbeafe;">
+              Tutor Balal • ${escapeHtml(report.periodLabel)} Family Progress Digest
+            </div>
+            <h1 style="margin:6px 0 4px;font-size:21px;line-height:1.25;color:#ffffff;">
+              Hi ${escapeHtml(report.parent.name)}! Here’s how ${escapeHtml(namesSummary)} did.
+            </h1>
+            <p style="margin:0;font-size:14px;color:#e0f2fe;">
+              Summary of the last ${report.periodDays} ${report.periodDays === 1 ? 'day' : 'days'} — wins, tricky spots, and a quick 5-minute parent game plan.
+            </p>
+          </td>
+        </tr>
+      </table>
     </div>
 
     ${childBlocksHtml || '<p style="color:#475569;">No child profiles found yet.</p>'}
     ${ctaHtml}
 
-    <div style="text-align:center;padding:12px 8px;color:#64748b;font-size:12px;">
-      <p style="margin:0;">Sent by Tutor Balal Virtual Tutor • 100% factual summary from your family’s practice log.</p>
+    <div style="text-align:center;padding:12px 8px;color:#64748b;font-size:12px;line-height:1.6;">
+      <p style="margin:0;">Sent by <strong style="color:#334155;">Tutor Balal</strong> (Balal Poulo) • 100% factual summary from your family’s practice log.</p>
       ${unsubHtml}
     </div>
   </div>

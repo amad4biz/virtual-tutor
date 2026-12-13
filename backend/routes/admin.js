@@ -20,7 +20,10 @@ import {
   updateGlobalEmailSettings,
 } from '../services/emailScheduler.js';
 import { getEmailProviderStatus, sendEmail } from '../services/emailSender.js';
-import { escapeHtml } from '../services/parentReportBuilder.js';
+import {
+  renderAccountApprovedEmail,
+  renderAdminTestEmail,
+} from '../services/emailTemplates.js';
 import {
   clearAppErrors,
   ensureErrorLogsTable,
@@ -73,20 +76,13 @@ function getAppBaseUrl() {
 
 async function sendAccountApprovedEmail(parent) {
   const loginUrl = `${getAppBaseUrl()}/auth`;
+  const emailContent = renderAccountApprovedEmail({
+    parentName: parent.name,
+    loginUrl,
+  });
   await sendEmail({
     to: [parent.email],
-    subject: '🎉 Your Tutor Balal family account is approved!',
-    html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
-      <h2>🦉 Welcome to Tutor Balal, ${escapeHtml(parent.name)}!</h2>
-      <p>Great news — your family account has been approved and is ready to use.</p>
-      <p>Sign in with your parent email and password to add your child learners and start math, reading, quests, and money lessons.</p>
-      <p style="margin:24px 0;">
-        <a href="${escapeHtml(loginUrl)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
-          🚀 Sign In to Tutor Balal
-        </a>
-      </p>
-    </div>`,
-    text: `Welcome to Tutor Balal, ${parent.name}!\nYour family account has been approved. Sign in here:\n${loginUrl}`,
+    ...emailContent,
   });
 }
 
@@ -358,20 +354,15 @@ router.post('/settings/email-test', async (req, res, next) => {
     }
     const providerStatus = getEmailProviderStatus();
     const sentAt = new Date().toISOString();
+    const emailContent = renderAdminTestEmail({
+      provider: providerStatus.provider,
+      fromAddress: providerStatus.fromAddress,
+      replyTo: providerStatus.replyTo,
+      sentAt,
+    });
     const result = await sendEmail({
       to: [targetEmail],
-      subject: '🦉 Tutor Balal — Live Email Delivery Test',
-      html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
-        <h2>✅ Tutor Balal Email Delivery Is Live!</h2>
-        <p>This test email was triggered from your <strong>Admin Console</strong> at <code>${escapeHtml(sentAt)}</code>.</p>
-        <p style="color:#475569;font-size:14px;">
-          Provider: <strong>${escapeHtml(providerStatus.provider)}</strong><br/>
-          From: <code>${escapeHtml(providerStatus.fromAddress)}</code>
-          ${providerStatus.replyTo ? `<br/>Reply-To: <code>${escapeHtml(providerStatus.replyTo)}</code>` : ''}
-        </p>
-        <p style="color:#64748b;font-size:13px;">Verification, password reset, approval alerts, welcome emails, and parent digests are ready to deliver.</p>
-      </div>`,
-      text: `Tutor Balal email delivery test succeeded at ${sentAt} via ${providerStatus.provider} (From: ${providerStatus.fromAddress}).`,
+      ...emailContent,
     });
 
     return res.json({
