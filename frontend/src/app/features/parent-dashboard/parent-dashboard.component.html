@@ -230,7 +230,7 @@
           <button
             type="button"
             class="btn btn-primary"
-            (click)="showEditChildForm.set(false); showAddChildForm.set(!showAddChildForm())"
+            (click)="toggleAddChildForm()"
           >
             {{ showAddChildForm() ? '✖️ Close Form' : '➕ Add Child' }}
           </button>
@@ -251,6 +251,86 @@
             No child profiles added yet. Click <strong>➕ Add Child</strong> above to create a learner profile for your child!
           </span>
         </div>
+      }
+
+      @if (showAddChildForm()) {
+        <form id="addChildFormBox" class="add-child-form" (ngSubmit)="addChild()">
+          <h3>➕ Add a New Learner Profile</h3>
+
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="childName">Child’s Name</label>
+              <input
+                id="childName"
+                name="childName"
+                type="text"
+                class="input-control"
+                placeholder="e.g., Leo"
+                [ngModel]="newChildName()"
+                (ngModelChange)="newChildName.set($event)"
+                required
+              />
+            </div>
+
+            <div>
+              <label class="field-label" for="childGrade">Grade Level</label>
+              <select
+                id="childGrade"
+                name="childGrade"
+                class="input-control"
+                [ngModel]="newChildGrade()"
+                (ngModelChange)="newChildGrade.set(+$event)"
+              >
+                @for (g of grades; track g.value) {
+                  <option [value]="g.value">{{ g.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="picker-row">
+            <div>
+              <span class="field-label">Pick Avatar</span>
+              <div class="swatch-list">
+                @for (emoji of avatarChoices; track emoji) {
+                  <button
+                    type="button"
+                    class="emoji-btn"
+                    [class.selected]="newChildEmoji() === emoji"
+                    (click)="newChildEmoji.set(emoji)"
+                  >
+                    {{ emoji }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Pick Badge Color</span>
+              <div class="swatch-list">
+                @for (color of colorChoices; track color) {
+                  <button
+                    type="button"
+                    class="color-btn"
+                    [style.background]="color"
+                    [class.selected]="newChildColor() === color"
+                    [attr.aria-label]="'Color ' + color"
+                    (click)="newChildColor.set(color)"
+                  ></button>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <button type="submit" class="btn btn-success" [disabled]="isSavingChild()">
+              {{ isSavingChild() ? 'Saving...' : '✅ Save Child Profile' }}
+            </button>
+            <button type="button" class="btn btn-outline" (click)="showAddChildForm.set(false)">
+              Cancel
+            </button>
+          </div>
+        </form>
       }
 
       @if (showEditChildForm() && activeStudent().id > 0) {
@@ -289,11 +369,11 @@
           <div class="picker-row">
             <div>
               <span class="field-label">Avatar</span>
-              <div class="swatch-row">
+              <div class="swatch-list">
                 @for (emoji of avatarChoices; track emoji) {
                   <button
                     type="button"
-                    class="emoji-swatch"
+                    class="emoji-btn"
                     [class.selected]="editChildEmoji() === emoji"
                     (click)="editChildEmoji.set(emoji)"
                   >
@@ -304,11 +384,11 @@
             </div>
             <div>
               <span class="field-label">Color</span>
-              <div class="swatch-row">
+              <div class="swatch-list">
                 @for (color of colorChoices; track color) {
                   <button
                     type="button"
-                    class="color-swatch"
+                    class="color-btn"
                     [style.background]="color"
                     [class.selected]="editChildColor() === color"
                     [attr.aria-label]="'Avatar color ' + color"
@@ -319,7 +399,7 @@
             </div>
           </div>
 
-          <div>
+          <div class="form-footer">
             <button type="submit" class="btn btn-primary" [disabled]="isSavingChildProfile()">
               {{ isSavingChildProfile() ? 'Saving...' : '💾 Save Child Profile' }}
             </button>
@@ -419,83 +499,6 @@
             </div>
           }
         </div>
-      }
-
-      @if (showAddChildForm()) {
-        <form class="add-child-form" (ngSubmit)="addChild()">
-          <h3>Add a New Learner Profile</h3>
-
-          <div class="form-grid">
-            <div>
-              <label class="field-label" for="childName">Child’s Name</label>
-              <input
-                id="childName"
-                name="childName"
-                type="text"
-                class="input-control"
-                placeholder="e.g., Leo"
-                [ngModel]="newChildName()"
-                (ngModelChange)="newChildName.set($event)"
-                required
-              />
-            </div>
-
-            <div>
-              <label class="field-label" for="childGrade">Grade Level</label>
-              <select
-                id="childGrade"
-                name="childGrade"
-                class="input-control"
-                [ngModel]="newChildGrade()"
-                (ngModelChange)="newChildGrade.set(+$event)"
-              >
-                @for (g of grades; track g.value) {
-                  <option [value]="g.value">{{ g.label }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <div class="picker-row">
-            <div>
-              <span class="field-label">Pick Avatar</span>
-              <div class="swatch-list">
-                @for (emoji of avatarChoices; track emoji) {
-                  <button
-                    type="button"
-                    class="emoji-btn"
-                    [class.selected]="newChildEmoji() === emoji"
-                    (click)="newChildEmoji.set(emoji)"
-                  >
-                    {{ emoji }}
-                  </button>
-                }
-              </div>
-            </div>
-
-            <div>
-              <span class="field-label">Pick Badge Color</span>
-              <div class="swatch-list">
-                @for (color of colorChoices; track color) {
-                  <button
-                    type="button"
-                    class="color-btn"
-                    [style.background]="color"
-                    [class.selected]="newChildColor() === color"
-                    [attr.aria-label]="'Color ' + color"
-                    (click)="newChildColor.set(color)"
-                  ></button>
-                }
-              </div>
-            </div>
-          </div>
-
-          <div class="form-footer">
-            <button type="submit" class="btn btn-success" [disabled]="isSavingChild()">
-              {{ isSavingChild() ? 'Saving...' : '✅ Save Child Profile' }}
-            </button>
-          </div>
-        </form>
       }
     </div>
 

@@ -538,6 +538,23 @@ export class ParentDashboardComponent implements OnInit {
       });
   }
 
+  toggleAddChildForm(): void {
+    const next = !this.showAddChildForm();
+    this.showEditChildForm.set(false);
+    this.childProfileMessage.set(null);
+    this.errorMessage.set(null);
+    this.showAddChildForm.set(next);
+
+    if (next && typeof document !== 'undefined') {
+      setTimeout(() => {
+        const box = document.getElementById('addChildFormBox');
+        box?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const input = document.getElementById('childName') as HTMLInputElement | null;
+        input?.focus();
+      }, 30);
+    }
+  }
+
   openEditChildForm(): void {
     const current = this.activeStudent();
     if (!current || current.id <= 0) return;

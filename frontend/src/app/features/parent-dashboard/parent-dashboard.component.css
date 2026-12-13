@@ -181,13 +181,14 @@
 }
 
 .add-child-form {
-  background: var(--bg-subtle);
-  border: 2px solid #93c5fd;
+  background: #f8fbff;
+  border: 2px solid #60a5fa;
   border-radius: var(--radius-lg);
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  scroll-margin-top: 90px;
 }
 
 .grade-control-bar {
