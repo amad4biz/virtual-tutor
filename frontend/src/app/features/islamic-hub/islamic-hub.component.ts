@@ -25,9 +25,11 @@ import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { IslamicService } from '../../core/services/islamic.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
+import { VoiceService } from '../../core/services/voice.service';
 
 export type IslamicTab = 'hifz' | 'alphabet' | 'qaida' | 'lessons' | 'duas';
 export type RecallStage = 'read' | 'peek' | 'heart';
+export type LessonCategoryFilter = 'all' | 'stories' | 'foundations' | 'character';
 
 interface AlphabetQuizRound {
   target: ArabicLetterItem;
@@ -48,6 +50,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   private readonly dashboardService = inject(DashboardService);
   private readonly celebrationService = inject(CelebrationService);
   private readonly teacherExplainer = inject(TeacherExplainerService);
+  readonly voiceService = inject(VoiceService);
 
   @ViewChild('traceCanvas') traceCanvasRef?: ElementRef<HTMLCanvasElement>;
 
@@ -109,7 +112,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly isSavingLetter = signal<boolean>(false);
   readonly hasTracedStroke = signal<boolean>(false);
 
-  // ---- K–6 Islamic Lessons state ----
+  // ---- K–6 Islamic Lessons & Inspiring Stories state ----
+  readonly lessonCategoryFilter = signal<LessonCategoryFilter>('all');
   readonly activeLesson = signal<IslamicLesson | null>(null);
   readonly lessonSlideIndex = signal<number>(0);
   readonly inLessonQuiz = signal<boolean>(false);
@@ -172,9 +176,30 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly visibleLessons = computed<IslamicLesson[]>(() => {
     const list = this.overview()?.lessons || [];
     const slug = this.assignedLessonSlug();
-    if (!slug) return list;
-    const match = list.filter((l) => l.slug === slug);
-    return match.length > 0 ? match : list;
+    if (slug) {
+      const match = list.filter((l) => l.slug === slug);
+      return match.length > 0 ? match : list;
+    }
+    const filter = this.lessonCategoryFilter();
+    if (filter === 'stories') {
+      return list.filter((l) => l.category === 'Inspiring Story');
+    }
+    if (filter === 'foundations') {
+      return list.filter((l) => l.category === 'Foundations' || l.category === 'Worship');
+    }
+    if (filter === 'character') {
+      return list.filter((l) => l.category.includes('Manners') || l.category.includes('Character'));
+    }
+    return list;
+  });
+  readonly lessonFilterCounts = computed(() => {
+    const list = this.overview()?.lessons || [];
+    return {
+      all: list.length,
+      stories: list.filter((l) => l.category === 'Inspiring Story').length,
+      foundations: list.filter((l) => l.category === 'Foundations' || l.category === 'Worship').length,
+      character: list.filter((l) => l.category.includes('Manners') || l.category.includes('Character')).length,
+    };
   });
   readonly activeSurah = computed(() => this.hifzMission()?.activeSurah || null);
   readonly currentAyah = computed<HifzAyahItem | null>(() => {
@@ -238,6 +263,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.blendSequenceToken++;
     this.stopAudioPlayback();
     this.stopArabicAudio();
+    this.voiceService.stop();
     this.stopSelfRecording();
     this.clearSelfRecordingUrl();
     for (const url of this.arabicAudioCache.values()) {
@@ -285,6 +311,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.qaidaActivePieceIndex.set(-1);
     this.stopAudioPlayback();
     this.stopArabicAudio();
+    this.voiceService.stop();
     this.activeTab.set(tab);
     this.noticeMessage.set(null);
     if (tab === 'alphabet') {
@@ -1354,6 +1381,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   // =========================================================================
 
   openLesson(lesson: IslamicLesson): void {
+    this.voiceService.stop();
+    this.stopArabicAudio();
     this.activeLesson.set(lesson);
     this.lessonSlideIndex.set(0);
     this.inLessonQuiz.set(false);
@@ -1364,12 +1393,32 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   }
 
   closeLesson(): void {
+    this.voiceService.stop();
+    this.stopArabicAudio();
     this.activeLesson.set(null);
+  }
+
+  readCurrentLessonSlideAloud(): void {
+    const lesson = this.activeLesson();
+    if (!lesson) return;
+    if (this.voiceService.isSpeaking()) {
+      this.voiceService.stop();
+      return;
+    }
+    const slide = lesson.slides[this.lessonSlideIndex()];
+    if (!slide) return;
+    this.stopArabicAudio();
+    const isLast = this.lessonSlideIndex() + 1 >= lesson.slides.length;
+    const extraMoral = isLast && lesson.moralTakeaway ? ` Lesson for your life: ${lesson.moralTakeaway}` : '';
+    const script = `${slide.title}. ${slide.body}${extraMoral}`;
+    this.voiceService.speak(script, undefined, { style: 'teacher', playbackRate: 0.94 });
   }
 
   nextLessonSlide(): void {
     const lesson = this.activeLesson();
     if (!lesson) return;
+    this.voiceService.stop();
+    this.stopArabicAudio();
     if (this.lessonSlideIndex() + 1 < lesson.slides.length) {
       this.lessonSlideIndex.update((i) => i + 1);
     } else {
@@ -1379,6 +1428,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   prevLessonSlide(): void {
     if (this.lessonSlideIndex() > 0) {
+      this.voiceService.stop();
+      this.stopArabicAudio();
       this.lessonSlideIndex.update((i) => i - 1);
     }
   }

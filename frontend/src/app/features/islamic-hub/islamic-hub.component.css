@@ -1455,3 +1455,78 @@
   background: #fee2e2;
   color: #7f1d1d;
 }
+
+/* ---- Inspiring Stories Filter & Storybook Reader ---- */
+.lesson-filter-bar {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.filter-pill {
+  border: 2px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 0.45rem 0.95rem;
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.filter-pill:hover {
+  border-color: #14b8a6;
+}
+
+.filter-pill.active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.lesson-card.story-card {
+  background: linear-gradient(180deg, #fffdf5 0%, #ffffff 42%);
+  border-color: #fde68a;
+}
+
+.lesson-slide-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-bottom: 0.25rem;
+}
+
+.story-audio-btns {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.story-moral-box {
+  margin-top: 0.85rem;
+  background: linear-gradient(135deg, #fffbeb 0%, #ecfdf5 100%);
+  border: 1.5px solid #fbbf24;
+  border-radius: 14px;
+  padding: 0.9rem 1.05rem;
+  text-align: left;
+  width: 100%;
+  max-width: 640px;
+}
+
+.story-moral-box strong {
+  color: #92400e;
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.story-moral-box p {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 600;
+}

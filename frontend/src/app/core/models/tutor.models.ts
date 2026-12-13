@@ -965,6 +965,7 @@ export interface IslamicLesson {
   category: string;
   title: string;
   summary: string;
+  moralTakeaway?: string;
   slides: Array<{
     title: string;
     arabic: string;

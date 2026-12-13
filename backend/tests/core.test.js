@@ -671,3 +671,32 @@ test('Arabic Reading (Qaida) curriculum provides 8 progressive letter-joining le
     }
   }
 });
+
+test('Inspiring Stories lessons include 8 authentic stories with moral takeaways, slides, and 3-question checks', () => {
+  const stories = ISLAMIC_LESSONS.filter((l) => l.category === 'Inspiring Story');
+  assert.equal(stories.length, 8);
+  const slugs = new Set();
+  for (const story of stories) {
+    assert.ok(!slugs.has(story.slug), `Duplicate story slug: ${story.slug}`);
+    slugs.add(story.slug);
+    assert.ok(story.title && story.summary && story.moralTakeaway);
+    assert.equal(story.slides.length, 4);
+    for (const slide of story.slides) {
+      assert.ok(slide.title && slide.arabic && slide.transliteration && slide.body);
+    }
+    assert.equal(story.questions.length, 3);
+    for (const q of story.questions) {
+      assert.ok(q.question && q.choices.length === 4 && q.choices.includes(q.correctChoice));
+      assert.ok(q.hint && q.explanation);
+    }
+  }
+
+  // Stories are directly assignable via Parent Dashboard assignment summary
+  const summary = buildAssignmentSummary({
+    settings: { assignedLessonSlug: 'story-bilal-first-adhan' },
+    completedLessons: new Set(['story-bilal-first-adhan']),
+  });
+  assert.equal(summary.hasAssignment, true);
+  assert.equal(summary.assignedLessonSlug, 'story-bilal-first-adhan');
+  assert.equal(summary.assignedLessonCompleted, true);
+});

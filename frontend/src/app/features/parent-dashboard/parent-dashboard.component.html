@@ -613,7 +613,7 @@
               </div>
 
               <div>
-                <label class="field-label" for="assignLessonSelect">🕌 Assigned Islamic Lesson</label>
+                <label class="field-label" for="assignLessonSelect">🕌 Assigned Islamic Lesson or Story</label>
                 <select
                   id="assignLessonSelect"
                   name="assignedLessonSlug"
@@ -621,10 +621,10 @@
                   [ngModel]="assignedLessonSlug()"
                   (ngModelChange)="assignedLessonSlug.set($event)"
                 >
-                  <option value="">— No specific lesson (Show all lessons) —</option>
+                  <option value="">— No specific lesson/story (Show all) —</option>
                   @for (l of islamData.lessons; track l.slug) {
                     <option [value]="l.slug">
-                      {{ l.emoji }} {{ l.title }}{{ l.completed ? ' ✅' : '' }}
+                      {{ l.emoji }} {{ l.category === 'Inspiring Story' ? '[Story] ' : '' }}{{ l.title }}{{ l.completed ? ' ✅' : '' }}
                     </option>
                   }
                 </select>

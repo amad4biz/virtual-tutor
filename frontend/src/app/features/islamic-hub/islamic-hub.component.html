@@ -1127,11 +1127,48 @@
           @if (!inLessonQuiz()) {
             @let slide = lesson.slides[lessonSlideIndex()];
             <div class="lesson-slide">
-              <span class="muted">Slide {{ lessonSlideIndex() + 1 }} of {{ lesson.slides.length }}</span>
+              <div class="lesson-slide-meta">
+                <span class="muted">
+                  {{ lesson.category === 'Inspiring Story' ? 'Story Page' : 'Slide' }}
+                  {{ lessonSlideIndex() + 1 }} of {{ lesson.slides.length }}
+                </span>
+                <div class="story-audio-btns">
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-primary]="!voiceService.isSpeaking()"
+                    [class.btn-danger]="voiceService.isSpeaking()"
+                    [disabled]="voiceService.isLoadingAudio()"
+                    (click)="readCurrentLessonSlideAloud()"
+                  >
+                    @if (voiceService.isLoadingAudio()) {
+                      ⏳ Loading Voice...
+                    } @else if (voiceService.isSpeaking()) {
+                      ⏹️ Stop Reading
+                    } @else {
+                      🔊 Read Aloud
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    (click)="speakArabic(slide.arabic, slide.transliteration)"
+                  >
+                    🔊 Hear Arabic
+                  </button>
+                </div>
+              </div>
               <h2>{{ slide.title }}</h2>
               <p class="arabic-slide" dir="rtl">{{ slide.arabic }}</p>
               <p class="translit-line">{{ slide.transliteration }}</p>
               <p class="slide-body">{{ slide.body }}</p>
+
+              @if (lesson.moralTakeaway && lessonSlideIndex() + 1 === lesson.slides.length) {
+                <div class="story-moral-box">
+                  <strong>💡 Lesson for My Life</strong>
+                  <p>{{ lesson.moralTakeaway }}</p>
+                </div>
+              }
             </div>
             <div class="lesson-nav-row">
               <button
@@ -1202,14 +1239,63 @@
             <span class="badge badge-gold">📌 Assigned by Mom/Dad</span>
             <span class="muted">Focus on your assigned Islamic lesson below — no distractions!</span>
           </div>
+        } @else {
+          <div class="lesson-filter-bar" role="tablist" aria-label="Filter Islamic Lessons">
+            <button
+              type="button"
+              role="tab"
+              class="filter-pill"
+              [class.active]="lessonCategoryFilter() === 'all'"
+              (click)="lessonCategoryFilter.set('all')"
+            >
+              ✨ All ({{ lessonFilterCounts().all }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="filter-pill"
+              [class.active]="lessonCategoryFilter() === 'stories'"
+              (click)="lessonCategoryFilter.set('stories')"
+            >
+              📖 Inspiring Stories ({{ lessonFilterCounts().stories }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="filter-pill"
+              [class.active]="lessonCategoryFilter() === 'foundations'"
+              (click)="lessonCategoryFilter.set('foundations')"
+            >
+              🕌 Foundations &amp; Worship ({{ lessonFilterCounts().foundations }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="filter-pill"
+              [class.active]="lessonCategoryFilter() === 'character'"
+              (click)="lessonCategoryFilter.set('character')"
+            >
+              💛 Manners &amp; Character ({{ lessonFilterCounts().character }})
+            </button>
+          </div>
         }
         <div class="lessons-grid" [class.single-lesson-grid]="!!assignedLessonSlug()">
           @for (lesson of visibleLessons(); track lesson.slug) {
-            <article class="card lesson-card" [class.lesson-done]="lesson.completed">
+            <article
+              class="card lesson-card"
+              [class.lesson-done]="lesson.completed"
+              [class.story-card]="lesson.category === 'Inspiring Story'"
+            >
               <div class="lesson-card-top">
                 <span class="lesson-emoji">{{ lesson.emoji }}</span>
                 <div class="lesson-badges">
-                  <span class="badge badge-blue">{{ lesson.category }}</span>
+                  <span
+                    class="badge"
+                    [class.badge-teal]="lesson.category === 'Inspiring Story'"
+                    [class.badge-blue]="lesson.category !== 'Inspiring Story'"
+                  >
+                    {{ lesson.category === 'Inspiring Story' ? '📖 Inspiring Story' : lesson.category }}
+                  </span>
                   @if (assignedLessonSlug() === lesson.slug) {
                     <span class="badge badge-gold">📌 Assigned by Parent</span>
                   }
@@ -1227,7 +1313,7 @@
                   🎓 Teach Me First
                 </button>
                 <button type="button" class="btn btn-primary btn-sm" (click)="openLesson(lesson)">
-                  {{ lesson.completed ? 'Review Lesson' : 'Start Lesson →' }}
+                  {{ lesson.completed ? 'Read Again' : (lesson.category === 'Inspiring Story' ? '📖 Read Story →' : 'Start Lesson →') }}
                 </button>
               </div>
               @if (assignedLessonSlug() === lesson.slug && lesson.completed) {
