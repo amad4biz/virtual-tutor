@@ -70,7 +70,7 @@ async function getParentAccessState(parentId) {
 
   await ensureParentApprovalColumns();
   const [rows] = await pool.query(
-    'SELECT id, email, name, role, approval_status FROM parents WHERE id = ? LIMIT 1',
+    'SELECT id, email, name, role, approval_status, email_verified FROM parents WHERE id = ? LIMIT 1',
     [id]
   );
   const state =
@@ -82,6 +82,7 @@ async function getParentAccessState(parentId) {
           name: rows[0].name,
           role: resolveEffectiveRole(rows[0]),
           approvalStatus: rows[0].approval_status || 'approved',
+          emailVerified: rows[0].email_verified === undefined ? true : Boolean(rows[0].email_verified),
         };
 
   parentAccessCache.set(id, { state, at: now });
@@ -284,6 +285,12 @@ export async function requireAuth(req, res, next) {
         return res.status(403).json({
           code: 'ACCOUNT_REJECTED',
           error: 'This account does not have access to Tutor Balal. Contact tutor@balalpoulo.com if you believe this is a mistake.',
+        });
+      }
+      if (access.emailVerified === false) {
+        return res.status(403).json({
+          code: 'EMAIL_NOT_VERIFIED',
+          error: 'Please verify your email address before signing in. Check your inbox or request a fresh verification link.',
         });
       }
     }

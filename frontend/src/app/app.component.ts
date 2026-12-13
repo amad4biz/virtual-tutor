@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { formatGradeLabel } from './core/models/tutor.models';
@@ -30,7 +30,7 @@ import { TeacherMiniLessonComponent } from './shared/teacher-mini-lesson/teacher
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   readonly dashboardService = inject(DashboardService);
   readonly voiceService = inject(VoiceService);
@@ -57,9 +57,18 @@ export class AppComponent implements OnInit {
     () => this.dashboardService.students().length > 0 && this.activeStudent().id > 0
   );
 
+  readonly isSubscribeGateRoute = computed<boolean>(() =>
+    this.currentUrl().startsWith('/subscribe') || this.platformConfig.requiresCheckout()
+  );
+
   readonly isParentOrAdminRoute = computed<boolean>(() => {
     const url = this.currentUrl();
-    return url.startsWith('/parents') || url.startsWith('/admin') || url.startsWith('/profiles');
+    return (
+      url.startsWith('/parents') ||
+      url.startsWith('/admin') ||
+      url.startsWith('/profiles') ||
+      url.startsWith('/subscribe')
+    );
   });
 
   readonly showLearnerHud = computed<boolean>(
@@ -76,6 +85,22 @@ export class AppComponent implements OnInit {
   private lastStudentKey = '';
   private lastChallengeSyncKey = '';
   private lastBillingParentId = 0;
+
+  private readonly onWindowFocus = (): void => {
+    this.platformConfig.ensureConfigLoaded().subscribe();
+    if (this.isAuthenticated() && !this.isStaff()) {
+      this.platformConfig.ensureBillingStatus().subscribe((status) => {
+        if (
+          status?.requiresCheckout &&
+          !this.currentUrl().startsWith('/subscribe') &&
+          !this.currentUrl().startsWith('/legal') &&
+          !this.currentUrl().startsWith('/about')
+        ) {
+          void this.router.navigate(['/subscribe']);
+        }
+      });
+    }
+  };
 
   constructor() {
     effect(() => {
@@ -123,10 +148,16 @@ export class AppComponent implements OnInit {
       .pipe(filter((ev): ev is NavigationEnd => ev instanceof NavigationEnd))
       .subscribe((ev) => this.currentUrl.set(ev.urlAfterRedirects || ev.url));
 
+    window.addEventListener('focus', this.onWindowFocus);
+
     this.platformConfig.loadConfig().subscribe();
     if (this.authService.isAuthenticated()) {
       this.authService.refreshMe().subscribe();
     }
+  }
+
+  ngOnDestroy(): void {
+    window.removeEventListener('focus', this.onWindowFocus);
   }
 
   showNavModule(moduleKey: string): boolean {

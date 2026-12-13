@@ -27,15 +27,20 @@ const DEFAULT_CONFIG: PlatformFeatureConfig = {
   updatedAt: null,
 };
 
+const FRESH_TTL_MS = 15_000;
+
 @Injectable({
   providedIn: 'root',
 })
 export class PlatformConfigService {
   private readonly http = inject(HttpClient);
+  private configFetchedAt = 0;
+  private billingFetchedAt = 0;
 
   readonly config = signal<PlatformFeatureConfig>(DEFAULT_CONFIG);
   readonly billingStatus = signal<BillingStatusResponse | null>(null);
   readonly loaded = signal<boolean>(false);
+  readonly billingLoaded = signal<boolean>(false);
 
   readonly paymentsEnabled = computed<boolean>(() => Boolean(this.config().paymentsEnabled));
   readonly requireApprovalWhenFree = computed<boolean>(
@@ -45,6 +50,7 @@ export class PlatformConfigService {
   readonly enforcePaywall = computed<boolean>(
     () => Boolean(this.config().paymentsEnabled && this.config().enforcePaywall)
   );
+  readonly requiresCheckout = computed<boolean>(() => Boolean(this.billingStatus()?.requiresCheckout));
   readonly definitions = computed<ModuleDefinition[]>(() => this.config().definitions || []);
 
   loadConfig(): Observable<PlatformFeatureConfig> {
@@ -54,6 +60,7 @@ export class PlatformConfigService {
           this.config.set(cfg);
         }
         this.loaded.set(true);
+        this.configFetchedAt = Date.now();
       }),
       catchError(() => {
         this.loaded.set(true);
@@ -62,15 +69,49 @@ export class PlatformConfigService {
     );
   }
 
+  ensureConfigLoaded(force = false): Observable<PlatformFeatureConfig> {
+    const isFresh = this.loaded() && Date.now() - this.configFetchedAt < FRESH_TTL_MS;
+    if (!force && isFresh) {
+      return of(this.config());
+    }
+    return this.loadConfig();
+  }
+
   loadBillingStatus(): Observable<BillingStatusResponse | null> {
     return this.http.get<BillingStatusResponse>('/api/billing/status').pipe(
-      tap((status) => this.billingStatus.set(status)),
-      catchError(() => of(null))
+      tap((status) => {
+        this.billingStatus.set(status);
+        this.billingLoaded.set(true);
+        this.billingFetchedAt = Date.now();
+      }),
+      catchError(() => {
+        this.billingLoaded.set(true);
+        return of(null);
+      })
     );
+  }
+
+  ensureBillingStatus(force = false): Observable<BillingStatusResponse | null> {
+    const isFresh =
+      this.billingLoaded() &&
+      Boolean(this.billingStatus()) &&
+      Date.now() - this.billingFetchedAt < FRESH_TTL_MS;
+    if (!force && isFresh) {
+      return of(this.billingStatus());
+    }
+    return this.loadBillingStatus();
+  }
+
+  setBillingStatus(status: BillingStatusResponse | null): void {
+    this.billingStatus.set(status);
+    this.billingLoaded.set(Boolean(status));
+    this.billingFetchedAt = status ? Date.now() : 0;
   }
 
   clearBillingStatus(): void {
     this.billingStatus.set(null);
+    this.billingLoaded.set(false);
+    this.billingFetchedAt = 0;
   }
 
   applyConfig(next: PlatformFeatureConfig): void {
@@ -79,6 +120,7 @@ export class PlatformConfigService {
       ...next,
       definitions: next.definitions || prev.definitions,
     }));
+    this.configFetchedAt = Date.now();
   }
 
   isModuleEnabled(moduleKey: string): boolean {
@@ -103,9 +145,9 @@ export class PlatformConfigService {
     if (!this.isModuleEnabled(moduleKey)) {
       return 'disabled';
     }
-    if (this.enforcePaywall() && this.isModulePaid(moduleKey)) {
+    if (this.paymentsEnabled()) {
       const status = this.billingStatus();
-      if (status && !status.isEntitled) {
+      if (status && (!status.isEntitled || status.requiresCheckout)) {
         return 'paid';
       }
     }

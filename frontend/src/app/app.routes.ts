@@ -6,6 +6,7 @@ import {
   guestGuard,
   landingGuard,
   requireChildGuard,
+  subscriptionGuard,
 } from './core/guards/auth.guard';
 
 export const routes: Routes = [
@@ -31,12 +32,21 @@ export const routes: Routes = [
     title: 'Admin Sign In — Tutor Balal',
   },
   {
+    path: 'subscribe',
+    loadComponent: () =>
+      import('./features/subscribe-gate/subscribe-gate.component').then(
+        (m) => m.SubscribeGateComponent
+      ),
+    canActivate: [authGuard],
+    title: 'Start Your Free Trial — Tutor Balal',
+  },
+  {
     path: 'profiles',
     loadComponent: () =>
       import('./features/profile-picker/profile-picker.component').then(
         (m) => m.ProfilePickerComponent
       ),
-    canActivate: [authGuard],
+    canActivate: [authGuard, subscriptionGuard],
     title: 'Who’s Learning Today? — Tutor Balal',
   },
   {
@@ -45,7 +55,7 @@ export const routes: Routes = [
       import('./features/homework-snapper/homework-snapper.component').then(
         (m) => m.HomeworkSnapperComponent
       ),
-    canActivate: [authGuard, requireChildGuard, featureRouteGuard('math')],
+    canActivate: [authGuard, subscriptionGuard, requireChildGuard, featureRouteGuard('math')],
     title: 'Math Helper — Tutor Balal',
   },
   {
@@ -54,7 +64,7 @@ export const routes: Routes = [
       import('./features/tutor-session/tutor-session.component').then(
         (m) => m.TutorSessionComponent
       ),
-    canActivate: [authGuard, requireChildGuard, featureRouteGuard('math')],
+    canActivate: [authGuard, subscriptionGuard, requireChildGuard, featureRouteGuard('math')],
     title: 'Tutor Session — Tutor Balal',
   },
   {
@@ -63,28 +73,28 @@ export const routes: Routes = [
       import('./features/reading-coach/reading-coach.component').then(
         (m) => m.ReadingCoachComponent
       ),
-    canActivate: [authGuard, requireChildGuard, featureRouteGuard('reading')],
+    canActivate: [authGuard, subscriptionGuard, requireChildGuard, featureRouteGuard('reading')],
     title: 'Reading Coach — Tutor Balal',
   },
   {
     path: 'quests',
     loadComponent: () =>
       import('./features/daily-quests/daily-quests.component').then((m) => m.DailyQuestsComponent),
-    canActivate: [authGuard, requireChildGuard, featureRouteGuard('quests')],
+    canActivate: [authGuard, subscriptionGuard, requireChildGuard, featureRouteGuard('quests')],
     title: 'Daily Quests — Tutor Balal',
   },
   {
     path: 'finance',
     loadComponent: () =>
       import('./features/finance-hub/finance-hub.component').then((m) => m.FinanceHubComponent),
-    canActivate: [authGuard, requireChildGuard, featureRouteGuard('finance')],
+    canActivate: [authGuard, subscriptionGuard, requireChildGuard, featureRouteGuard('finance')],
     title: 'Money Smarts — Tutor Balal',
   },
   {
     path: 'rewards',
     loadComponent: () =>
       import('./features/rewards-hub/rewards-hub.component').then((m) => m.RewardsHubComponent),
-    canActivate: [authGuard, requireChildGuard, featureRouteGuard('rewards')],
+    canActivate: [authGuard, subscriptionGuard, requireChildGuard, featureRouteGuard('rewards')],
     title: 'Star Shop & Badges — Tutor Balal',
   },
   {
@@ -93,7 +103,7 @@ export const routes: Routes = [
       import('./features/feature-locked/feature-locked.component').then(
         (m) => m.FeatureLockedComponent
       ),
-    canActivate: [authGuard],
+    canActivate: [authGuard, subscriptionGuard],
     title: 'Module Unavailable — Tutor Balal',
   },
   {
@@ -102,7 +112,7 @@ export const routes: Routes = [
       import('./features/parent-dashboard/parent-dashboard.component').then(
         (m) => m.ParentDashboardComponent
       ),
-    canActivate: [authGuard],
+    canActivate: [authGuard, subscriptionGuard],
     title: 'Parent Dashboard — Tutor Balal',
   },
   {

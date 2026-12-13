@@ -26,18 +26,15 @@ export function evaluateFeatureAccess({ config, moduleKey, role = 'parent', isEn
     };
   }
 
-  const requiresPaid =
-    Boolean(config?.paymentsEnabled) &&
-    Boolean(config?.enforcePaywall) &&
-    mod?.access === 'paid';
+  const requiresSubscription = Boolean(config?.paymentsEnabled);
 
-  if (requiresPaid && !isEntitled) {
+  if (requiresSubscription && !isEntitled) {
     return {
       allowed: false,
       statusCode: 402,
       code: 'SUBSCRIPTION_REQUIRED',
       moduleKey,
-      error: `${label} is a Family Pro module. Ask a parent to upgrade in the Parent Dashboard to unlock it.`,
+      error: `Start your free trial ($0 today) or apply an invite discount code to unlock ${label}.`,
     };
   }
 
@@ -71,10 +68,7 @@ export function requireFeature(moduleKey) {
 
       const mod = config.modules?.[moduleKey];
       const needsSubscriptionCheck =
-        mod?.enabled !== false &&
-        Boolean(config.paymentsEnabled) &&
-        Boolean(config.enforcePaywall) &&
-        mod?.access === 'paid';
+        mod?.enabled !== false && Boolean(config.paymentsEnabled);
 
       let isEntitled = true;
       if (needsSubscriptionCheck && req.parent?.id) {
@@ -96,6 +90,46 @@ export function requireFeature(moduleKey) {
       return next(err);
     }
   };
+}
+
+/**
+ * Express middleware (after requireAuth): blocks unsubscribed non-staff accounts
+ * from dashboard/student endpoints whenever Payments Mode is enabled.
+ */
+export async function requireActiveSubscription(req, res, next) {
+  try {
+    const config = await getPlatformConfig();
+    if (!config.paymentsEnabled) {
+      return next();
+    }
+
+    let role = req.parent?.role || 'parent';
+    if (req.parent?.id) {
+      const [[parentRow]] = await pool
+        .query('SELECT id, email, role FROM parents WHERE id = ? LIMIT 1', [req.parent.id])
+        .catch(() => [[]]);
+      if (parentRow) {
+        role = resolveEffectiveRole(parentRow);
+        req.parent.role = role;
+      }
+    }
+
+    if (role === 'owner' || role === 'admin') {
+      return next();
+    }
+
+    const sub = await getSubscriptionStatus(req.parent.id, role);
+    if (!sub.isEntitled) {
+      return res.status(402).json({
+        error: 'Start your 7-day free trial ($0 today) or apply an invite discount code to continue.',
+        code: 'SUBSCRIPTION_REQUIRED',
+      });
+    }
+
+    return next();
+  } catch (err) {
+    return next(err);
+  }
 }
 
 /**

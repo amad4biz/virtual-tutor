@@ -15,6 +15,9 @@ export interface ParentAccount {
 export interface AuthResponse {
   token?: string;
   pendingApproval?: boolean;
+  requiresEmailVerification?: boolean;
+  email?: string;
+  devVerifyUrl?: string;
   message?: string;
   parent: ParentAccount;
   students: StudentProfile[];
@@ -767,6 +770,7 @@ export interface AdminFamilyRow {
     planTier: string;
     status: string;
     trialEndsAt: string | null;
+    hasStripeSubscription?: boolean;
   };
   emailPreferences: ParentEmailPreferences;
 }
@@ -838,15 +842,37 @@ export interface BillingStatusResponse {
   planTier: 'free_trial' | 'family_monthly' | 'family_annual' | 'lifetime_admin';
   status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
   isEntitled: boolean;
+  requiresCheckout?: boolean;
+  eligibleForTrial?: boolean;
+  trialDays?: number;
   trialEndsAt: string | null;
   trialDaysRemaining: number;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   maxChildren: number;
   hasStripeCustomer: boolean;
+  hasStripeSubscription?: boolean;
   stripeConfigured: boolean;
   paymentsEnabled?: boolean;
   enforcePaywall: boolean;
+}
+
+export interface PromoCodeInfo {
+  id: string;
+  code: string;
+  active: boolean;
+  percentOff: number | null;
+  amountOff: number | null;
+  currency: string;
+  duration: 'forever' | 'once' | 'repeating';
+  durationInMonths: number | null;
+  timesRedeemed: number;
+  maxRedemptions: number | null;
+  expiresAt: string | null;
+  createdAt: string | null;
+  isFreeForever: boolean;
+  summary: string;
+  valid?: boolean;
 }
 
 export function formatGradeLabel(gradeLevel: number): string {

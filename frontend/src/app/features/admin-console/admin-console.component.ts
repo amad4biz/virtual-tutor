@@ -14,6 +14,7 @@ import {
   ModuleAccessTier,
   ModuleDefinition,
   PlatformFeatureConfig,
+  PromoCodeInfo,
 } from '../../core/models/tutor.models';
 import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -47,11 +48,23 @@ export class AdminConsoleComponent implements OnInit {
   readonly usageSegmentFilter = signal<UsageSegmentFilter>('all');
   readonly usageSearchQuery = signal<string>('');
   readonly updatingApprovalId = signal<number | null>(null);
+  readonly updatingSubId = signal<number | null>(null);
   readonly deletingFamilyId = signal<number | null>(null);
 
   // Feature & Payment controls
   readonly isSavingConfig = signal<boolean>(false);
   readonly trialDaysInput = signal<number>(7);
+
+  // Stripe Promo / VIP Discount Codes state
+  readonly promoCodes = signal<PromoCodeInfo[]>([]);
+  readonly isLoadingPromos = signal<boolean>(false);
+  readonly isCreatingPromo = signal<boolean>(false);
+  readonly deactivatingPromoId = signal<string | null>(null);
+  readonly newPromoCode = signal<string>('');
+  readonly newPromoPercent = signal<number>(100);
+  readonly newPromoDuration = signal<'forever' | 'once' | 'repeating'>('forever');
+  readonly newPromoMonths = signal<number>(3);
+  readonly newPromoMaxUses = signal<string>('');
 
   // Error Logs tab state
   readonly errorLogs = signal<AppErrorLogItem[]>([]);
@@ -163,6 +176,8 @@ export class AdminConsoleComponent implements OnInit {
     this.errorMessage.set(null);
     if (tab === 'errors') {
       this.loadErrorLogs();
+    } else if (tab === 'features') {
+      this.loadPromoCodes();
     }
   }
 
@@ -186,6 +201,8 @@ export class AdminConsoleComponent implements OnInit {
         this.totalOpenErrors.set(data.platformStats.totalOpenErrors ?? 0);
         if (this.activeTab() === 'errors') {
           this.loadErrorLogs();
+        } else if (this.activeTab() === 'features') {
+          this.loadPromoCodes();
         }
       },
       error: (err) => {
@@ -249,6 +266,139 @@ export class AdminConsoleComponent implements OnInit {
     this.savePlatformConfig(
       { trialDays: days },
       `✅ New family free trial length updated to ${days} days.`
+    );
+  }
+
+  isFamilyEntitled(fam: AdminFamilyRow): boolean {
+    if (fam.role === 'owner' || fam.role === 'admin') return true;
+    const sub = fam.subscription;
+    if (!sub) return false;
+    const isComped = sub.planTier !== 'free_trial' && sub.status === 'active';
+    const hasStripe = Boolean(sub.hasStripeSubscription) && (sub.status === 'active' || sub.status === 'trialing');
+    return isComped || hasStripe;
+  }
+
+  toggleFamilyCompedAccess(fam: AdminFamilyRow): void {
+    if (this.updatingSubId()) return;
+    const currentlyFreeOrEntitled = this.isFamilyEntitled(fam);
+    const nextComped = !currentlyFreeOrEntitled;
+    this.updatingSubId.set(fam.parentId);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService.setFamilyCompedAccess(fam.parentId, nextComped).subscribe({
+      next: (res) => {
+        this.updatingSubId.set(null);
+        this.overview.update((curr) =>
+          curr
+            ? {
+                ...curr,
+                families: curr.families.map((f) =>
+                  f.parentId === fam.parentId ? { ...f, subscription: res.subscription } : f
+                ),
+              }
+            : curr
+        );
+        this.noticeMessage.set(
+          nextComped
+            ? `🎁 Granted free Family Pro access to ${fam.name} (${fam.email}) — they will bypass /subscribe.`
+            : `🔒 Revoked free access for ${fam.name} (${fam.email}) — they will be asked to subscribe on next login.`
+        );
+      },
+      error: (err) => {
+        this.updatingSubId.set(null);
+        this.errorMessage.set(err?.error?.error || 'Could not update family subscription access.');
+      },
+    });
+  }
+
+  // =========================================================================
+  // Stripe Promo & VIP Discount Codes
+  // =========================================================================
+
+  loadPromoCodes(): void {
+    this.isLoadingPromos.set(true);
+    this.adminService.getPromoCodes().subscribe({
+      next: (res) => {
+        this.isLoadingPromos.set(false);
+        this.promoCodes.set(res.promoCodes || []);
+      },
+      error: (err) => {
+        this.isLoadingPromos.set(false);
+        this.errorMessage.set(err?.error?.error || 'Could not load Stripe promo codes.');
+      },
+    });
+  }
+
+  createPromoCode(): void {
+    const code = this.newPromoCode().trim().toUpperCase();
+    if (!code) {
+      this.errorMessage.set('Enter a promo code name first (for example: FAMILYFREE).');
+      return;
+    }
+    const maxUsesRaw = this.newPromoMaxUses().trim();
+    const maxRedemptions = maxUsesRaw ? Number(maxUsesRaw) : null;
+
+    this.isCreatingPromo.set(true);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService
+      .createPromoCode({
+        code,
+        percentOff: Number(this.newPromoPercent()) || 100,
+        duration: this.newPromoDuration(),
+        durationInMonths: this.newPromoDuration() === 'repeating' ? Number(this.newPromoMonths()) || 3 : null,
+        maxRedemptions: maxRedemptions && maxRedemptions > 0 ? maxRedemptions : null,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isCreatingPromo.set(false);
+          this.promoCodes.update((list) => [res.promoCode, ...list]);
+          this.newPromoCode.set('');
+          this.newPromoMaxUses.set('');
+          this.noticeMessage.set(
+            `🎟️ Created promo code "${res.promoCode.code}" (${res.promoCode.summary}). Share it directly or copy its invite link!`
+          );
+        },
+        error: (err) => {
+          this.isCreatingPromo.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not create Stripe promo code.');
+        },
+      });
+  }
+
+  deactivatePromoCode(promo: PromoCodeInfo): void {
+    if (this.deactivatingPromoId()) return;
+    this.deactivatingPromoId.set(promo.id);
+    this.errorMessage.set(null);
+    this.adminService.deactivatePromoCode(promo.id).subscribe({
+      next: (res) => {
+        this.deactivatingPromoId.set(null);
+        this.promoCodes.update((list) =>
+          list.map((item) => (item.id === promo.id ? res.promoCode : item))
+        );
+        this.noticeMessage.set(`🚫 Deactivated promo code "${promo.code}".`);
+      },
+      error: (err) => {
+        this.deactivatingPromoId.set(null);
+        this.errorMessage.set(err?.error?.error || 'Could not deactivate promo code.');
+      },
+    });
+  }
+
+  copyPromoCode(code: string, asLink = false): void {
+    const text = asLink
+      ? `${window.location.origin}/subscribe?promo=${encodeURIComponent(code)}`
+      : code;
+    navigator.clipboard?.writeText(text).then(
+      () =>
+        this.noticeMessage.set(
+          asLink
+            ? `🔗 Copied direct invite link for "${code}" to clipboard!`
+            : `📋 Copied promo code "${code}" to clipboard!`
+        ),
+      () => this.noticeMessage.set(`Share this ${asLink ? 'link' : 'code'}: ${text}`)
     );
   }
 

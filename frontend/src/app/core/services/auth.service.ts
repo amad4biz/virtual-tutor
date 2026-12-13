@@ -17,6 +17,23 @@ const PARENT_STORAGE_KEY = 'professor_owl_auth_parent';
 const PIN_UNLOCK_STORAGE_KEY = 'professor_owl_parent_pin_unlocked';
 const PIN_TOKEN_STORAGE_KEY = 'professor_owl_parent_pin_token';
 
+function isJwtValid(token: string | null): boolean {
+  if (!token) return false;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = atob(base64);
+    const payload = JSON.parse(json) as { exp?: number };
+    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) {
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -31,11 +48,17 @@ export class AuthService {
   readonly parentPinToken = signal<string | null>(this.readPinToken());
   readonly parentPinUnlocked = computed<boolean>(() => Boolean(this.parentPinToken()));
 
-  readonly isAuthenticated = computed<boolean>(() => Boolean(this.token()));
+  readonly isAuthenticated = computed<boolean>(() => isJwtValid(this.token()));
 
   private readStoredToken(): string | null {
     try {
-      return localStorage.getItem(TOKEN_STORAGE_KEY);
+      const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (raw && !isJwtValid(raw)) {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        localStorage.removeItem(PARENT_STORAGE_KEY);
+        return null;
+      }
+      return raw;
     } catch {
       return null;
     }
@@ -83,7 +106,7 @@ export class AuthService {
   register(payload: RegisterPayload): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/register', payload).pipe(
       tap((res) => {
-        if (!res.pendingApproval && res.token) {
+        if (!res.pendingApproval && !res.requiresEmailVerification && res.token) {
           this.lockParentDashboard();
           this.persistSession(res);
         }
@@ -161,11 +184,15 @@ export class AuthService {
     });
   }
 
-  resendVerificationEmail(): Observable<{ sent?: boolean; verified?: boolean; message: string }> {
-    return this.http.post<{ sent?: boolean; verified?: boolean; message: string }>(
-      '/api/auth/resend-verification',
-      {}
-    );
+  resendVerificationEmail(
+    email?: string
+  ): Observable<{ sent?: boolean; verified?: boolean; message: string; devVerifyUrl?: string }> {
+    return this.http.post<{
+      sent?: boolean;
+      verified?: boolean;
+      message: string;
+      devVerifyUrl?: string;
+    }>('/api/auth/resend-verification', email ? { email } : {});
   }
 
   deleteAccount(password: string, pinCode: string): Observable<{ deleted: boolean; message: string }> {

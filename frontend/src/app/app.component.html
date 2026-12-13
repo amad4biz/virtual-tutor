@@ -3,7 +3,7 @@
     <div class="header-inner">
       <a
         class="brand"
-        [routerLink]="isAuthenticated() ? (hasChildProfile() ? '/math' : (isStaff() ? '/admin' : '/profiles')) : '/'"
+        [routerLink]="isAuthenticated() ? '/profiles' : '/'"
         aria-label="Tutor Balal Home"
       >
         <span class="owl-badge" aria-hidden="true">
@@ -18,7 +18,7 @@
         </div>
       </a>
 
-      @if (isAuthenticated()) {
+      @if (isAuthenticated() && !isSubscribeGateRoute()) {
         <!-- Desktop Navigation -->
         <nav class="desktop-nav" aria-label="Primary Navigation">
           @if (showNavModule('math')) {
@@ -117,7 +117,7 @@
             }
           }
         </div>
-      } @else {
+      } @else if (!isAuthenticated()) {
         <nav class="public-header-links" aria-label="Public Navigation">
           <a class="nav-pill" routerLink="/about" routerLinkActive="active">
             <span aria-hidden="true">💛</span>
@@ -220,7 +220,7 @@
     <router-outlet></router-outlet>
   </main>
 
-  @if (isAuthenticated()) {
+  @if (isAuthenticated() && !isSubscribeGateRoute()) {
     <!-- Mobile Bottom Navigation Bar (large >= 54px touch targets) -->
     <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
       @if (showNavModule('math')) {

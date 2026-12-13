@@ -28,9 +28,18 @@ import {
   renderPendingSignupOwnerAlertEmail,
   renderVerifyEmail,
 } from '../services/emailTemplates.js';
-import { getPlatformConfig } from '../services/platformConfig.js';
+import { ensurePlatformConfigTable, getPlatformConfig } from '../services/platformConfig.js';
 import { mapStudentRow } from '../services/rewardsEngine.js';
 import { hashSecret, isHashedSecret, verifySecret } from '../utils/password.js';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 const router = express.Router();
 
@@ -57,7 +66,7 @@ const pinRouteLimiter = createRateLimiter({
   message: 'Too many Parent PIN attempts from this network. Please try again later.',
 });
 
-async function ensureAuthHygieneSchema() {
+export async function ensureAuthHygieneSchema() {
   if (authHygieneEnsured) return;
   await ensureParentRoleColumn();
   await ensureParentApprovalColumns();
@@ -106,6 +115,22 @@ async function ensureAuthHygieneSchema() {
         CONSTRAINT fk_auth_tokens_parent FOREIGN KEY (parent_id) REFERENCES parents(id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+
+    // One-time grandfather migration: mark all pre-existing parent accounts as verified so only new signups must verify
+    await ensurePlatformConfigTable();
+    const [[gfRow]] = await pool.query(
+      `SELECT setting_key FROM app_settings WHERE setting_key = 'email_verify_grandfather_v1' LIMIT 1`
+    );
+    if (!gfRow) {
+      await pool.query(`UPDATE parents SET email_verified = TRUE WHERE email_verified = FALSE`);
+      await pool.query(
+        `INSERT INTO app_settings (setting_key, setting_value)
+         VALUES ('email_verify_grandfather_v1', ?)
+         ON DUPLICATE KEY UPDATE setting_key = setting_key`,
+        [new Date().toISOString()]
+      );
+    }
+
     authHygieneEnsured = true;
   } catch {
     // Non-fatal if DB is still booting
@@ -290,25 +315,44 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     const parent = mapParent(parentRow);
     await ensureFamilyTrial(parent.id, parent.role).catch(() => {});
 
-    if (needsApproval) {
-      notifyOwnerOfPendingSignup(parent, studentRows.length).catch(() => {});
+    // Staff/owner accounts sign in directly; all new parent accounts must verify their email before login
+    if (parent.role === 'owner' || parent.role === 'admin') {
+      await pool.query('UPDATE parents SET email_verified = TRUE WHERE id = ?', [parent.id]).catch(() => {});
+      parent.emailVerified = true;
+      const token = signParentToken(parent);
       return res.status(201).json({
-        pendingApproval: true,
-        message:
-          'Your family account request has been received! Tutor Balal is currently in free early access — your account will be activated as soon as an admin approves it.',
+        pendingApproval: false,
+        requiresEmailVerification: false,
+        token,
         parent,
         students: studentRows.map(mapStudent),
       });
     }
 
-    const token = signParentToken(parent);
-    sendVerificationEmail(parent).catch(() => {});
+    if (needsApproval) {
+      notifyOwnerOfPendingSignup(parent, studentRows.length).catch(() => {});
+    }
+
+    let devVerifyUrl;
+    try {
+      const verifyUrl = await sendVerificationEmail(parent);
+      if (process.env.NODE_ENV !== 'production') {
+        devVerifyUrl = verifyUrl;
+      }
+    } catch (mailErr) {
+      console.error('[Register Verify Email Error]', mailErr?.message || mailErr);
+    }
 
     return res.status(201).json({
-      pendingApproval: false,
-      token,
+      requiresEmailVerification: true,
+      pendingApproval: needsApproval,
+      email: parent.email,
+      message: needsApproval
+        ? `We sent a verification link to ${parent.email}. Please verify your email while an admin reviews your free early-access request.`
+        : `We sent a verification link to ${parent.email}. Please click the link in your inbox to verify your email before signing in.`,
       parent,
       students: studentRows.map(mapStudent),
+      ...(devVerifyUrl ? { devVerifyUrl } : {}),
     });
   } catch (err) {
     await conn.rollback().catch(() => {});
@@ -354,6 +398,14 @@ router.post('/login', authFormLimiter, async (req, res, next) => {
           code: 'ACCOUNT_REJECTED',
           error:
             'This account does not have access to Tutor Balal. Please contact tutor@balalpoulo.com if you believe this is a mistake.',
+        });
+      }
+      if (!parent.emailVerified) {
+        return res.status(403).json({
+          code: 'EMAIL_NOT_VERIFIED',
+          email: parent.email,
+          error:
+            'Please verify your email address before signing in. Check your inbox (and spam folder) or click "Resend Verification Email" below.',
         });
       }
     }
@@ -629,26 +681,62 @@ router.post('/reset-password', authFormLimiter, async (req, res, next) => {
 
 /**
  * POST /api/auth/resend-verification
- * Sends a fresh 24-hour verification link to the authenticated parent's email.
+ * Sends a fresh 24-hour verification link. Works both for logged-in parents (Bearer token)
+ * AND unauthenticated parents blocked at login (via `{ email }` body).
  */
-router.post('/resend-verification', requireAuth, authFormLimiter, async (req, res, next) => {
+router.post('/resend-verification', authFormLimiter, async (req, res, next) => {
   try {
     await ensureAuthHygieneSchema();
-    const [rows] = await pool.query(
-      'SELECT id, name, email, email_verified FROM parents WHERE id = ? LIMIT 1',
-      [req.parent.id]
-    );
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Account not found.' });
-    }
-    if (rows[0].email_verified) {
-      return res.json({ verified: true, message: 'Your email is already verified!' });
+
+    let parentRow = null;
+    const authHeader = String(req.headers.authorization || '');
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const jwtMod = await import('jsonwebtoken');
+        const { getJwtSecret } = await import('../middleware/auth.js');
+        const payload = jwtMod.default.verify(authHeader.slice(7).trim(), getJwtSecret());
+        const parsedId = Number(payload?.sub);
+        if (Number.isInteger(parsedId) && parsedId > 0) {
+          const [rows] = await pool.query(
+            'SELECT id, name, email, email_verified FROM parents WHERE id = ? LIMIT 1',
+            [parsedId]
+          );
+          if (rows.length > 0) parentRow = rows[0];
+        }
+      } catch {
+        // Fall through to email lookup
+      }
     }
 
-    const verifyUrl = await sendVerificationEmail(rows[0]);
+    if (!parentRow) {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
+      }
+      const [rows] = await pool.query(
+        'SELECT id, name, email, email_verified FROM parents WHERE email = ? LIMIT 1',
+        [email]
+      );
+      if (rows.length === 0) {
+        return res.json({
+          sent: true,
+          message: 'If an unverified account exists for that email, a fresh verification link has been sent.',
+        });
+      }
+      parentRow = rows[0];
+    }
+
+    if (parentRow.email_verified) {
+      return res.json({
+        verified: true,
+        message: 'Your email is already verified! You can sign in right now.',
+      });
+    }
+
+    const verifyUrl = await sendVerificationEmail(parentRow);
     return res.json({
       sent: true,
-      message: `Verification email sent to ${rows[0].email}.`,
+      message: `A fresh verification link has been sent to ${parentRow.email}. Please check your inbox (and spam folder).`,
       ...(process.env.NODE_ENV !== 'production' ? { devVerifyUrl: verifyUrl } : {}),
     });
   } catch (err) {
@@ -691,13 +779,14 @@ router.get('/verify-email', async (req, res) => {
 
     await pool.query('UPDATE parents SET email_verified = TRUE WHERE id = ?', [rows[0].parent_id]);
     await pool.query('UPDATE auth_action_tokens SET used_at = NOW() WHERE id = ?', [rows[0].id]);
+    invalidateParentAccessCache(rows[0].parent_id);
 
-    const dashboardUrl = `${getAppBaseUrl()}/parents`;
+    const signInUrl = `${getAppBaseUrl()}/auth?verified=1`;
     return res
       .status(200)
       .type('html')
       .send(
-        `<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>✅ Parent Email Verified!</h2><p>Thank you — your Tutor Balal parent email is confirmed.</p><p><a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">Open Parent Dashboard →</a></p></body></html>`
+        `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="3;url=${escapeHtml(signInUrl)}"></head><body style="font-family:sans-serif;max-width:480px;margin:48px auto;text-align:center;"><h2>✅ Email Verified!</h2><p>Thank you — your Tutor Balal parent email is confirmed. Redirecting you to sign in...</p><p><a href="${escapeHtml(signInUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;">Continue to Sign In →</a></p></body></html>`
       );
   } catch {
     return res

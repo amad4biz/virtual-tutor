@@ -29,6 +29,9 @@ export class AuthPageComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly pendingApprovalMessage = signal<string | null>(null);
+  readonly verifyEmailMessage = signal<string | null>(null);
+  readonly unverifiedEmail = signal<string>('');
+  readonly isResendingVerify = signal<boolean>(false);
 
   // Login form state
   readonly loginEmail = signal<string>('');
@@ -66,9 +69,15 @@ export class AuthPageComponent implements OnInit {
   ngOnInit(): void {
     const token = this.route.snapshot.queryParamMap.get('resetToken');
     const tab = this.route.snapshot.queryParamMap.get('tab');
+    const verified = this.route.snapshot.queryParamMap.get('verified');
     if (token) {
       this.resetToken.set(token);
       this.mode.set('reset');
+    } else if (verified === '1') {
+      this.mode.set('login');
+      this.successMessage.set(
+        'Your email address is verified! Sign in below to continue to Tutor Balal.'
+      );
     } else if (tab === 'register') {
       this.mode.set('register');
     }
@@ -79,6 +88,35 @@ export class AuthPageComponent implements OnInit {
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.pendingApprovalMessage.set(null);
+    this.verifyEmailMessage.set(null);
+    this.unverifiedEmail.set('');
+  }
+
+  resendVerification(targetEmail?: string): void {
+    const email = (targetEmail || this.unverifiedEmail() || this.regEmail() || this.loginEmail()).trim();
+    if (!email) {
+      this.errorMessage.set('Please enter your email address first.');
+      return;
+    }
+    this.isResendingVerify.set(true);
+    this.errorMessage.set(null);
+    this.authService.resendVerificationEmail(email).subscribe({
+      next: (res) => {
+        this.isResendingVerify.set(false);
+        this.successMessage.set(res.message);
+        if (res.verified) {
+          this.unverifiedEmail.set('');
+          this.verifyEmailMessage.set(null);
+          this.mode.set('login');
+        }
+      },
+      error: (err) => {
+        this.isResendingVerify.set(false);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not resend verification email right now. Please try again.'
+        );
+      },
+    });
   }
 
   submitForgotPassword(): void {
@@ -156,13 +194,18 @@ export class AuthPageComponent implements OnInit {
     }
 
     this.isSubmitting.set(true);
+    this.unverifiedEmail.set('');
     this.authService.login({ email, password }).subscribe({
       next: () => {
         this.isSubmitting.set(false);
+        this.platformConfig.clearBillingStatus();
         this.router.navigate(['/profiles']);
       },
       error: (err) => {
         this.isSubmitting.set(false);
+        if (err?.error?.code === 'EMAIL_NOT_VERIFIED') {
+          this.unverifiedEmail.set(err?.error?.email || email);
+        }
         this.errorMessage.set(err?.error?.error || 'Could not sign in. Check your credentials and try again.');
       },
     });
@@ -193,6 +236,7 @@ export class AuthPageComponent implements OnInit {
 
     this.isSubmitting.set(true);
     this.pendingApprovalMessage.set(null);
+    this.verifyEmailMessage.set(null);
     this.authService
       .register({
         name,
@@ -213,6 +257,15 @@ export class AuthPageComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.isSubmitting.set(false);
+          if (res.requiresEmailVerification) {
+            this.unverifiedEmail.set(res.email || email);
+            this.verifyEmailMessage.set(
+              res.message ||
+                `We sent a verification link to ${email}. Please click it before signing in.`
+            );
+            this.regPassword.set('');
+            return;
+          }
           if (res.pendingApproval) {
             this.pendingApprovalMessage.set(
               res.message ||
@@ -221,6 +274,7 @@ export class AuthPageComponent implements OnInit {
             this.regPassword.set('');
             return;
           }
+          this.platformConfig.clearBillingStatus();
           this.router.navigate(['/profiles']);
         },
         error: (err) => {

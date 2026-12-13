@@ -9,8 +9,15 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_STORAGE_KEY = 'tutor_balal_pwa_install_dismissed_until';
-const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const INSTALLED_STORAGE_KEY = 'tutor_balal_pwa_installed';
+const DISMISS_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const UPDATE_CHECK_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes
+
+interface RelatedInstalledApp {
+  platform?: string;
+  url?: string;
+  id?: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class PwaService {
@@ -21,6 +28,8 @@ export class PwaService {
 
   private readonly hasDeferredPrompt = signal<boolean>(false);
   private readonly installDismissed = signal<boolean>(this.readDismissedState());
+  private readonly alreadyInstalled = signal<boolean>(this.readInstalledState());
+  private readonly isPreviewHost = signal<boolean>(this.detectPreviewHost());
   private readonly updateDismissed = signal<boolean>(false);
 
   readonly isStandalone = signal<boolean>(this.detectStandalone());
@@ -32,12 +41,19 @@ export class PwaService {
   readonly installing = signal<boolean>(false);
 
   readonly canPromptNativeInstall = computed<boolean>(
-    () => !this.isStandalone() && !this.installDismissed() && this.hasDeferredPrompt()
+    () =>
+      !this.isStandalone() &&
+      !this.alreadyInstalled() &&
+      !this.isPreviewHost() &&
+      !this.installDismissed() &&
+      this.hasDeferredPrompt()
   );
 
   readonly showIosInstallHint = computed<boolean>(
     () =>
       !this.isStandalone() &&
+      !this.alreadyInstalled() &&
+      !this.isPreviewHost() &&
       !this.installDismissed() &&
       !this.hasDeferredPrompt() &&
       this.isIosSafari()
@@ -56,9 +72,14 @@ export class PwaService {
       return;
     }
 
+    if (this.isStandalone()) {
+      this.markInstalled();
+    }
+
     this.bindNetworkListeners();
     this.bindInstallListeners();
     this.bindServiceWorkerUpdates();
+    void this.detectInstalledRelatedApps();
   }
 
   async promptInstall(): Promise<boolean> {
@@ -73,6 +94,7 @@ export class PwaService {
       this.hasDeferredPrompt.set(false);
       if (choice.outcome === 'accepted') {
         this.isStandalone.set(true);
+        this.markInstalled();
         return true;
       }
       this.dismissInstallBanner();
@@ -128,6 +150,7 @@ export class PwaService {
       this.deferredPrompt = null;
       this.hasDeferredPrompt.set(false);
       this.isStandalone.set(true);
+      this.markInstalled();
     });
 
     const mql = window.matchMedia?.('(display-mode: standalone)');
@@ -135,9 +158,52 @@ export class PwaService {
       mql.addEventListener('change', (ev) => {
         if (ev.matches) {
           this.isStandalone.set(true);
+          this.markInstalled();
         }
       });
     }
+  }
+
+  private async detectInstalledRelatedApps(): Promise<void> {
+    try {
+      const nav = navigator as Navigator & {
+        getInstalledRelatedApps?: () => Promise<RelatedInstalledApp[]>;
+      };
+      if (typeof nav.getInstalledRelatedApps !== 'function') {
+        return;
+      }
+      const related = await nav.getInstalledRelatedApps();
+      if (Array.isArray(related) && related.length > 0) {
+        this.markInstalled();
+      }
+    } catch {
+      // Unsupported browser or restricted context
+    }
+  }
+
+  private markInstalled(): void {
+    this.alreadyInstalled.set(true);
+    try {
+      localStorage.setItem(INSTALLED_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  private readInstalledState(): boolean {
+    try {
+      return localStorage.getItem(INSTALLED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  private detectPreviewHost(): boolean {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    const host = (window.location.hostname || '').toLowerCase();
+    return host.endsWith('.pages.dev');
   }
 
   private bindServiceWorkerUpdates(): void {

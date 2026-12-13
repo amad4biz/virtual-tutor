@@ -332,6 +332,12 @@
                     </span>
                     @if (fam.role !== 'parent') {
                       <span class="badge badge-gold">{{ fam.role }}</span>
+                    } @else if (fam.subscription?.hasStripeSubscription) {
+                      <span class="badge badge-green">💳 Stripe {{ fam.subscription?.status }}</span>
+                    } @else if (isFamilyEntitled(fam)) {
+                      <span class="badge badge-teal">🎁 Free Pro</span>
+                    } @else if (paymentsEnabled()) {
+                      <span class="badge badge-coral">🔒 Needs Checkout</span>
                     }
                   </div>
 
@@ -350,6 +356,18 @@
 
                 @if (fam.role === 'parent') {
                   <div class="family-controls">
+                    @if (!fam.subscription?.hasStripeSubscription) {
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [class.btn-outline]="isFamilyEntitled(fam)"
+                        [class.btn-primary]="!isFamilyEntitled(fam)"
+                        [disabled]="updatingSubId() === fam.parentId"
+                        (click)="toggleFamilyCompedAccess(fam)"
+                      >
+                        {{ isFamilyEntitled(fam) ? '🔒 Require Checkout' : '🎁 Grant Free Pro' }}
+                      </button>
+                    }
                     @if (fam.approvalStatus !== 'approved') {
                       <button
                         type="button"
@@ -402,14 +420,9 @@
             <h2>Payments &amp; Paywall Master Controls</h2>
             <p class="muted">
               @if (paymentsEnabled()) {
-                Public pricing cards on the landing page and billing/upgrade buttons in the Parent Dashboard are visible.
-                @if (enforcePaywall()) {
-                  Modules marked <strong>Paid</strong> are locked for expired-trial families until they upgrade.
-                } @else {
-                  Paywall enforcement is <strong>OFF</strong> — all enabled modules remain accessible while families can still upgrade voluntarily.
-                }
+                <strong>Anti-Spam Checkout Gate is ACTIVE:</strong> every unsubscribed non-admin parent must complete the $0 {{ trialDaysInput() }}-day Stripe trial (or apply a 100% VIP promo code) before accessing any learning module.
               } @else {
-                Payments are completely turned OFF. Public pricing cards, free-trial labels, and upgrade banners are hidden, and every enabled module is free for all families.
+                Payments are completely turned OFF. Public pricing cards, checkout gate, and upgrade banners are hidden, and every enabled module is free for all families.
               }
             </p>
           </div>
@@ -494,6 +507,150 @@
             </small>
           </div>
         </div>
+      </article>
+
+      <!-- Discount & VIP Invite Promo Codes -->
+      <article class="card features-card">
+        <div class="card-head">
+          <div>
+            <h2>🎟️ Discount &amp; VIP Invite Promo Codes</h2>
+            <p class="muted">
+              Create shareable Stripe promo codes for friends, family, or beta testers. A <strong>100% Off Forever</strong> code unlocks full access at $0 with no credit card required!
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            [disabled]="isLoadingPromos()"
+            (click)="loadPromoCodes()"
+          >
+            🔄 Refresh Codes
+          </button>
+        </div>
+
+        <div class="promo-create-grid">
+          <label class="promo-field">
+            <span>Code Name</span>
+            <input
+              type="text"
+              class="input"
+              placeholder="e.g. FAMILYFREE"
+              [ngModel]="newPromoCode()"
+              (ngModelChange)="newPromoCode.set($event)"
+            />
+          </label>
+          <label class="promo-field">
+            <span>Discount %</span>
+            <input
+              type="number"
+              class="input"
+              min="1"
+              max="100"
+              [ngModel]="newPromoPercent()"
+              (ngModelChange)="newPromoPercent.set(+$event)"
+            />
+          </label>
+          <label class="promo-field">
+            <span>Duration</span>
+            <select
+              class="input"
+              [ngModel]="newPromoDuration()"
+              (ngModelChange)="newPromoDuration.set($event)"
+            >
+              <option value="forever">Forever</option>
+              <option value="once">First Payment Only</option>
+              <option value="repeating">Multiple Months</option>
+            </select>
+          </label>
+          @if (newPromoDuration() === 'repeating') {
+            <label class="promo-field">
+              <span>Months</span>
+              <input
+                type="number"
+                class="input"
+                min="1"
+                max="36"
+                [ngModel]="newPromoMonths()"
+                (ngModelChange)="newPromoMonths.set(+$event)"
+              />
+            </label>
+          }
+          <label class="promo-field">
+            <span>Max Uses (optional)</span>
+            <input
+              type="number"
+              class="input"
+              min="1"
+              placeholder="Unlimited"
+              [ngModel]="newPromoMaxUses()"
+              (ngModelChange)="newPromoMaxUses.set($event)"
+            />
+          </label>
+          <div class="promo-field promo-submit">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="isCreatingPromo() || !newPromoCode().trim()"
+              (click)="createPromoCode()"
+            >
+              {{ isCreatingPromo() ? 'Creating...' : '➕ Create Promo Code' }}
+            </button>
+          </div>
+        </div>
+
+        @if (isLoadingPromos()) {
+          <p class="muted">Loading Stripe promo codes...</p>
+        } @else if (promoCodes().length === 0) {
+          <p class="muted">No promo codes yet. Create a 100% Off Forever code above to share free access with people you invite.</p>
+        } @else {
+          <div class="feature-list">
+            @for (promo of promoCodes(); track promo.id) {
+              <div class="feature-row" [class.feature-disabled]="!promo.active">
+                <div class="feature-info">
+                  <div class="feature-title-row">
+                    <strong>{{ promo.code }}</strong>
+                    <span class="badge" [class.badge-green]="promo.active" [class.badge-coral]="!promo.active">
+                      {{ promo.active ? 'Active' : 'Inactive' }}
+                    </span>
+                    @if (promo.isFreeForever) {
+                      <span class="badge badge-gold">🎁 Free VIP</span>
+                    }
+                  </div>
+                  <p class="muted feature-desc">
+                    {{ promo.summary }} • Redeemed: <strong>{{ promo.timesRedeemed }}</strong>
+                    @if (promo.maxRedemptions) { / {{ promo.maxRedemptions }} }
+                  </p>
+                </div>
+                <div class="feature-controls">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    (click)="copyPromoCode(promo.code, false)"
+                  >
+                    📋 Copy Code
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    (click)="copyPromoCode(promo.code, true)"
+                  >
+                    🔗 Copy Link
+                  </button>
+                  @if (promo.active) {
+                    <button
+                      type="button"
+                      class="btn btn-danger btn-sm"
+                      [disabled]="deactivatingPromoId() === promo.id"
+                      (click)="deactivatePromoCode(promo)"
+                    >
+                      🚫 Deactivate
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
       </article>
 
       <!-- Core Learning Modules -->

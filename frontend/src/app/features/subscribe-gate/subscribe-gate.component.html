@@ -1,0 +1,160 @@
+<section class="subscribe-shell">
+  @if (isVerifyingReturn()) {
+    <div class="card status-card">
+      <div class="status-emoji" aria-hidden="true">🎉</div>
+      <h1>Activating Your Family Account...</h1>
+      <p class="muted">Confirming your checkout with Stripe. You’ll be inside Tutor Balal in just a moment!</p>
+    </div>
+  } @else if (isLoading()) {
+    <div class="card status-card">
+      <div class="status-emoji" aria-hidden="true">🦉</div>
+      <h1>Checking Your Subscription...</h1>
+      <p class="muted">One moment while we load your family billing options.</p>
+    </div>
+  } @else {
+    <div class="card subscribe-card">
+      <div class="subscribe-header">
+        <span class="badge badge-gold">
+          @if (isFreeVipPromo()) {
+            🎟️ VIP Invite Code Applied — $0 Forever
+          } @else if (eligibleForTrial()) {
+            ✨ {{ trialDays() }}-Day Free Trial • $0.00 Due Today
+          } @else {
+            💳 Reactivate Family Pro
+          }
+        </span>
+        <h1>
+          @if (isFreeVipPromo()) {
+            Activate Your Free Family Account
+          } @else if (eligibleForTrial()) {
+            Start Your {{ trialDays() }}-Day Free Trial
+          } @else {
+            Choose Your Family Pro Plan
+          }
+        </h1>
+        <p class="muted lead-copy">
+          Signed in as <strong>{{ parent()?.email }}</strong>.
+          @if (isFreeVipPromo()) {
+            Your 100% discount code unlocks all K–6 tutoring modules at <strong>$0.00 forever</strong> with no credit card required.
+          } @else if (eligibleForTrial()) {
+            You won’t be charged today. Card verification keeps Tutor Balal spam-free for families, and you can cancel in 1 click anytime before day {{ trialDays() }}.
+          } @else {
+            Pick a plan below to restore full access for up to 6 child profiles.
+          }
+        </p>
+      </div>
+
+      @if (noticeMessage()) {
+        <div class="alert alert-info" role="status">{{ noticeMessage() }}</div>
+      }
+      @if (errorMessage()) {
+        <div class="alert alert-danger" role="alert">
+          <span>{{ errorMessage() }}</span>
+          <button type="button" class="btn btn-outline btn-xs" (click)="refreshStatus()">Refresh Status</button>
+        </div>
+      }
+
+      <!-- Plan Selector Cards -->
+      <div class="plan-grid" role="radiogroup" aria-label="Choose a subscription plan">
+        @for (plan of plans(); track plan.id) {
+          <button
+            type="button"
+            class="plan-card"
+            [class.plan-selected]="selectedInterval() === plan.interval"
+            (click)="selectInterval(plan.interval)"
+            [attr.aria-checked]="selectedInterval() === plan.interval"
+            role="radio"
+          >
+            <div class="plan-top">
+              <strong>{{ plan.name }}</strong>
+              @if (plan.savingsBadge) {
+                <span class="badge badge-green">{{ plan.savingsBadge }}</span>
+              }
+            </div>
+            <div class="plan-price-row">
+              @if (isFreeVipPromo()) {
+                <span class="plan-price">$0</span>
+                <span class="muted">forever (was {{ plan.priceDisplay }}{{ plan.periodLabel }})</span>
+              } @else {
+                <span class="plan-price">{{ plan.priceDisplay }}</span>
+                <span class="muted">{{ plan.periodLabel }}</span>
+              }
+            </div>
+            @if (!isFreeVipPromo() && eligibleForTrial()) {
+              <p class="trial-callout">$0.00 today • Free for {{ trialDays() }} days</p>
+            }
+            <ul class="plan-features">
+              @for (feat of plan.features; track feat) {
+                <li>✅ {{ feat }}</li>
+              }
+            </ul>
+          </button>
+        }
+      </div>
+
+      <!-- Discount / Invite Code Box -->
+      <div class="promo-box">
+        <label class="promo-label" for="promoCodeInput">
+          🎟️ Have a discount or invite code?
+        </label>
+        @if (appliedPromo(); as promo) {
+          <div class="promo-applied">
+            <div>
+              <strong>✅ {{ promo.code }} applied</strong>
+              <span class="muted"> — {{ promo.summary }}</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-xs" (click)="removePromoCode()">
+              Remove
+            </button>
+          </div>
+        } @else {
+          <div class="promo-input-row">
+            <input
+              id="promoCodeInput"
+              type="text"
+              class="input"
+              placeholder="Enter promo code (e.g. FAMILYFREE)"
+              [ngModel]="promoInput()"
+              (ngModelChange)="promoInput.set($event)"
+              (keyup.enter)="applyPromoCode()"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="isValidatingPromo() || !promoInput().trim()"
+              (click)="applyPromoCode()"
+            >
+              {{ isValidatingPromo() ? 'Checking...' : 'Apply Code' }}
+            </button>
+          </div>
+          @if (promoError()) {
+            <p class="promo-error" role="alert">{{ promoError() }}</p>
+          }
+        }
+      </div>
+
+      <!-- Primary Checkout CTA -->
+      <div class="checkout-actions">
+        <button
+          type="button"
+          class="btn btn-primary btn-lg checkout-btn"
+          [disabled]="isStartingCheckout()"
+          (click)="startCheckout()"
+        >
+          {{ ctaLabel() }}
+        </button>
+        <p class="muted security-note">
+          🔒 Secured by Stripe • Cancel anytime in 1 click •
+          <a routerLink="/legal/privacy">COPPA Privacy</a> ·
+          <a routerLink="/legal/terms">Terms</a>
+        </p>
+      </div>
+
+      <div class="subscribe-footer">
+        <span class="muted">Signed in to the wrong account?</span>
+        <button type="button" class="btn-link" (click)="signOut()">Sign Out</button>
+      </div>
+    </div>
+  }
+</section>

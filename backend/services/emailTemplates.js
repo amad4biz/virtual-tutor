@@ -131,13 +131,13 @@ export function renderVerifyEmail({ parentName, verifyUrl }) {
 
   const html = renderBrandedEmailLayout({
     title: subject,
-    preheader: 'Confirm your parent email address to unlock password recovery and family progress updates.',
+    preheader: 'Confirm your email address to activate your Tutor Balal family account and sign in.',
     heading: `Welcome to Tutor Balal, ${parentName || 'Parent'}!`,
-    subheading: 'One quick click to verify your parent email address.',
+    subheading: 'One quick click to verify your email address before signing in.',
     bodyHtml: `
       <p style="margin:0 0 14px;">Hi ${safeName},</p>
       <p style="margin:0 0 14px;">
-        Thanks for creating a family account on <strong>Tutor Balal</strong>! Please confirm your email address so you can reset your password anytime, receive optional weekly reading &amp; math progress digests, and manage your family’s privacy controls.
+        Thanks for creating a family account on <strong>Tutor Balal</strong>! Please confirm your email address below to activate your login, protect your family account, and unlock password recovery &amp; weekly progress updates.
       </p>
       <div style="background-color:#eff6ff;border-left:4px solid #2563eb;border-radius:10px;padding:12px 14px;margin:16px 0 4px;font-size:13px;color:#1e3a8a;">
         <strong>🛡️ Parent-First Safety:</strong> Zero ads, zero chat rooms, parent-locked grade levels, and 4-digit PIN controls.

@@ -102,7 +102,7 @@ export class DashboardService {
       }),
       catchError((err) => {
         this.loadingStudents.set(false);
-        if (err?.status !== 401) {
+        if (err?.status !== 401 && err?.status !== 402 && err?.status !== 403) {
           this.apiOfflineNotice.set(
             'Backend API or MySQL is not reachable yet. Start MySQL, run npm run db:init, and run npm run dev.'
           );

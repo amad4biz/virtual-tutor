@@ -13,6 +13,7 @@ import {
   ParentEmailPreviewResponse,
   ParentEmailSendResponse,
   PlatformFeatureConfig,
+  PromoCodeInfo,
   StripeConfigStatus,
   UserRole,
 } from '../models/tutor.models';
@@ -162,5 +163,51 @@ export class AdminService {
     return this.http.delete<{ deleted: boolean; parentId: number }>(
       `/api/admin/families/${parentId}`
     );
+  }
+
+  setFamilyCompedAccess(
+    parentId: number,
+    comped: boolean
+  ): Observable<{
+    parentId: number;
+    comped: boolean;
+    subscription: {
+      planTier: string;
+      status: string;
+      trialEndsAt: string | null;
+      hasStripeSubscription?: boolean;
+    };
+  }> {
+    return this.http.patch<{
+      parentId: number;
+      comped: boolean;
+      subscription: {
+        planTier: string;
+        status: string;
+        trialEndsAt: string | null;
+        hasStripeSubscription?: boolean;
+      };
+    }>(`/api/admin/families/${parentId}/subscription`, { comped });
+  }
+
+  getPromoCodes(): Observable<{ stripeConfigured: boolean; promoCodes: PromoCodeInfo[] }> {
+    return this.http.get<{ stripeConfigured: boolean; promoCodes: PromoCodeInfo[] }>(
+      '/api/admin/promo-codes'
+    );
+  }
+
+  createPromoCode(payload: {
+    code: string;
+    percentOff: number;
+    duration: 'forever' | 'once' | 'repeating';
+    durationInMonths?: number | null;
+    maxRedemptions?: number | null;
+    expiresInDays?: number | null;
+  }): Observable<{ promoCode: PromoCodeInfo }> {
+    return this.http.post<{ promoCode: PromoCodeInfo }>('/api/admin/promo-codes', payload);
+  }
+
+  deactivatePromoCode(id: string): Observable<{ promoCode: PromoCodeInfo }> {
+    return this.http.delete<{ promoCode: PromoCodeInfo }>(`/api/admin/promo-codes/${id}`);
   }
 }

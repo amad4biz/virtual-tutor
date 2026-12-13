@@ -8,8 +8,12 @@ import {
   resolveEffectiveRole,
 } from '../middleware/auth.js';
 import {
+  createStripePromoCode,
+  deactivateStripePromoCode,
   ensureBillingTable,
   getStripeConfigStatus,
+  listStripePromoCodes,
+  setFamilyCompedAccess,
 } from '../services/billingService.js';
 import {
   ensureEmailTables,
@@ -126,7 +130,8 @@ router.get('/overview', async (req, res, next) => {
                 ep.last_sent_at AS email_last_sent_at,
                 fs.plan_tier AS sub_plan_tier,
                 fs.status AS sub_status,
-                fs.trial_ends_at AS sub_trial_ends_at
+                fs.trial_ends_at AS sub_trial_ends_at,
+                fs.stripe_subscription_id AS sub_stripe_id
          FROM parents p
          LEFT JOIN students s ON s.parent_id = p.id
          LEFT JOIN parent_email_preferences ep ON ep.parent_id = p.id
@@ -250,6 +255,7 @@ router.get('/overview', async (req, res, next) => {
           planTier: r.sub_plan_tier || 'free_trial',
           status: r.sub_status || 'trialing',
           trialEndsAt: r.sub_trial_ends_at || null,
+          hasStripeSubscription: Boolean(r.sub_stripe_id),
         },
         emailPreferences: {
           enabled: Boolean(r.email_enabled),
@@ -642,6 +648,83 @@ router.delete('/errors', requireOwner, async (req, res, next) => {
     const mode = req.query.mode === 'all' ? 'all' : 'resolved';
     const result = await clearAppErrors(mode);
     return res.json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PATCH /api/admin/families/:parentId/subscription
+ * Grants or revokes free comped Family Pro access for an individual family (bypassing /subscribe).
+ */
+router.patch('/families/:parentId/subscription', async (req, res, next) => {
+  try {
+    const targetParentId = Number(req.params.parentId);
+    if (!Number.isInteger(targetParentId) || targetParentId <= 0) {
+      return res.status(400).json({ error: 'Invalid family ID.' });
+    }
+    const comped = Boolean(req.body?.comped);
+    const subscription = await setFamilyCompedAccess(targetParentId, comped);
+    return res.json({
+      parentId: targetParentId,
+      comped,
+      subscription: {
+        planTier: subscription.planTier,
+        status: subscription.status,
+        trialEndsAt: subscription.trialEndsAt,
+        hasStripeSubscription: Boolean(subscription.hasStripeSubscription),
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/admin/promo-codes
+ * Lists Stripe promotion / discount codes (e.g. 100% off VIP invite codes, 50% off promos).
+ */
+router.get('/promo-codes', async (_req, res, next) => {
+  try {
+    const status = getStripeConfigStatus();
+    if (!status.configured) {
+      return res.json({ stripeConfigured: false, promoCodes: [] });
+    }
+    const promoCodes = await listStripePromoCodes();
+    return res.json({ stripeConfigured: true, promoCodes });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/admin/promo-codes
+ * Creates a Stripe coupon + shareable promotion code (including 100% off forever VIP codes).
+ */
+router.post('/promo-codes', async (req, res, next) => {
+  try {
+    const promo = await createStripePromoCode({
+      code: req.body?.code,
+      percentOff: req.body?.percentOff,
+      duration: req.body?.duration,
+      durationInMonths: req.body?.durationInMonths,
+      maxRedemptions: req.body?.maxRedemptions,
+      expiresInDays: req.body?.expiresInDays,
+    });
+    return res.status(201).json({ promoCode: promo });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * DELETE /api/admin/promo-codes/:id
+ * Deactivates a Stripe promotion code so it can no longer be redeemed.
+ */
+router.delete('/promo-codes/:id', async (req, res, next) => {
+  try {
+    const promo = await deactivateStripePromoCode(req.params.id);
+    return res.json({ promoCode: promo });
   } catch (err) {
     return next(err);
   }

@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
@@ -11,11 +12,13 @@ const PUBLIC_AUTH_401_ENDPOINTS = [
   '/api/auth/pin',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
+  '/api/auth/resend-verification',
   '/api/auth/account',
 ];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
+  const router = inject(Router);
   const token = authService.token();
   const pinToken = authService.parentPinToken();
 
@@ -44,6 +47,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((err: unknown) => {
       if (err instanceof HttpErrorResponse) {
         if (err.status === 401) {
+          const isFormAuthCheck = PUBLIC_AUTH_401_ENDPOINTS.some((path) =>
+            req.url.startsWith(path)
+          );
+          if (!isFormAuthCheck && authService.isAuthenticated()) {
+            authService.logout(true);
+          }
+        } else if (err.status === 402 && err.error?.code === 'SUBSCRIPTION_REQUIRED') {
+          if (authService.isAuthenticated() && !router.url.startsWith('/subscribe')) {
+            void router.navigate(['/subscribe']);
+          }
+        } else if (err.status === 403 && err.error?.code === 'MODULE_DISABLED') {
+          const moduleKey = err.error?.moduleKey || 'math';
+          void router.navigate(['/locked', moduleKey], { queryParams: { reason: 'disabled' } });
+        } else if (err.status === 403 && err.error?.code === 'EMAIL_NOT_VERIFIED') {
           const isFormAuthCheck = PUBLIC_AUTH_401_ENDPOINTS.some((path) =>
             req.url.startsWith(path)
           );

@@ -9,6 +9,8 @@ import {
   getPlanCatalog,
   getSubscriptionStatus,
   handleStripeWebhookEvent,
+  validateStripePromoCode,
+  verifyCheckoutSession,
   verifyStripeWebhookSignature,
 } from '../services/billingService.js';
 
@@ -52,12 +54,29 @@ router.get('/status', requireAuth, async (req, res, next) => {
 });
 
 /**
- * POST /api/billing/checkout
- * Starts a Stripe Checkout session (requires Parent PIN so kids can never start a purchase!).
+ * POST /api/billing/validate-promo
+ * Validates a Stripe promotion/discount code before checkout and previews the savings.
  */
-router.post('/checkout', requireAuth, requireParentPin, requirePaymentsEnabled, async (req, res, next) => {
+router.post('/validate-promo', requireAuth, requirePaymentsEnabled, async (req, res, next) => {
+  try {
+    const code = String(req.body?.code || '').trim();
+    const promo = await validateStripePromoCode(code);
+    return res.json(promo);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/billing/checkout
+ * Starts a Stripe Checkout session (with $0 7-day free trial or pre-applied promo code).
+ * Unsubscribed parents on the onboarding /subscribe gate can start checkout right after login;
+ * already-entitled families must verify Parent PIN so kids cannot change plans.
+ */
+router.post('/checkout', requireAuth, requirePaymentsEnabled, async (req, res, next) => {
   try {
     const interval = req.body?.interval === 'monthly' ? 'monthly' : 'annual';
+    const promoCode = String(req.body?.promoCode || '').trim();
     const [[parentRow]] = await pool.query(
       'SELECT id, email, name, role FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
@@ -65,11 +84,50 @@ router.post('/checkout', requireAuth, requireParentPin, requirePaymentsEnabled, 
     if (!parentRow) {
       return res.status(404).json({ error: 'Parent account not found.' });
     }
-    const session = await createStripeCheckoutSession({
-      parent: { ...parentRow, role: resolveEffectiveRole(parentRow) },
-      interval,
+    const role = resolveEffectiveRole(parentRow);
+    const currentStatus = await getSubscriptionStatus(parentRow.id, role);
+
+    const runCheckout = async () => {
+      const session = await createStripeCheckoutSession({
+        parent: { ...parentRow, role },
+        interval,
+        promoCode,
+      });
+      return res.json(session);
+    };
+
+    if (currentStatus.isEntitled && !currentStatus.requiresCheckout) {
+      return requireParentPin(req, res, (pinErr) => {
+        if (pinErr) return next(pinErr);
+        runCheckout().catch(next);
+      });
+    }
+
+    return await runCheckout();
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/billing/verify-session
+ * Confirms a completed Stripe Checkout session immediately on redirect so the parent
+ * enters the app right away without waiting on webhook latency.
+ */
+router.post('/verify-session', requireAuth, requirePaymentsEnabled, async (req, res, next) => {
+  try {
+    const sessionId = String(req.body?.sessionId || '').trim();
+    const [[parentRow]] = await pool.query(
+      'SELECT id, email, role FROM parents WHERE id = ? LIMIT 1',
+      [req.parent.id]
+    );
+    const role = resolveEffectiveRole(parentRow || req.parent);
+    const status = await verifyCheckoutSession({
+      parentId: req.parent.id,
+      role,
+      sessionId,
     });
-    return res.json(session);
+    return res.json(status);
   } catch (err) {
     return next(err);
   }

@@ -287,6 +287,11 @@ test('platformConfig sanitizes payments, trialDays, and per-module free/paid tog
   assert.equal(off.modules.finance.enabled, false);
   assert.equal(off.modules.finance.access, 'free');
   assert.equal(off.modules.reading.access, 'paid');
+
+  // Switching from Free Mode (OFF) to Paid Mode (ON) defaults enforcePaywall to true
+  const on = sanitizePlatformConfigPatch(off, { paymentsEnabled: true });
+  assert.equal(on.paymentsEnabled, true);
+  assert.equal(on.enforcePaywall, true);
 });
 
 test('featureGate enforces disabled modules, paid paywall, and staff bypass', () => {
@@ -309,11 +314,16 @@ test('featureGate enforces disabled modules, paid paywall, and staff bypass', ()
   const staffBypass = evaluateFeatureAccess({ config: cfg, moduleKey: 'quests', role: 'owner', isEntitled: false });
   assert.equal(staffBypass.allowed, true);
 
-  // Paid module blocked when not entitled + enforced, allowed when entitled or payments disabled
+  // Unsubscribed parents are blocked across modules when payments are enabled (anti-spam checkout gate)
   const blockedPaid = evaluateFeatureAccess({ config: cfg, moduleKey: 'finance', role: 'parent', isEntitled: false });
   assert.equal(blockedPaid.allowed, false);
   assert.equal(blockedPaid.statusCode, 402);
   assert.equal(blockedPaid.code, 'SUBSCRIPTION_REQUIRED');
+
+  const blockedMathUnsub = evaluateFeatureAccess({ config: cfg, moduleKey: 'math', role: 'parent', isEntitled: false });
+  assert.equal(blockedMathUnsub.allowed, false);
+  assert.equal(blockedMathUnsub.statusCode, 402);
+  assert.equal(blockedMathUnsub.code, 'SUBSCRIPTION_REQUIRED');
 
   const allowedPro = evaluateFeatureAccess({ config: cfg, moduleKey: 'finance', role: 'parent', isEntitled: true });
   assert.equal(allowedPro.allowed, true);

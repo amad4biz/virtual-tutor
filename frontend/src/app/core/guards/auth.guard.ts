@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { DashboardService } from '../services/dashboard.service';
 import { PlatformConfigService } from '../services/platform-config.service';
@@ -27,15 +27,10 @@ export const guestGuard: CanActivateFn = () => {
 
 export const landingGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
-  const dashboardService = inject(DashboardService);
   const router = inject(Router);
 
   if (!authService.isAuthenticated()) {
     return true;
-  }
-  const role = authService.parent()?.role;
-  if (dashboardService.students().length === 0 && (role === 'owner' || role === 'admin')) {
-    return router.createUrlTree(['/admin']);
   }
   return router.createUrlTree(['/profiles']);
 };
@@ -66,7 +61,27 @@ export const adminGuard: CanActivateFn = () => {
   if (role === 'owner' || role === 'admin') {
     return true;
   }
-  return router.createUrlTree(['/math']);
+  return router.createUrlTree(['/profiles']);
+};
+
+export const subscriptionGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const configService = inject(PlatformConfigService);
+  const router = inject(Router);
+
+  const role = authService.parent()?.role;
+  if (role === 'owner' || role === 'admin') {
+    return true;
+  }
+
+  return configService.ensureBillingStatus().pipe(
+    map((status) => {
+      if (status?.requiresCheckout) {
+        return router.createUrlTree(['/subscribe']);
+      }
+      return true;
+    })
+  );
 };
 
 export function featureRouteGuard(moduleKey: string): CanActivateFn {
@@ -76,10 +91,27 @@ export function featureRouteGuard(moduleKey: string): CanActivateFn {
     const router = inject(Router);
 
     const role = authService.parent()?.role;
-    const reason = configService.getLockReason(moduleKey, role);
-    if (!reason) {
+    if (role === 'owner' || role === 'admin') {
       return true;
     }
-    return router.createUrlTree(['/locked', moduleKey], { queryParams: { reason } });
+
+    return forkJoin([
+      configService.ensureConfigLoaded(),
+      configService.ensureBillingStatus(),
+    ]).pipe(
+      map(([, billingStatus]) => {
+        if (billingStatus?.requiresCheckout) {
+          return router.createUrlTree(['/subscribe']);
+        }
+        const reason = configService.getLockReason(moduleKey, role);
+        if (!reason) {
+          return true;
+        }
+        if (reason === 'paid') {
+          return router.createUrlTree(['/subscribe']);
+        }
+        return router.createUrlTree(['/locked', moduleKey], { queryParams: { reason } });
+      })
+    );
   };
 }

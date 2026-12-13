@@ -70,9 +70,21 @@
       </div>
 
       @if (errorMessage()) {
-        <div class="alert alert-error" role="alert">
-          <span aria-hidden="true">⚠️</span>
-          <span>{{ errorMessage() }}</span>
+        <div class="alert alert-error" role="alert" style="flex-direction:column;align-items:flex-start;gap:8px;">
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <span aria-hidden="true">⚠️</span>
+            <span>{{ errorMessage() }}</span>
+          </div>
+          @if (unverifiedEmail()) {
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="isResendingVerify()"
+              (click)="resendVerification(unverifiedEmail())"
+            >
+              {{ isResendingVerify() ? 'Sending...' : '📧 Resend Verification Email' }}
+            </button>
+          }
         </div>
       }
 
@@ -173,6 +185,31 @@
             ← Back to Sign In
           </button>
         </form>
+      } @else if (verifyEmailMessage()) {
+        <div class="alert alert-info" role="status" style="flex-direction:column;align-items:flex-start;gap:10px;padding:18px;">
+          <strong style="font-size:1.05rem;">📧 Check Your Inbox to Verify Your Email</strong>
+          <p style="margin:0;line-height:1.5;">{{ verifyEmailMessage() }}</p>
+          <p style="margin:0;font-size:.88rem;opacity:.85;">
+            After clicking the verification link sent to <strong>{{ unverifiedEmail() || regEmail() }}</strong>, sign in below to continue.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;">
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="isResendingVerify()"
+              (click)="resendVerification(unverifiedEmail() || regEmail())"
+            >
+              {{ isResendingVerify() ? 'Sending...' : '🔄 Resend Verification Link' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="loginEmail.set(unverifiedEmail() || regEmail()); setMode('login')"
+            >
+              🔑 Go to Parent Sign In
+            </button>
+          </div>
+        </div>
       } @else if (pendingApprovalMessage()) {
         <div class="alert alert-info" role="status" style="flex-direction:column;align-items:flex-start;gap:10px;padding:18px;">
           <strong style="font-size:1.05rem;">⏳ Account Submitted — Waiting for Approval</strong>

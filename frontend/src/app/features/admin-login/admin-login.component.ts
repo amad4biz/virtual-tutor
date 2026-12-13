@@ -41,7 +41,7 @@ import { OwlMascotComponent } from '../../shared/owl-mascot/owl-mascot.component
             <button type="button" class="btn btn-primary" (click)="switchAccount()">
               Sign Out &amp; Use Admin Account
             </button>
-            <a class="btn btn-outline" routerLink="/math">Back to App</a>
+            <a class="btn btn-outline" routerLink="/profiles">Back to App</a>
           </div>
         } @else {
           <form class="login-form" (ngSubmit)="submit()">

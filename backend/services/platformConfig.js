@@ -128,9 +128,14 @@ export function sanitizePlatformConfigPatch(current, patch = {}) {
   const nextPaymentsEnabled =
     patch.paymentsEnabled !== undefined ? Boolean(patch.paymentsEnabled) : Boolean(base.paymentsEnabled);
 
-  // If payments are turned OFF globally, paywall enforcement automatically stays off until re-enabled
-  const rawEnforce =
-    patch.enforcePaywall !== undefined ? Boolean(patch.enforcePaywall) : Boolean(base.enforcePaywall);
+  // If payments are turned OFF globally, paywall enforcement automatically stays off until re-enabled.
+  // When switching from Free Mode (OFF) to Paid Mode (ON), turn paywall enforcement ON by default.
+  const turningPaymentsOn = !base.paymentsEnabled && nextPaymentsEnabled && patch.enforcePaywall === undefined;
+  const rawEnforce = turningPaymentsOn
+    ? true
+    : patch.enforcePaywall !== undefined
+    ? Boolean(patch.enforcePaywall)
+    : Boolean(base.enforcePaywall);
   const nextEnforcePaywall = nextPaymentsEnabled ? rawEnforce : false;
 
   const nextRequireApprovalWhenFree =
