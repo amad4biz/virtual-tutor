@@ -251,7 +251,10 @@ export async function generateParentEmailPreview({
 }) {
   const report = await buildParentProgressReport({ parentId, studentId, periodDays });
   const urls = buildPublicUrls(parentId);
-  const rendered = renderParentProgressEmail(report, urls);
+  const rendered = renderParentProgressEmail(report, {
+    ...urls,
+    unsubscribeUrl: '#unsubscribe-preview',
+  });
   return {
     ...rendered,
     report,

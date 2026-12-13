@@ -657,7 +657,7 @@ export function renderParentProgressEmail(
 
   const ctaHtml = dashboardUrl
     ? `<div style="text-align:center;margin:22px 0;">
-         <a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:800;font-size:15px;padding:12px 24px;border-radius:12px;">
+         <a href="${escapeHtml(dashboardUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:800;font-size:15px;padding:12px 24px;border-radius:12px;">
            Open Parent Dashboard →
          </a>
        </div>`
@@ -665,7 +665,7 @@ export function renderParentProgressEmail(
 
   const unsubHtml = unsubscribeUrl
     ? `<p style="margin:8px 0 0;font-size:12px;color:#94a3b8;">
-         Don’t want automatic updates? <a href="${escapeHtml(unsubscribeUrl)}" style="color:#64748b;">Unsubscribe in 1 click</a>.
+         Don’t want automatic updates? <a href="${escapeHtml(unsubscribeUrl)}" target="_blank" rel="noopener noreferrer" style="color:#64748b;">Unsubscribe in 1 click</a>.
        </p>`
     : '';
 
