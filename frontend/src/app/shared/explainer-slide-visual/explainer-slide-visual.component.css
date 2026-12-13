@@ -444,7 +444,7 @@
   background: rgba(56, 189, 248, 0.18);
   border: 2px solid #38bdf8;
   color: #f8fafc;
-  font-family: var(--font-display);
+  font-family: 'Noto Naskh Arabic', var(--font-display), sans-serif;
   font-weight: 800;
   font-size: 1rem;
   text-align: center;
@@ -728,7 +728,7 @@
   background: rgba(56, 189, 248, 0.22);
   border: 2px solid #38bdf8;
   color: #f8fafc;
-  font-family: var(--font-display);
+  font-family: 'Noto Naskh Arabic', var(--font-display), sans-serif;
   font-weight: 800;
   font-size: 1.3rem;
   animation: slidePop 0.35s ease both;

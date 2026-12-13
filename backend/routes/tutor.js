@@ -11,6 +11,9 @@ const ALLOWED_MODES = new Set([
   'quest_math',
   'quest_spelling',
   'finance_lesson',
+  'islamic_hifz',
+  'arabic_letter',
+  'islamic_lesson',
 ]);
 
 /**

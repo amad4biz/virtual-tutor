@@ -115,7 +115,11 @@ const mathVisualSchema = {
 
 function buildTeacherLessonSchema(mode) {
   const visualSchema =
-    mode === 'reading_warmup' || mode === 'quest_spelling'
+    mode === 'reading_warmup' ||
+    mode === 'quest_spelling' ||
+    mode === 'islamic_hifz' ||
+    mode === 'arabic_letter' ||
+    mode === 'islamic_lesson'
       ? wordChunksVisualSchema
       : mode === 'finance_lesson'
         ? financeVisualSchema
@@ -186,8 +190,110 @@ function personalizeLesson(lesson, studentName) {
   };
 }
 
-function buildFallbackLesson({ mode, studentName, topicTitle, contextText = '', simpler }) {
+export function buildFallbackLesson({ mode, studentName, topicTitle, contextText = '', simpler }) {
   const combined = `${topicTitle} ${contextText}`.toLowerCase();
+
+  if (mode === 'islamic_hifz') {
+    return {
+      lessonTitle: simpler
+        ? `Easy Hifz Guide: ${topicTitle || 'Today’s Ayat'}`
+        : `Memorize Gently: ${topicTitle || 'Today’s Ayat'}`,
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Memorizing Quran one ayat at a time is peaceful and fun. First listen carefully to the slow teacher voice three times, notice the rhythm and meaning, then tap Peek Words to test your memory before reciting from your heart!`,
+      everydayAnalogy: '🌱 Memorizing one ayat a day is like watering a little tree—every gentle repeat makes your memory roots deeper!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Listen & Repeat Slowly (×3)',
+          detail: 'Play the slow teacher voice three times and repeat aloud during each pause.',
+          stepNarration: `Assalamu Alaikum ${studentName}! First, listen calmly to the slow teacher voice three times and echo each word softly.`,
+          visual: { type: 'word_chunks', chunks: ['Listen', 'Pause', 'Repeat ×3'], label: 'Muallim rhythm builds strong memory!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Use Peek Words Mode',
+          detail: 'Switch to Peek Words so the verse softly blurs—tap any word if you want a quick clue.',
+          stepNarration: 'Next, tap Peek Words! Try reciting the ayat and only tap a blurred word if you need a friendly hint.',
+          visual: { type: 'word_chunks', chunks: ['Read Along', 'Peek', 'From Heart'], label: '3 gentle steps to memorize!' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Connect With Earlier Ayat',
+          detail: 'Use Connect Together so this ayat links smoothly with the ayat you learned before.',
+          stepNarration: 'Finally, connect this ayat with the earlier ones so the whole Surah flows smoothly. MashaAllah, you have got this!',
+          visual: { type: 'word_chunks', chunks: ['Ayat 1', '+', 'Today’s Ayat'], label: 'Chain verses together!' },
+        },
+      ],
+      readyCheckLine: `Bismillah, ${studentName}! Tap "I’m Ready to Try" to start your Hifz mission.`,
+    };
+  }
+
+  if (mode === 'arabic_letter') {
+    return {
+      lessonTitle: simpler
+        ? `Easy Letter Trick: ${topicTitle || 'Arabic Letter'}`
+        : `Meet Arabic Letter ${topicTitle || ''}`.trim(),
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Every Arabic letter has its own special shape and dots so you can spot it right away. Look at how it sits alone and connects inside words, tap Fatha, Kasra, and Damma to hear its vowel sounds, and trace it right to left!`,
+      everydayAnalogy: '🎨 Think of Arabic letters like friendly shapes wearing little dot hats or boots so you always recognize them!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Spot the Shape & Dots',
+          detail: 'Notice the letter’s curve and count whether its dots are above, below, or inside.',
+          stepNarration: `Hi ${studentName}! First, look closely at ${topicTitle || 'this letter'}—its curve and dots are its special superpower clue.`,
+          visual: { type: 'word_chunks', chunks: ['Curve', 'Dots', 'Sound'], label: 'Spot the shape & dot clues!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Try Fatha, Kasra & Damma',
+          detail: 'Tap the three vowel marks to hear how the letter sounds with a, i, and u.',
+          stepNarration: 'Now tap Fatha, Kasra, and Damma! A dash on top makes ah, below makes ee, and a tiny loop makes oo.',
+          visual: { type: 'word_chunks', chunks: ['Fatha (a)', 'Kasra (i)', 'Damma (u)'], label: '3 short Arabic vowels (Harakat)!' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Trace Right to Left',
+          detail: 'Arabic is read and written from right to left—trace slowly on the pad to earn stars!',
+          stepNarration: 'Remember, Arabic goes from right to left! Trace the guide smoothly on the drawing pad and earn your stars.',
+          visual: { type: 'word_chunks', chunks: ['Right', '→', 'Left'], label: 'Trace smoothly to master it!' },
+        },
+      ],
+      readyCheckLine: `MashaAllah, ${studentName}! Ready to trace and master ${topicTitle || 'this letter'}?`,
+    };
+  }
+
+  if (mode === 'islamic_lesson') {
+    return {
+      lessonTitle: simpler
+        ? `Easy Story Guide: ${topicTitle || 'Islamic Studies'}`
+        : `Let’s Explore: ${topicTitle || 'Islamic Studies'}`,
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Today we are learning about ${topicTitle || 'beautiful Islamic values'}. Take your time reading each short slide, notice the Arabic phrase and what it means, and think of one kind way you can practice it at home today!`,
+      everydayAnalogy: '🌟 Learning about Islam is like carrying a warm lantern—every lesson helps us bring kindness and peace everywhere we go!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Learn the Key Phrase',
+          detail: 'Notice the Arabic words and their simple English meaning on each slide.',
+          stepNarration: `Assalamu Alaikum ${studentName}! Start by listening closely to the key phrase in ${topicTitle || 'today’s lesson'} and what it means.`,
+          visual: { type: 'word_chunks', chunks: ['Arabic', 'Meaning', 'Practice'], label: 'Understand with your heart!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Connect It to Everyday Life',
+          detail: 'Think of one moment today at home or school where you can use this lesson.',
+          stepNarration: 'Picture one real moment today—like helping your parents, greeting a friend, or thanking Allah—where you can use this!',
+          visual: { type: 'word_chunks', chunks: ['At Home', 'At School', 'With Kindness'], label: 'Live what you learn!' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Try the 3-Question Check',
+          detail: 'After the slides, answer 3 friendly questions—you can always peek at a hint!',
+          stepNarration: 'When you finish the slides, try the three quick questions to earn stars. Remember, you can always use a hint!',
+          visual: { type: 'word_chunks', chunks: ['Slides', '3 Questions', '⭐ Stars!'], label: 'You are ready to shine!' },
+        },
+      ],
+      readyCheckLine: `Bismillah, ${studentName}! Tap "I’m Ready to Try" to begin!`,
+    };
+  }
 
   if (mode === 'reading_warmup') {
     return {
@@ -443,6 +549,20 @@ export async function generateTeacherMiniLesson({
     finance_lesson: [
       `Teach "${topicTitle}" using a DIFFERENT simple kid money example with matching visual diagrams.`,
       'NEVER reveal the answer to contextText.',
+    ].join(' '),
+    islamic_hifz: [
+      `Warm up {{NAME}} before memorizing "${topicTitle}".`,
+      'Stay STRICTLY grounded in the verified Arabic text, transliteration, and meaning inside contextText—NEVER invent, alter, or quote any other Quran verses or rulings.',
+      'Put 2 to 4 short Arabic words or transliteration chunks from contextText into the word_chunks visual diagrams across the 3 slides, explaining what the ayat means and how to memorize it gently.',
+    ].join(' '),
+    arabic_letter: [
+      `Teach {{NAME}} the Arabic letter "${topicTitle}" using ONLY the verified forms, dots, Harakat vowels, and example word inside contextText.`,
+      'Show the letter shapes or vowel syllables (e.g. isolated/connected forms or Fatha/Kasra/Damma) inside word_chunks diagrams across the 3 slides.',
+    ].join(' '),
+    islamic_lesson: [
+      `Warm up {{NAME}} before learning "${topicTitle}".`,
+      'Stay STRICTLY grounded in the curated facts and Arabic phrases inside contextText—do NOT invent religious rulings or spoil quiz answers.',
+      'Put key Arabic phrases or simple 2-3 word takeaway chunks into word_chunks diagrams across the 3 slides.',
     ].join(' '),
   };
 

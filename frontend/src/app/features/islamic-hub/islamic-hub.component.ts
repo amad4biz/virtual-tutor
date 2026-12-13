@@ -22,6 +22,7 @@ import {
 import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { IslamicService } from '../../core/services/islamic.service';
+import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 
 export type IslamicTab = 'hifz' | 'alphabet' | 'lessons' | 'duas';
 export type RecallStage = 'read' | 'peek' | 'heart';
@@ -44,6 +45,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   private readonly islamicService = inject(IslamicService);
   private readonly dashboardService = inject(DashboardService);
   private readonly celebrationService = inject(CelebrationService);
+  private readonly teacherExplainer = inject(TeacherExplainerService);
 
   @ViewChild('traceCanvas') traceCanvasRef?: ElementRef<HTMLCanvasElement>;
 
@@ -203,6 +205,72 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     if (tab === 'alphabet') {
       setTimeout(() => this.resetTraceCanvas(), 40);
     }
+  }
+
+  // =========================================================================
+  // Tutor Balal "Teach Me First" Illustrated Voice Mini-Lessons
+  // =========================================================================
+
+  teachCurrentAyah(): void {
+    const ayah = this.currentAyah();
+    const student = this.activeStudent();
+    if (!ayah || !student?.id) return;
+    this.stopAudioPlayback();
+    this.teacherExplainer.openLesson({
+      studentId: student.id,
+      mode: 'islamic_hifz',
+      topicTitle: `${ayah.surahName} — Ayat ${ayah.number}`,
+      contextText: `Arabic: ${ayah.arabic}\nTransliteration: ${ayah.transliteration}\nMeaning: ${ayah.english}`,
+      gradeLevel: student.gradeLevel,
+    });
+  }
+
+  teachCurrentLetter(): void {
+    const l = this.selectedLetter();
+    const student = this.activeStudent();
+    if (!l || !student?.id) return;
+    this.stopArabicAudio();
+    this.teacherExplainer.openLesson({
+      studentId: student.id,
+      mode: 'arabic_letter',
+      topicTitle: `${l.name} (${l.letter})`,
+      contextText: [
+        `Letter: ${l.letter} (${l.name} / ${l.arabicName})`,
+        `Sound guide: ${l.soundGuide}`,
+        `Forms: Alone ${l.forms.isolated}, Start ${l.forms.initial}, Middle ${l.forms.medial}, End ${l.forms.final}`,
+        `Harakat: Fatha ${l.harakat.fatha.text} (${l.harakat.fatha.sound}), Kasra ${l.harakat.kasra.text} (${l.harakat.kasra.sound}), Damma ${l.harakat.damma.text} (${l.harakat.damma.sound})`,
+        `Example word: ${l.exampleWord.arabic} (${l.exampleWord.transliteration} = ${l.exampleWord.meaning})`,
+      ].join('\n'),
+      gradeLevel: student.gradeLevel,
+    });
+  }
+
+  teachIslamicLesson(lesson: IslamicLesson): void {
+    const student = this.activeStudent();
+    if (!student?.id) return;
+    const summaryText = lesson.slides
+      .map((s) => `${s.title} (${s.arabic} / ${s.transliteration}): ${s.body}`)
+      .join('\n');
+    this.teacherExplainer.openLesson({
+      studentId: student.id,
+      mode: 'islamic_lesson',
+      topicTitle: lesson.title,
+      contextText: summaryText,
+      gradeLevel: student.gradeLevel,
+    });
+  }
+
+  teachDua(dua: DailyDuaItem): void {
+    const student = this.activeStudent();
+    if (!student?.id) return;
+    this.stopArabicAudio();
+    this.teacherExplainer.openLesson({
+      studentId: student.id,
+      mode: 'islamic_lesson',
+      topicTitle: `Dua: ${dua.title}`,
+      contextText: `Occasion: ${dua.occasion}\nArabic: ${dua.arabic}\nTransliteration: ${dua.transliteration}\nMeaning: ${dua.english}`,
+      gradeLevel: student.gradeLevel,
+    });
   }
 
   // =========================================================================

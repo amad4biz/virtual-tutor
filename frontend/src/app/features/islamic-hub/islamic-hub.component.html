@@ -147,7 +147,16 @@
                   <span class="badge badge-green">⭐ Memorized</span>
                 }
               </div>
-              <div class="arabic-surah-title" dir="rtl">{{ mission.activeSurah.arabicName }}</div>
+              <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
+                <button
+                  type="button"
+                  class="btn btn-gold btn-sm"
+                  (click)="teachCurrentAyah()"
+                >
+                  🎓 Teach Me First
+                </button>
+                <div class="arabic-surah-title" dir="rtl">{{ mission.activeSurah.arabicName }}</div>
+              </div>
             </div>
 
             <!-- Ayat Pills for Active Surah -->
@@ -565,13 +574,22 @@
                       }
                       <h3>{{ l.name }} <span class="arabic-inline" dir="rtl">({{ l.arabicName }})</span></h3>
                     </div>
-                    <button
-                      type="button"
-                      class="btn btn-outline btn-sm"
-                      (click)="speakArabic(l.arabicName, l.name)"
-                    >
-                      🔊 Hear
-                    </button>
+                    <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                      <button
+                        type="button"
+                        class="btn btn-gold btn-sm"
+                        (click)="teachCurrentLetter()"
+                      >
+                        🎓 Teach Me First
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        (click)="speakArabic(l.arabicName, l.name)"
+                      >
+                        🔊 Hear
+                      </button>
+                    </div>
                   </div>
 
                   <p class="muted">{{ l.soundGuide }}</p>
@@ -703,7 +721,12 @@
             <button type="button" class="btn btn-outline btn-sm" (click)="closeLesson()">
               ← All Lessons
             </button>
-            <span class="badge badge-blue">{{ lesson.emoji }} {{ lesson.category }}</span>
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold btn-sm" (click)="teachIslamicLesson(lesson)">
+                🎓 Teach Me First
+              </button>
+              <span class="badge badge-blue">{{ lesson.emoji }} {{ lesson.category }}</span>
+            </div>
           </div>
 
           @if (!inLessonQuiz()) {
@@ -795,9 +818,14 @@
               </div>
               <h3>{{ lesson.title }}</h3>
               <p class="muted">{{ lesson.summary }}</p>
-              <button type="button" class="btn btn-primary btn-sm" (click)="openLesson(lesson)">
-                {{ lesson.completed ? 'Review Lesson' : 'Start Lesson →' }}
-              </button>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:auto;">
+                <button type="button" class="btn btn-gold btn-sm" (click)="teachIslamicLesson(lesson)">
+                  🎓 Teach Me First
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" (click)="openLesson(lesson)">
+                  {{ lesson.completed ? 'Review Lesson' : 'Start Lesson →' }}
+                </button>
+              </div>
             </article>
           }
         </div>
@@ -825,6 +853,13 @@
             <p class="translit-line">{{ dua.transliteration }}</p>
             <p class="english-meaning">“{{ dua.english }}”</p>
             <div class="dua-actions">
+              <button
+                type="button"
+                class="btn btn-gold btn-sm"
+                (click)="teachDua(dua)"
+              >
+                🎓 Teach Me
+              </button>
               <button
                 type="button"
                 class="btn btn-outline btn-sm"

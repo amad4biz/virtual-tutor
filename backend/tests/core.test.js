@@ -41,6 +41,7 @@ import {
 } from '../data/quranHifzSurahs.js';
 import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
 import { buildArabicWordBreakdown, normalizeArabicToken } from '../services/hifzEvaluator.js';
+import { buildFallbackLesson } from '../services/teacherExplainer.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
 import {
   getDefaultPlatformConfig,
@@ -589,4 +590,23 @@ test('Hifz Arabic word breakdown normalizes Tashkeel and computes deterministic 
   const silent = buildArabicWordBreakdown('قُلْ هُوَ اللَّهُ أَحَدٌ', '', []);
   assert.equal(silent.accuracyPct, 0);
   assert.equal(silent.passed, false);
+});
+
+test('Teacher mini-lesson supports grounded Islamic Hifz, Arabic Letter, and Islamic Lesson modes', () => {
+  for (const mode of ['islamic_hifz', 'arabic_letter', 'islamic_lesson']) {
+    const lesson = buildFallbackLesson({
+      mode,
+      studentName: 'Aliou',
+      topicTitle: 'Surah Al-Ikhlas',
+      contextText: 'Sample context',
+      simpler: false,
+    });
+    assert.ok(lesson.lessonTitle.length > 5);
+    assert.ok(lesson.teacherVoiceScript.includes('Aliou'));
+    assert.equal(lesson.visualSteps.length, 3);
+    for (const step of lesson.visualSteps) {
+      assert.equal(step.visual.type, 'word_chunks');
+      assert.ok(Array.isArray(step.visual.chunks) && step.visual.chunks.length >= 2);
+    }
+  }
 });
