@@ -38,6 +38,53 @@
     <div class="alert alert-success" role="status">{{ noticeMessage() }}</div>
   }
 
+  <!-- Parent-Assigned Mission Banner -->
+  @if (parentAssignment(); as assign) {
+    @if (assign.hasAssignment) {
+      <article class="card parent-assign-banner">
+        <div class="assign-banner-top">
+          <div>
+            <span class="badge badge-gold">📌 Assigned by Mom/Dad</span>
+            @if (assign.lockAssignment) {
+              <span class="badge badge-blue">🔒 Focus Mode</span>
+            }
+          </div>
+          @if (assign.assignedNote) {
+            <p class="assign-note">💌 “{{ assign.assignedNote }}”</p>
+          }
+        </div>
+        <div class="assign-banner-actions">
+          @if (assign.assignedSurahNumber) {
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-success]="assign.assignedSurahCompleted"
+              [class.btn-primary]="!assign.assignedSurahCompleted"
+              (click)="openAssignedSurah()"
+            >
+              {{ assign.assignedSurahEmoji || '📖' }}
+              {{ assign.assignedSurahName }}
+              ({{ assign.assignedSurahMemorized }}/{{ assign.assignedSurahTotal }} ayat{{ assign.assignedSurahCompleted ? ' ✅' : '' }})
+            </button>
+          }
+          @if (assign.assignedLessonSlug) {
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-success]="assign.assignedLessonCompleted"
+              [class.btn-gold]="!assign.assignedLessonCompleted"
+              (click)="openAssignedLesson()"
+            >
+              {{ assign.assignedLessonEmoji || '🕌' }}
+              {{ assign.assignedLessonTitle }}
+              {{ assign.assignedLessonCompleted ? ' ✅' : ' →' }}
+            </button>
+          }
+        </div>
+      </article>
+    }
+  }
+
   <!-- 4-Tab Studio Switcher -->
   <nav class="islam-tabs" role="tablist" aria-label="Islamic Studies Sections">
     <button
@@ -98,6 +145,7 @@
                 type="button"
                 class="pill-btn"
                 [class.active]="mission.dailyAyatGoal === 1"
+                [disabled]="isAssignmentLocked()"
                 (click)="setDailyGoal(1)"
               >
                 1 Ayat / Day
@@ -106,11 +154,15 @@
                 type="button"
                 class="pill-btn"
                 [class.active]="mission.dailyAyatGoal === 2"
+                [disabled]="isAssignmentLocked()"
                 (click)="setDailyGoal(2)"
               >
                 2 Ayat / Day
               </button>
             </div>
+            @if (isAssignmentLocked()) {
+              <span class="badge badge-blue">🔒 Set by Parent</span>
+            }
             <span class="badge" [class.badge-green]="mission.dailyGoalReached" [class.badge-gold]="!mission.dailyGoalReached">
               Today: {{ mission.memorizedTodayCount }} / {{ mission.dailyAyatGoal }}
               {{ mission.dailyGoalReached ? '✅ Goal Met!' : 'in progress' }}
@@ -454,10 +506,16 @@
                 class="surah-card"
                 [class.active]="s.surahNumber === mission.activeSurah.surahNumber"
                 [class.completed]="s.completed"
+                [disabled]="isAssignmentLocked() && !!parentAssignment()?.assignedSurahNumber && s.surahNumber !== parentAssignment()?.assignedSurahNumber"
                 (click)="selectSurah(s.surahNumber)"
               >
                 <div class="surah-card-top">
-                  <span>{{ s.emoji }} <strong>{{ s.name }}</strong></span>
+                  <span>
+                    {{ s.emoji }} <strong>{{ s.name }}</strong>
+                    @if (parentAssignment()?.assignedSurahNumber === s.surahNumber) {
+                      <span class="badge badge-gold">📌 Assigned</span>
+                    }
+                  </span>
                   <span class="arabic-badge" dir="rtl">{{ s.arabicName }}</span>
                 </div>
                 <small class="muted">{{ s.meaning }} • {{ s.levelLabel }}</small>
@@ -809,6 +867,9 @@
                 <span class="lesson-emoji">{{ lesson.emoji }}</span>
                 <div class="lesson-badges">
                   <span class="badge badge-blue">{{ lesson.category }}</span>
+                  @if (parentAssignment()?.assignedLessonSlug === lesson.slug) {
+                    <span class="badge badge-gold">📌 Assigned by Parent</span>
+                  }
                   @if (lesson.completed) {
                     <span class="badge badge-green">✅ Completed</span>
                   } @else if (lesson.recommendedForGrade) {

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   HifzEvaluationResult,
   HifzMission,
+  IslamicAssignment,
   IslamicOverviewResponse,
   IslamicStudentSettings,
 } from '../models/tutor.models';
@@ -29,6 +30,26 @@ export class IslamicService {
       '/api/islamic/settings',
       payload
     );
+  }
+
+  saveParentAssignment(payload: {
+    studentId: number;
+    assignedSurahNumber?: number | null;
+    assignedLessonSlug?: string | null;
+    assignedNote?: string;
+    dailyAyatGoal?: 1 | 2;
+    reciterId?: string;
+    lockAssignment?: boolean;
+  }): Observable<{
+    settings: IslamicStudentSettings;
+    assignment: IslamicAssignment;
+    mission: HifzMission;
+  }> {
+    return this.http.put<{
+      settings: IslamicStudentSettings;
+      assignment: IslamicAssignment;
+      mission: HifzMission;
+    }>('/api/islamic/assignment', payload);
   }
 
   recordAlphabetPractice(payload: {

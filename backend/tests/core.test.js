@@ -10,6 +10,7 @@ import {
 } from '../middleware/auth.js';
 import { evaluateFeatureAccess } from '../middleware/featureGate.js';
 import { classifyFamilyEngagement } from '../routes/admin.js';
+import { buildAssignmentSummary } from '../routes/islamic.js';
 import {
   createConcurrencyLimiter,
   shouldRetryElevenLabsStatus,
@@ -609,4 +610,37 @@ test('Teacher mini-lesson supports grounded Islamic Hifz, Arabic Letter, and Isl
       assert.ok(Array.isArray(step.visual.chunks) && step.visual.chunks.length >= 2);
     }
   }
+});
+
+test('Parent Islamic assignment summary tracks assigned Surah, lesson completion, note, and lock', () => {
+  const summary = buildAssignmentSummary({
+    settings: {
+      assignedSurahNumber: 112,
+      assignedLessonSlug: 'g13-how-to-make-wudu',
+      assignedNote: 'Practice 3 times before dinner!',
+      lockAssignment: true,
+    },
+    surahProgressSummary: [
+      {
+        surahNumber: 112,
+        name: 'Surah Al-Ikhlas',
+        emoji: '🌟',
+        totalAyat: 4,
+        memorizedCount: 2,
+        completed: false,
+      },
+    ],
+    completedLessons: new Set(['g13-how-to-make-wudu']),
+  });
+
+  assert.equal(summary.hasAssignment, true);
+  assert.equal(summary.assignedSurahNumber, 112);
+  assert.equal(summary.assignedSurahName, 'Surah Al-Ikhlas');
+  assert.equal(summary.assignedSurahMemorized, 2);
+  assert.equal(summary.assignedSurahTotal, 4);
+  assert.equal(summary.assignedSurahCompleted, false);
+  assert.equal(summary.assignedLessonSlug, 'g13-how-to-make-wudu');
+  assert.equal(summary.assignedLessonCompleted, true);
+  assert.equal(summary.assignedNote, 'Practice 3 times before dinner!');
+  assert.equal(summary.lockAssignment, true);
 });

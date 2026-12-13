@@ -14,7 +14,7 @@ import {
   buildDailyHifzMission,
   computeNextReviewIntervalDays,
 } from '../data/quranHifzSurahs.js';
-import { resolveOwnedStudent } from '../middleware/auth.js';
+import { requireParentPin, resolveOwnedStudent } from '../middleware/auth.js';
 import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { evaluateHifzRecitation } from '../services/hifzEvaluator.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
@@ -41,11 +41,36 @@ export async function ensureIslamicTables() {
       daily_ayat_goal TINYINT UNSIGNED NOT NULL DEFAULT 1,
       reciter_id VARCHAR(40) NOT NULL DEFAULT 'husary_muallim',
       active_surah_number SMALLINT UNSIGNED NOT NULL DEFAULT 108,
+      assigned_surah_number SMALLINT UNSIGNED NULL,
+      assigned_lesson_slug VARCHAR(80) NULL,
+      assigned_note VARCHAR(240) NULL,
+      lock_assignment BOOLEAN NOT NULL DEFAULT FALSE,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (student_id),
       CONSTRAINT fk_islamic_settings_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  // Idempotent migration if table was created before parent assignment columns existed
+  try {
+    const [cols] = await pool.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'student_islamic_settings'
+         AND COLUMN_NAME = 'assigned_surah_number'`
+    );
+    if (cols.length === 0) {
+      await pool.query(`
+        ALTER TABLE student_islamic_settings
+          ADD COLUMN assigned_surah_number SMALLINT UNSIGNED NULL AFTER active_surah_number,
+          ADD COLUMN assigned_lesson_slug VARCHAR(80) NULL AFTER assigned_surah_number,
+          ADD COLUMN assigned_note VARCHAR(240) NULL AFTER assigned_lesson_slug,
+          ADD COLUMN lock_assignment BOOLEAN NOT NULL DEFAULT FALSE AFTER assigned_note
+      `);
+    }
+  } catch {
+    // Non-fatal if DB is still initializing
+  }
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS islamic_progress (
@@ -89,25 +114,75 @@ export async function ensureIslamicTables() {
   islamicTablesEnsured = true;
 }
 
+export function buildAssignmentSummary({ settings, surahProgressSummary = [], completedLessons = new Set() }) {
+  const assignedSurah = settings.assignedSurahNumber
+    ? surahProgressSummary.find((s) => s.surahNumber === settings.assignedSurahNumber) || null
+    : null;
+  const assignedLesson = settings.assignedLessonSlug
+    ? ISLAMIC_LESSONS.find((l) => l.slug === settings.assignedLessonSlug) || null
+    : null;
+
+  return {
+    hasAssignment: Boolean(assignedSurah || assignedLesson || settings.assignedNote),
+    assignedSurahNumber: assignedSurah ? assignedSurah.surahNumber : null,
+    assignedSurahName: assignedSurah ? assignedSurah.name : null,
+    assignedSurahEmoji: assignedSurah ? assignedSurah.emoji : null,
+    assignedSurahMemorized: assignedSurah ? assignedSurah.memorizedCount : 0,
+    assignedSurahTotal: assignedSurah ? assignedSurah.totalAyat : 0,
+    assignedSurahCompleted: assignedSurah ? Boolean(assignedSurah.completed) : false,
+    assignedLessonSlug: assignedLesson ? assignedLesson.slug : null,
+    assignedLessonTitle: assignedLesson ? assignedLesson.title : null,
+    assignedLessonEmoji: assignedLesson ? assignedLesson.emoji : null,
+    assignedLessonCompleted: assignedLesson ? completedLessons.has(assignedLesson.slug) : false,
+    assignedNote: settings.assignedNote || '',
+    lockAssignment: Boolean(settings.lockAssignment),
+  };
+}
+
 async function getStudentIslamicSettings(studentId) {
   await ensureIslamicTables();
   const [[row]] = await pool.query(
-    'SELECT daily_ayat_goal, reciter_id, active_surah_number FROM student_islamic_settings WHERE student_id = ? LIMIT 1',
+    `SELECT daily_ayat_goal, reciter_id, active_surah_number,
+            assigned_surah_number, assigned_lesson_slug, assigned_note, lock_assignment
+     FROM student_islamic_settings
+     WHERE student_id = ? LIMIT 1`,
     [studentId]
   );
   if (row) {
+    const assignedSurahNumber =
+      row.assigned_surah_number && HIFZ_SURAH_MAP.has(Number(row.assigned_surah_number))
+        ? Number(row.assigned_surah_number)
+        : null;
+    const assignedLessonSlug =
+      row.assigned_lesson_slug && ISLAMIC_LESSONS.some((l) => l.slug === row.assigned_lesson_slug)
+        ? row.assigned_lesson_slug
+        : null;
+    const lockAssignment = Boolean(row.lock_assignment);
+    const activeSurahNumber =
+      lockAssignment && assignedSurahNumber
+        ? assignedSurahNumber
+        : HIFZ_SURAH_MAP.has(Number(row.active_surah_number))
+        ? Number(row.active_surah_number)
+        : assignedSurahNumber || 108;
+
     return {
       dailyAyatGoal: Number(row.daily_ayat_goal) === 2 ? 2 : 1,
       reciterId: HIFZ_RECITERS.some((r) => r.id === row.reciter_id) ? row.reciter_id : 'husary_muallim',
-      activeSurahNumber: HIFZ_SURAH_MAP.has(Number(row.active_surah_number))
-        ? Number(row.active_surah_number)
-        : 108,
+      activeSurahNumber,
+      assignedSurahNumber,
+      assignedLessonSlug,
+      assignedNote: row.assigned_note ? String(row.assigned_note) : '',
+      lockAssignment,
     };
   }
   return {
     dailyAyatGoal: 1,
     reciterId: 'husary_muallim',
     activeSurahNumber: 108,
+    assignedSurahNumber: null,
+    assignedLessonSlug: null,
+    assignedNote: '',
+    lockAssignment: false,
   };
 }
 
@@ -199,6 +274,12 @@ router.get('/overview', async (req, res, next) => {
       memorized: memorizedDuas.has(dua.id),
     }));
 
+    const assignment = buildAssignmentSummary({
+      settings,
+      surahProgressSummary,
+      completedLessons,
+    });
+
     return res.json({
       student: {
         id: student.id,
@@ -206,6 +287,7 @@ router.get('/overview', async (req, res, next) => {
         gradeLevel: student.grade_level,
       },
       settings,
+      assignment,
       reciters: HIFZ_RECITERS,
       stats: {
         lettersMastered: alphabet.filter((l) => l.mastered).length,
@@ -231,12 +313,30 @@ router.get('/overview', async (req, res, next) => {
 /**
  * PUT /api/islamic/settings
  * Updates the student's daily ayat goal (1 or 2/day), reciter, or active Surah.
+ * When `lockAssignment` is enabled by a parent, the child can still switch reciters
+ * but cannot change the assigned Surah or daily ayat goal without Parent PIN.
  */
 router.put('/settings', async (req, res, next) => {
   try {
     await ensureIslamicTables();
     const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
     const current = await getStudentIslamicSettings(student.id);
+
+    if (current.lockAssignment) {
+      const wantsGoalChange =
+        req.body?.dailyAyatGoal !== undefined &&
+        (Number(req.body.dailyAyatGoal) === 2 ? 2 : 1) !== current.dailyAyatGoal;
+      const wantsSurahChange =
+        req.body?.activeSurahNumber !== undefined &&
+        current.assignedSurahNumber &&
+        Number(req.body.activeSurahNumber) !== current.assignedSurahNumber;
+      if (wantsGoalChange || wantsSurahChange) {
+        return res.status(403).json({
+          error: 'Your parent locked this Surah & daily goal in the Parent Dashboard. Ask Mom or Dad to change it!',
+          code: 'ASSIGNMENT_LOCKED',
+        });
+      }
+    }
 
     const dailyAyatGoal =
       req.body?.dailyAyatGoal !== undefined
@@ -282,7 +382,149 @@ router.put('/settings', async (req, res, next) => {
     });
 
     return res.json({
-      settings: { dailyAyatGoal, reciterId, activeSurahNumber },
+      settings: {
+        ...current,
+        dailyAyatGoal,
+        reciterId,
+        activeSurahNumber,
+      },
+      mission,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PUT /api/islamic/assignment
+ * Parent-PIN-protected endpoint to assign a specific Surah and/or Islamic lesson
+ * (plus daily ayat goal, reciter, optional note, and optional lock) to a child.
+ */
+router.put('/assignment', requireParentPin, async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const current = await getStudentIslamicSettings(student.id);
+
+    const rawSurah = req.body?.assignedSurahNumber;
+    const assignedSurahNumber =
+      rawSurah === null || rawSurah === '' || rawSurah === 0
+        ? null
+        : rawSurah !== undefined && HIFZ_SURAH_MAP.has(Number(rawSurah))
+        ? Number(rawSurah)
+        : current.assignedSurahNumber;
+
+    const rawLesson = req.body?.assignedLessonSlug;
+    const assignedLessonSlug =
+      rawLesson === null || rawLesson === ''
+        ? null
+        : rawLesson !== undefined && ISLAMIC_LESSONS.some((l) => l.slug === String(rawLesson))
+        ? String(rawLesson)
+        : current.assignedLessonSlug;
+
+    const assignedNote =
+      req.body?.assignedNote !== undefined
+        ? String(req.body.assignedNote || '').trim().slice(0, 240)
+        : current.assignedNote;
+
+    const dailyAyatGoal =
+      req.body?.dailyAyatGoal !== undefined
+        ? Number(req.body.dailyAyatGoal) === 2
+          ? 2
+          : 1
+        : current.dailyAyatGoal;
+
+    const reciterId =
+      req.body?.reciterId && HIFZ_RECITERS.some((r) => r.id === req.body.reciterId)
+        ? req.body.reciterId
+        : current.reciterId;
+
+    const lockAssignment =
+      req.body?.lockAssignment !== undefined
+        ? Boolean(req.body.lockAssignment)
+        : current.lockAssignment;
+
+    const activeSurahNumber = assignedSurahNumber || current.activeSurahNumber || 108;
+
+    await pool.query(
+      `INSERT INTO student_islamic_settings (
+         student_id, daily_ayat_goal, reciter_id, active_surah_number,
+         assigned_surah_number, assigned_lesson_slug, assigned_note, lock_assignment
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         daily_ayat_goal = VALUES(daily_ayat_goal),
+         reciter_id = VALUES(reciter_id),
+         active_surah_number = VALUES(active_surah_number),
+         assigned_surah_number = VALUES(assigned_surah_number),
+         assigned_lesson_slug = VALUES(assigned_lesson_slug),
+         assigned_note = VALUES(assigned_note),
+         lock_assignment = VALUES(lock_assignment)`,
+      [
+        student.id,
+        dailyAyatGoal,
+        reciterId,
+        activeSurahNumber,
+        assignedSurahNumber,
+        assignedLessonSlug,
+        assignedNote || null,
+        lockAssignment ? 1 : 0,
+      ]
+    );
+
+    const [[progressRows], [hifzRows]] = await Promise.all([
+      pool.query(
+        `SELECT item_key FROM islamic_progress
+         WHERE student_id = ? AND item_type = 'lesson' AND mastered = TRUE`,
+        [student.id]
+      ),
+      pool.query(
+        `SELECT surah_number, ayah_number, memorized, repetitions, review_count,
+                memorized_at, last_reviewed_at, next_review_at
+         FROM quran_hifz_progress
+         WHERE student_id = ?`,
+        [student.id]
+      ),
+    ]);
+
+    const completedLessons = new Set(progressRows.map((r) => r.item_key));
+    const surahProgressSummary = QURAN_HIFZ_SURAHS.map((s) => {
+      const memCount = hifzRows.filter(
+        (r) => Number(r.surah_number) === s.surahNumber && Boolean(r.memorized)
+      ).length;
+      return {
+        surahNumber: s.surahNumber,
+        name: s.name,
+        emoji: s.emoji,
+        totalAyat: s.ayat.length,
+        memorizedCount: memCount,
+        completed: memCount >= s.ayat.length,
+      };
+    });
+
+    const nextSettings = {
+      dailyAyatGoal,
+      reciterId,
+      activeSurahNumber,
+      assignedSurahNumber,
+      assignedLessonSlug,
+      assignedNote,
+      lockAssignment,
+    };
+    const assignment = buildAssignmentSummary({
+      settings: nextSettings,
+      surahProgressSummary,
+      completedLessons,
+    });
+    const mission = buildDailyHifzMission({
+      activeSurahNumber,
+      dailyAyatGoal,
+      reciterId,
+      progressRows: hifzRows,
+    });
+
+    return res.json({
+      settings: nextSettings,
+      assignment,
       mission,
     });
   } catch (err) {

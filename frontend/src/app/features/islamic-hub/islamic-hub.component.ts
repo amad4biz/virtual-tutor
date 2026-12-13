@@ -107,6 +107,10 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   // Computed helpers
   readonly hifzMission = computed(() => this.overview()?.hifz.mission || null);
+  readonly parentAssignment = computed(() => this.overview()?.assignment || null);
+  readonly isAssignmentLocked = computed<boolean>(() =>
+    Boolean(this.parentAssignment()?.lockAssignment)
+  );
   readonly activeSurah = computed(() => this.hifzMission()?.activeSurah || null);
   readonly currentAyah = computed<HifzAyahItem | null>(() => {
     const surah = this.activeSurah();
@@ -273,13 +277,31 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     });
   }
 
+  openAssignedSurah(): void {
+    const surahNum = this.parentAssignment()?.assignedSurahNumber;
+    if (!surahNum) return;
+    this.setTab('hifz');
+    if (this.activeSurah()?.surahNumber !== surahNum) {
+      this.selectSurah(surahNum);
+    }
+  }
+
+  openAssignedLesson(): void {
+    const slug = this.parentAssignment()?.assignedLessonSlug;
+    if (!slug) return;
+    const lesson = (this.overview()?.lessons || []).find((l) => l.slug === slug);
+    if (!lesson) return;
+    this.setTab('lessons');
+    this.openLesson(lesson);
+  }
+
   // =========================================================================
   // Daily 1–2 Ayat Hifz Studio
   // =========================================================================
 
   setDailyGoal(goal: 1 | 2): void {
     const studentId = this.activeStudent().id;
-    if (!studentId) return;
+    if (!studentId || this.isAssignmentLocked()) return;
     this.islamicService.updateSettings({ studentId, dailyAyatGoal: goal }).subscribe({
       next: (res) => {
         this.overview.update((curr) =>
@@ -314,6 +336,13 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   selectSurah(surahNumber: number): void {
     const studentId = this.activeStudent().id;
     if (!studentId) return;
+    const lockedSurah = this.parentAssignment()?.assignedSurahNumber;
+    if (this.isAssignmentLocked() && lockedSurah && surahNumber !== lockedSurah) {
+      this.noticeMessage.set(
+        '🔒 Your parent assigned this Surah for you right now. Ask Mom or Dad in the Parent Dashboard to switch!'
+      );
+      return;
+    }
     this.stopAudioPlayback();
     this.islamicService.updateSettings({ studentId, activeSurahNumber: surahNumber }).subscribe({
       next: (res) => {

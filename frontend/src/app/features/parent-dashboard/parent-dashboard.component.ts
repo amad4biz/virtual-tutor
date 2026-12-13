@@ -9,6 +9,7 @@ import {
   ChallengePrizeOption,
   EmailUpdateFrequency,
   FamilyChallenge,
+  IslamicOverviewResponse,
   ParentDashboardAnalytics,
   PhonicsGapItem,
   ReadingCheckMode,
@@ -19,6 +20,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { BillingService } from '../../core/services/billing.service';
 import { ChallengesService } from '../../core/services/challenges.service';
 import { DashboardService } from '../../core/services/dashboard.service';
+import { IslamicService } from '../../core/services/islamic.service';
+import { PlatformConfigService } from '../../core/services/platform-config.service';
 import { QuestsService } from '../../core/services/quests.service';
 
 @Component({
@@ -34,6 +37,8 @@ export class ParentDashboardComponent implements OnInit {
   readonly challengesService = inject(ChallengesService);
   private readonly questsService = inject(QuestsService);
   private readonly billingService = inject(BillingService);
+  private readonly islamicService = inject(IslamicService);
+  private readonly platformConfig = inject(PlatformConfigService);
   private readonly route = inject(ActivatedRoute);
 
   readonly parent = this.authService.parent;
@@ -42,6 +47,20 @@ export class ParentDashboardComponent implements OnInit {
     const role = this.parent()?.role;
     return role === 'owner' || role === 'admin';
   });
+  readonly showIslamicAssignCard = computed<boolean>(
+    () => this.isAdminOrOwner() || this.platformConfig.isModuleEnabled('islamic_studies')
+  );
+
+  // Islamic Studies per-child assignment state
+  readonly islamicOverview = signal<IslamicOverviewResponse | null>(null);
+  readonly assignedSurahNumber = signal<string>('');
+  readonly assignedLessonSlug = signal<string>('');
+  readonly assignedNote = signal<string>('');
+  readonly assignedDailyGoal = signal<1 | 2>(1);
+  readonly assignedReciterId = signal<string>('husary_muallim');
+  readonly lockIslamicAssignment = signal<boolean>(false);
+  readonly isSavingIslamicAssign = signal<boolean>(false);
+  readonly islamicAssignNotice = signal<string | null>(null);
   readonly isUnlocked = this.authService.parentPinUnlocked;
   readonly students = this.dashboardService.students;
   readonly activeStudent = this.dashboardService.activeStudent;
@@ -217,11 +236,15 @@ export class ParentDashboardComponent implements OnInit {
             this.lastDashboardLoadKey = loadKey;
             this.loadAnalytics(current.id);
             this.loadSpellingStats(current.id);
+            if (this.showIslamicAssignCard()) {
+              this.loadIslamicOverview(current.id);
+            }
           }
         } else {
           this.lastDashboardLoadKey = '';
           this.analytics.set(null);
           this.spellingStats.set(null);
+          this.islamicOverview.set(null);
         }
       } else {
         this.lastDashboardLoadKey = '';
@@ -243,6 +266,77 @@ export class ParentDashboardComponent implements OnInit {
   }
 
   // PIN Keypad Actions
+
+  loadIslamicOverview(studentId: number): void {
+    this.islamicService.getOverview(studentId).subscribe({
+      next: (data) => {
+        this.islamicOverview.set(data);
+        this.assignedSurahNumber.set(
+          data.settings.assignedSurahNumber ? String(data.settings.assignedSurahNumber) : ''
+        );
+        this.assignedLessonSlug.set(data.settings.assignedLessonSlug || '');
+        this.assignedNote.set(data.settings.assignedNote || '');
+        this.assignedDailyGoal.set(data.settings.dailyAyatGoal === 2 ? 2 : 1);
+        this.assignedReciterId.set(data.settings.reciterId || 'husary_muallim');
+        this.lockIslamicAssignment.set(Boolean(data.settings.lockAssignment));
+      },
+      error: () => {
+        this.islamicOverview.set(null);
+      },
+    });
+  }
+
+  saveIslamicAssignment(): void {
+    const student = this.activeStudent();
+    if (!student?.id || this.isSavingIslamicAssign()) return;
+    this.isSavingIslamicAssign.set(true);
+    this.islamicAssignNotice.set(null);
+    this.errorMessage.set(null);
+
+    const surahVal = this.assignedSurahNumber().trim();
+    this.islamicService
+      .saveParentAssignment({
+        studentId: student.id,
+        assignedSurahNumber: surahVal ? Number(surahVal) : null,
+        assignedLessonSlug: this.assignedLessonSlug().trim() || null,
+        assignedNote: this.assignedNote().trim(),
+        dailyAyatGoal: this.assignedDailyGoal(),
+        reciterId: this.assignedReciterId(),
+        lockAssignment: this.lockIslamicAssignment(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.isSavingIslamicAssign.set(false);
+          this.islamicOverview.update((curr) =>
+            curr
+              ? {
+                  ...curr,
+                  settings: res.settings,
+                  assignment: res.assignment,
+                  hifz: { ...curr.hifz, mission: res.mission },
+                }
+              : curr
+          );
+          this.islamicAssignNotice.set(
+            `✅ Saved Islamic Studies assignment for ${student.name}! They will see it pinned at the top of 🌙 Islam.`
+          );
+        },
+        error: (err) => {
+          this.isSavingIslamicAssign.set(false);
+          this.errorMessage.set(
+            err?.error?.error || 'Could not save Islamic assignment right now.'
+          );
+        },
+      });
+  }
+
+  clearIslamicAssignment(): void {
+    this.assignedSurahNumber.set('');
+    this.assignedLessonSlug.set('');
+    this.assignedNote.set('');
+    this.lockIslamicAssignment.set(false);
+    this.saveIslamicAssignment();
+  }
   pressDigit(digit: string): void {
     if (this.isVerifyingPin() || this.pinDigits().length >= 4) return;
     this.pinError.set(null);

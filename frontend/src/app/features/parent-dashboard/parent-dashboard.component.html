@@ -552,6 +552,142 @@
         </div>
       </div>
 
+      <!-- Parent-Assigned Islamic Studies & Quran Surah Card -->
+      @if (showIslamicAssignCard() && islamicOverview(); as islamData) {
+        <article class="card islamic-assign-card">
+          <div class="panel-header">
+            <div>
+              <h2>🌙 Assign Quran Surah &amp; Islamic Lesson for {{ activeStudent().name }}</h2>
+              <p class="muted">
+                Pick the Surah and/or K–6 Islamic lesson you want {{ activeStudent().name }} to focus on — it appears pinned right at the top of their <strong>🌙 Islam</strong> hub.
+              </p>
+            </div>
+            <div class="islamic-mini-stats">
+              <span class="badge badge-teal">📖 {{ islamData.stats.ayatMemorized }} ayat</span>
+              <span class="badge badge-blue">🔤 {{ islamData.stats.lettersMastered }}/28 letters</span>
+              <span class="badge badge-gold">🕌 {{ islamData.stats.lessonsCompleted }} lessons</span>
+            </div>
+          </div>
+
+          @if (islamicAssignNotice()) {
+            <div class="alert alert-success" role="status">{{ islamicAssignNotice() }}</div>
+          }
+
+          <form class="islamic-assign-form" (ngSubmit)="saveIslamicAssignment()">
+            <div class="islamic-assign-grid">
+              <div>
+                <label class="field-label" for="assignSurahSelect">📖 Assigned Quran Surah</label>
+                <select
+                  id="assignSurahSelect"
+                  name="assignedSurahNumber"
+                  class="input-control"
+                  [ngModel]="assignedSurahNumber()"
+                  (ngModelChange)="assignedSurahNumber.set($event)"
+                >
+                  <option value="">— No specific Surah assigned —</option>
+                  @for (s of islamData.hifz.surahs; track s.surahNumber) {
+                    <option [value]="s.surahNumber">
+                      {{ s.emoji }} {{ s.name }} ({{ s.memorizedCount }}/{{ s.totalAyat }} ayat{{ s.completed ? ' ✅' : '' }})
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <label class="field-label" for="assignLessonSelect">🕌 Assigned Islamic Lesson</label>
+                <select
+                  id="assignLessonSelect"
+                  name="assignedLessonSlug"
+                  class="input-control"
+                  [ngModel]="assignedLessonSlug()"
+                  (ngModelChange)="assignedLessonSlug.set($event)"
+                >
+                  <option value="">— No specific lesson assigned —</option>
+                  @for (l of islamData.lessons; track l.slug) {
+                    <option [value]="l.slug">
+                      {{ l.emoji }} {{ l.title }}{{ l.completed ? ' ✅' : '' }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <label class="field-label" for="assignDailyGoal">🎯 Daily Hifz Goal</label>
+                <select
+                  id="assignDailyGoal"
+                  name="assignedDailyGoal"
+                  class="input-control"
+                  [ngModel]="assignedDailyGoal()"
+                  (ngModelChange)="assignedDailyGoal.set(+$event === 2 ? 2 : 1)"
+                >
+                  <option [value]="1">1 Ayat / Day (Gentle)</option>
+                  <option [value]="2">2 Ayat / Day</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="field-label" for="assignReciter">🎙️ Preferred Qari Reciter</label>
+                <select
+                  id="assignReciter"
+                  name="assignedReciterId"
+                  class="input-control"
+                  [ngModel]="assignedReciterId()"
+                  (ngModelChange)="assignedReciterId.set($event)"
+                >
+                  @for (rec of islamData.reciters; track rec.id) {
+                    <option [value]="rec.id">{{ rec.shortName }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="islamic-note-row">
+              <label class="field-label" for="assignNoteInput">💌 Optional Note for {{ activeStudent().name }}</label>
+              <input
+                id="assignNoteInput"
+                name="assignedNote"
+                type="text"
+                maxlength="240"
+                class="input-control"
+                placeholder="e.g. Let’s practice Ayat 1–2 three times before bedtime!"
+                [ngModel]="assignedNote()"
+                (ngModelChange)="assignedNote.set($event)"
+              />
+            </div>
+
+            <div class="islamic-assign-footer">
+              <label class="lock-assign-check">
+                <input
+                  type="checkbox"
+                  name="lockIslamicAssignment"
+                  [checked]="lockIslamicAssignment()"
+                  (change)="lockIslamicAssignment.set($any($event.target).checked)"
+                />
+                <span>🔒 Lock assigned Surah &amp; daily goal (child stays focused on this assignment)</span>
+              </label>
+
+              <div class="islamic-assign-btns">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [disabled]="isSavingIslamicAssign()"
+                  (click)="clearIslamicAssignment()"
+                >
+                  🧹 Clear
+                </button>
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  [disabled]="isSavingIslamicAssign()"
+                >
+                  {{ isSavingIslamicAssign() ? 'Saving...' : '💾 Save Assignment' }}
+                </button>
+              </div>
+            </div>
+          </form>
+        </article>
+      }
+
       <!-- Family Prize Challenges Builder & Tracker -->
       <article class="card challenges-card">
         <div class="panel-header">

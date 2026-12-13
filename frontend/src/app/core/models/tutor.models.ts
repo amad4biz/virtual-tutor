@@ -996,11 +996,32 @@ export interface IslamicStudentSettings {
   dailyAyatGoal: 1 | 2;
   reciterId: string;
   activeSurahNumber: number;
+  assignedSurahNumber?: number | null;
+  assignedLessonSlug?: string | null;
+  assignedNote?: string;
+  lockAssignment?: boolean;
+}
+
+export interface IslamicAssignment {
+  hasAssignment: boolean;
+  assignedSurahNumber: number | null;
+  assignedSurahName: string | null;
+  assignedSurahEmoji: string | null;
+  assignedSurahMemorized: number;
+  assignedSurahTotal: number;
+  assignedSurahCompleted: boolean;
+  assignedLessonSlug: string | null;
+  assignedLessonTitle: string | null;
+  assignedLessonEmoji: string | null;
+  assignedLessonCompleted: boolean;
+  assignedNote: string;
+  lockAssignment: boolean;
 }
 
 export interface IslamicOverviewResponse {
   student: { id: number; name: string; gradeLevel: number };
   settings: IslamicStudentSettings;
+  assignment?: IslamicAssignment;
   reciters: HifzReciter[];
   stats: {
     lettersMastered: number;

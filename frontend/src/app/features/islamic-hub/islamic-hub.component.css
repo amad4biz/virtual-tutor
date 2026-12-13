@@ -995,3 +995,44 @@
   margin: 0;
   font-size: 0.9rem;
 }
+
+/* ---- Parent Assignment Banner ---- */
+.parent-assign-banner {
+  padding: 1rem 1.25rem;
+  background: linear-gradient(135deg, #fffbeb 0%, #f0fdfa 100%);
+  border: 2px solid #fbbf24;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.assign-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.assign-banner-top > div {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.assign-note {
+  margin: 0;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.assign-banner-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.surah-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
