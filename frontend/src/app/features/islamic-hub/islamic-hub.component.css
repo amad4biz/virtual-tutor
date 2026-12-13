@@ -1036,3 +1036,43 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ---- Distraction-Free Assigned Surah / Lesson Focus ---- */
+.assigned-focus-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.assigned-single-surah {
+  cursor: default;
+  max-width: 520px;
+}
+
+.assigned-complete-callout {
+  background: #ecfdf5;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  color: #065f46;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.assigned-complete-callout p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.assigned-lesson-focus-note {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.lessons-grid.single-lesson-grid {
+  grid-template-columns: minmax(280px, 520px);
+}

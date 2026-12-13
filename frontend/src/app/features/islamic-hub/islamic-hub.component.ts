@@ -111,6 +111,29 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly isAssignmentLocked = computed<boolean>(() =>
     Boolean(this.parentAssignment()?.lockAssignment)
   );
+  readonly assignedSurahNumber = computed<number | null>(
+    () => this.parentAssignment()?.assignedSurahNumber ?? null
+  );
+  readonly assignedLessonSlug = computed<string | null>(
+    () => this.parentAssignment()?.assignedLessonSlug ?? null
+  );
+  readonly assignedSurahSummary = computed(() => {
+    const num = this.assignedSurahNumber();
+    if (!num) return null;
+    return (this.overview()?.hifz.surahs || []).find((s) => s.surahNumber === num) || null;
+  });
+  readonly visibleDueReviews = computed(() => {
+    const list = this.hifzMission()?.dueReviews || [];
+    const assigned = this.assignedSurahNumber();
+    return assigned ? list.filter((r) => r.surahNumber === assigned) : list;
+  });
+  readonly visibleLessons = computed<IslamicLesson[]>(() => {
+    const list = this.overview()?.lessons || [];
+    const slug = this.assignedLessonSlug();
+    if (!slug) return list;
+    const match = list.filter((l) => l.slug === slug);
+    return match.length > 0 ? match : list;
+  });
   readonly activeSurah = computed(() => this.hifzMission()?.activeSurah || null);
   readonly currentAyah = computed<HifzAyahItem | null>(() => {
     const surah = this.activeSurah();

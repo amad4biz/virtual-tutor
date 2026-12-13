@@ -458,7 +458,7 @@
         }
 
         <!-- Spaced Review (Muraja'ah) Strip -->
-        @if (mission.dueReviews.length > 0) {
+        @if (visibleDueReviews().length > 0) {
           <article class="card review-card">
             <div class="card-head">
               <div>
@@ -467,7 +467,7 @@
               </div>
             </div>
             <div class="review-grid">
-              @for (rev of mission.dueReviews; track rev.surahNumber + ':' + rev.number) {
+              @for (rev of visibleDueReviews(); track rev.surahNumber + ':' + rev.number) {
                 <div class="review-item">
                   <div class="review-top">
                     <strong>{{ rev.surahName }} • Ayat {{ rev.number }}</strong>
@@ -490,49 +490,86 @@
           </article>
         }
 
-        <!-- Starter 10-Surah Ladder -->
-        <article class="card surah-ladder-card">
-          <div class="card-head">
-            <div>
-              <h2>📚 Starter Surah Ladder (Juz ‘Amma &amp; Al-Fatihah)</h2>
-              <p class="muted">Tap any Surah to make it your active daily memorization goal.</p>
+        <!-- Assigned Surah Progress (Distraction-Free) OR Full 10-Surah Ladder -->
+        @if (assignedSurahSummary(); as assignedSurah) {
+          <article class="card surah-ladder-card assigned-focus-card">
+            <div class="card-head">
+              <div>
+                <h2>📌 Your Assigned Surah</h2>
+                <p class="muted">Focus on this Surah from Mom &amp; Dad — no distractions!</p>
+              </div>
+              <span class="badge badge-gold">📌 Assigned by Parent</span>
             </div>
-          </div>
 
-          <div class="surah-grid">
-            @for (s of data.hifz.surahs; track s.surahNumber) {
-              <button
-                type="button"
-                class="surah-card"
-                [class.active]="s.surahNumber === mission.activeSurah.surahNumber"
-                [class.completed]="s.completed"
-                [disabled]="isAssignmentLocked() && !!parentAssignment()?.assignedSurahNumber && s.surahNumber !== parentAssignment()?.assignedSurahNumber"
-                (click)="selectSurah(s.surahNumber)"
-              >
-                <div class="surah-card-top">
-                  <span>
-                    {{ s.emoji }} <strong>{{ s.name }}</strong>
-                    @if (parentAssignment()?.assignedSurahNumber === s.surahNumber) {
-                      <span class="badge badge-gold">📌 Assigned</span>
-                    }
-                  </span>
-                  <span class="arabic-badge" dir="rtl">{{ s.arabicName }}</span>
-                </div>
-                <small class="muted">{{ s.meaning }} • {{ s.levelLabel }}</small>
-                <div class="surah-progress-bar">
-                  <div
-                    class="surah-progress-fill"
-                    [style.width.%]="(s.memorizedCount / s.totalAyat) * 100"
-                  ></div>
-                </div>
-                <small class="progress-label">
-                  {{ s.memorizedCount }} / {{ s.totalAyat }} ayat
-                  {{ s.completed ? '🏆 Completed!' : '' }}
-                </small>
-              </button>
+            <div class="surah-card active assigned-single-surah" [class.completed]="assignedSurah.completed">
+              <div class="surah-card-top">
+                <span>
+                  {{ assignedSurah.emoji }} <strong>{{ assignedSurah.name }}</strong>
+                </span>
+                <span class="arabic-badge" dir="rtl">{{ assignedSurah.arabicName }}</span>
+              </div>
+              <small class="muted">{{ assignedSurah.meaning }} • {{ assignedSurah.levelLabel }}</small>
+              <div class="surah-progress-bar">
+                <div
+                  class="surah-progress-fill"
+                  [style.width.%]="(assignedSurah.memorizedCount / assignedSurah.totalAyat) * 100"
+                ></div>
+              </div>
+              <small class="progress-label">
+                {{ assignedSurah.memorizedCount }} / {{ assignedSurah.totalAyat }} ayat
+                {{ assignedSurah.completed ? '🏆 Completed!' : '' }}
+              </small>
+            </div>
+
+            @if (assignedSurah.completed) {
+              <div class="assigned-complete-callout" role="status">
+                <strong>🏆 MashaAllah! You memorized all {{ assignedSurah.totalAyat }} ayat of {{ assignedSurah.name }}!</strong>
+                <p class="muted">
+                  Ask Mom or Dad in the Parent Dashboard to assign your next Surah — or keep reviewing these ayat above!
+                </p>
+              </div>
             }
-          </div>
-        </article>
+          </article>
+        } @else {
+          <article class="card surah-ladder-card">
+            <div class="card-head">
+              <div>
+                <h2>📚 Starter Surah Ladder (Juz ‘Amma &amp; Al-Fatihah)</h2>
+                <p class="muted">Tap any Surah to make it your active daily memorization goal.</p>
+              </div>
+            </div>
+
+            <div class="surah-grid">
+              @for (s of data.hifz.surahs; track s.surahNumber) {
+                <button
+                  type="button"
+                  class="surah-card"
+                  [class.active]="s.surahNumber === mission.activeSurah.surahNumber"
+                  [class.completed]="s.completed"
+                  (click)="selectSurah(s.surahNumber)"
+                >
+                  <div class="surah-card-top">
+                    <span>
+                      {{ s.emoji }} <strong>{{ s.name }}</strong>
+                    </span>
+                    <span class="arabic-badge" dir="rtl">{{ s.arabicName }}</span>
+                  </div>
+                  <small class="muted">{{ s.meaning }} • {{ s.levelLabel }}</small>
+                  <div class="surah-progress-bar">
+                    <div
+                      class="surah-progress-fill"
+                      [style.width.%]="(s.memorizedCount / s.totalAyat) * 100"
+                    ></div>
+                  </div>
+                  <small class="progress-label">
+                    {{ s.memorizedCount }} / {{ s.totalAyat }} ayat
+                    {{ s.completed ? '🏆 Completed!' : '' }}
+                  </small>
+                </button>
+              }
+            </div>
+          </article>
+        }
       </div>
     }
 
@@ -777,7 +814,7 @@
         <article class="card lesson-player-card">
           <div class="lesson-player-head">
             <button type="button" class="btn btn-outline btn-sm" (click)="closeLesson()">
-              ← All Lessons
+              {{ assignedLessonSlug() ? '← Back to Assigned Lesson' : '← All Lessons' }}
             </button>
             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
               <button type="button" class="btn btn-gold btn-sm" (click)="teachIslamicLesson(lesson)">
@@ -860,14 +897,20 @@
           }
         </article>
       } @else {
-        <div class="lessons-grid">
-          @for (lesson of data.lessons; track lesson.slug) {
+        @if (assignedLessonSlug()) {
+          <div class="assigned-lesson-focus-note">
+            <span class="badge badge-gold">📌 Assigned by Mom/Dad</span>
+            <span class="muted">Focus on your assigned Islamic lesson below — no distractions!</span>
+          </div>
+        }
+        <div class="lessons-grid" [class.single-lesson-grid]="!!assignedLessonSlug()">
+          @for (lesson of visibleLessons(); track lesson.slug) {
             <article class="card lesson-card" [class.lesson-done]="lesson.completed">
               <div class="lesson-card-top">
                 <span class="lesson-emoji">{{ lesson.emoji }}</span>
                 <div class="lesson-badges">
                   <span class="badge badge-blue">{{ lesson.category }}</span>
-                  @if (parentAssignment()?.assignedLessonSlug === lesson.slug) {
+                  @if (assignedLessonSlug() === lesson.slug) {
                     <span class="badge badge-gold">📌 Assigned by Parent</span>
                   }
                   @if (lesson.completed) {
@@ -887,6 +930,12 @@
                   {{ lesson.completed ? 'Review Lesson' : 'Start Lesson →' }}
                 </button>
               </div>
+              @if (assignedLessonSlug() === lesson.slug && lesson.completed) {
+                <div class="assigned-complete-callout" role="status">
+                  <strong>🏆 MashaAllah! You completed your assigned lesson!</strong>
+                  <p class="muted">Ask Mom or Dad in the Parent Dashboard to assign your next lesson, or review it again anytime.</p>
+                </div>
+              }
             </article>
           }
         </div>

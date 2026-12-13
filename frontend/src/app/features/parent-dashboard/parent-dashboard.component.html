@@ -559,7 +559,7 @@
             <div>
               <h2>🌙 Assign Quran Surah &amp; Islamic Lesson for {{ activeStudent().name }}</h2>
               <p class="muted">
-                Pick the Surah and/or K–6 Islamic lesson you want {{ activeStudent().name }} to focus on — it appears pinned right at the top of their <strong>🌙 Islam</strong> hub.
+                Pick the Surah and/or K–6 Islamic lesson you want {{ activeStudent().name }} to focus on — other Surahs &amp; lessons are hidden to minimize distraction until you change or clear the assignment.
               </p>
             </div>
             <div class="islamic-mini-stats">
@@ -584,7 +584,7 @@
                   [ngModel]="assignedSurahNumber()"
                   (ngModelChange)="assignedSurahNumber.set($event)"
                 >
-                  <option value="">— No specific Surah assigned —</option>
+                  <option value="">— No specific Surah (Show all 10 Surahs) —</option>
                   @for (s of islamData.hifz.surahs; track s.surahNumber) {
                     <option [value]="s.surahNumber">
                       {{ s.emoji }} {{ s.name }} ({{ s.memorizedCount }}/{{ s.totalAyat }} ayat{{ s.completed ? ' ✅' : '' }})
@@ -602,7 +602,7 @@
                   [ngModel]="assignedLessonSlug()"
                   (ngModelChange)="assignedLessonSlug.set($event)"
                 >
-                  <option value="">— No specific lesson assigned —</option>
+                  <option value="">— No specific lesson (Show all lessons) —</option>
                   @for (l of islamData.lessons; track l.slug) {
                     <option [value]="l.slug">
                       {{ l.emoji }} {{ l.title }}{{ l.completed ? ' ✅' : '' }}

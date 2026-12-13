@@ -158,12 +158,11 @@ async function getStudentIslamicSettings(studentId) {
         ? row.assigned_lesson_slug
         : null;
     const lockAssignment = Boolean(row.lock_assignment);
-    const activeSurahNumber =
-      lockAssignment && assignedSurahNumber
-        ? assignedSurahNumber
-        : HIFZ_SURAH_MAP.has(Number(row.active_surah_number))
-        ? Number(row.active_surah_number)
-        : assignedSurahNumber || 108;
+    const activeSurahNumber = assignedSurahNumber
+      ? assignedSurahNumber
+      : HIFZ_SURAH_MAP.has(Number(row.active_surah_number))
+      ? Number(row.active_surah_number)
+      : 108;
 
     return {
       dailyAyatGoal: Number(row.daily_ayat_goal) === 2 ? 2 : 1,
@@ -350,11 +349,12 @@ router.put('/settings', async (req, res, next) => {
         ? req.body.reciterId
         : current.reciterId;
 
-    const activeSurahNumber =
-      req.body?.activeSurahNumber !== undefined &&
-      HIFZ_SURAH_MAP.has(Number(req.body.activeSurahNumber))
-        ? Number(req.body.activeSurahNumber)
-        : current.activeSurahNumber;
+    const activeSurahNumber = current.assignedSurahNumber
+      ? current.assignedSurahNumber
+      : req.body?.activeSurahNumber !== undefined &&
+        HIFZ_SURAH_MAP.has(Number(req.body.activeSurahNumber))
+      ? Number(req.body.activeSurahNumber)
+      : current.activeSurahNumber;
 
     await pool.query(
       `INSERT INTO student_islamic_settings (student_id, daily_ayat_goal, reciter_id, active_surah_number)
