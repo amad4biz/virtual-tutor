@@ -9,6 +9,7 @@ export interface ParentAccount {
   role?: UserRole;
   approvalStatus?: ApprovalStatus;
   emailVerified?: boolean;
+  islamicStudiesEnabled?: boolean;
   createdAt?: string;
 }
 
@@ -29,6 +30,7 @@ export interface RegisterPayload {
   password: string;
   pinCode: string;
   coppaConsent: boolean;
+  islamicStudiesEnabled?: boolean;
   website?: string;
   firstChild?: {
     name: string;
@@ -770,6 +772,7 @@ export interface AdminFamilyRow {
   activitySegment: ActivitySegment;
   studentCount: number;
   studentNames: string;
+  islamicStudiesEnabled?: boolean;
   subscription?: {
     planTier: string;
     status: string;

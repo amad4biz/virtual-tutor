@@ -7,6 +7,7 @@ import {
   requireOwner,
   resolveEffectiveRole,
 } from '../middleware/auth.js';
+import { ensureAuthHygieneSchema } from './auth.js';
 import {
   createStripePromoCode,
   deactivateStripePromoCode,
@@ -98,6 +99,7 @@ router.get('/overview', async (req, res, next) => {
   try {
     await ensureParentRoleColumn();
     await ensureParentApprovalColumns();
+    await ensureAuthHygieneSchema();
     await ensureEmailTables();
     await ensureBillingTable().catch(() => {});
     await ensureErrorLogsTable().catch(() => {});
@@ -117,6 +119,7 @@ router.get('/overview', async (req, res, next) => {
       pool.query(
         `SELECT p.id, p.name, p.email, p.role,
                 p.approval_status, p.approved_at, p.rejection_reason, p.last_login_at,
+                p.islamic_studies_enabled,
                 p.created_at,
                 COUNT(DISTINCT s.id) AS student_count,
                 GROUP_CONCAT(DISTINCT s.name ORDER BY s.id SEPARATOR ', ') AS student_names,
@@ -251,6 +254,7 @@ router.get('/overview', async (req, res, next) => {
         activitySegment,
         studentCount: Number(r.student_count || 0),
         studentNames: r.student_names || '',
+        islamicStudiesEnabled: Boolean(r.islamic_studies_enabled),
         subscription: {
           planTier: r.sub_plan_tier || 'free_trial',
           status: r.sub_status || 'trialing',
@@ -648,6 +652,31 @@ router.delete('/errors', requireOwner, async (req, res, next) => {
     const mode = req.query.mode === 'all' ? 'all' : 'resolved';
     const result = await clearAppErrors(mode);
     return res.json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PATCH /api/admin/families/:parentId/islamic-access
+ * Enables or hides the optional Islamic Studies module for an individual family.
+ */
+router.patch('/families/:parentId/islamic-access', async (req, res, next) => {
+  try {
+    await ensureAuthHygieneSchema();
+    const targetParentId = Number(req.params.parentId);
+    if (!Number.isInteger(targetParentId) || targetParentId <= 0) {
+      return res.status(400).json({ error: 'Invalid family ID.' });
+    }
+    const enabled = Boolean(req.body?.enabled);
+    await pool.query('UPDATE parents SET islamic_studies_enabled = ? WHERE id = ?', [
+      enabled ? 1 : 0,
+      targetParentId,
+    ]);
+    return res.json({
+      parentId: targetParentId,
+      islamicStudiesEnabled: enabled,
+    });
   } catch (err) {
     return next(err);
   }

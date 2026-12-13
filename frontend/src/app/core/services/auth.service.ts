@@ -132,6 +132,23 @@ export class AuthService {
       );
   }
 
+  updateFamilyPreferences(payload: {
+    islamicStudiesEnabled: boolean;
+  }): Observable<{ parent: ParentAccount }> {
+    return this.http.put<{ parent: ParentAccount }>('/api/auth/preferences', payload).pipe(
+      tap((res) => {
+        if (res.parent) {
+          this.parent.set(res.parent);
+          try {
+            localStorage.setItem(PARENT_STORAGE_KEY, JSON.stringify(res.parent));
+          } catch {
+            // Ignore
+          }
+        }
+      })
+    );
+  }
+
   verifyPin(pinCode: string): Observable<{ verified: boolean; pinToken?: string }> {
     return this.http
       .post<{ verified: boolean; pinToken?: string }>('/api/auth/verify-pin', { pinCode })

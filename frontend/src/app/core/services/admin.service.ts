@@ -165,6 +165,16 @@ export class AdminService {
     );
   }
 
+  setFamilyIslamicAccess(
+    parentId: number,
+    enabled: boolean
+  ): Observable<{ parentId: number; islamicStudiesEnabled: boolean }> {
+    return this.http.patch<{ parentId: number; islamicStudiesEnabled: boolean }>(
+      `/api/admin/families/${parentId}/islamic-access`,
+      { enabled }
+    );
+  }
+
   setFamilyCompedAccess(
     parentId: number,
     comped: boolean

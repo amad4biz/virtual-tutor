@@ -95,6 +95,10 @@ export function featureRouteGuard(moduleKey: string): CanActivateFn {
       return true;
     }
 
+    if (moduleKey === 'islamic_studies' && !authService.parent()?.islamicStudiesEnabled) {
+      return router.createUrlTree(['/profiles']);
+    }
+
     return forkJoin([
       configService.ensureConfigLoaded(),
       configService.ensureBillingStatus(),

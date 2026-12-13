@@ -1330,6 +1330,32 @@
         }
       }
 
+      <!-- Simple 1-Line Optional Curriculum Opt-In (Islamic Studies) -->
+      @if (showIslamicOptInToggle()) {
+        <div class="card email-optin-line">
+          <label class="email-optin-label">
+            <input
+              type="checkbox"
+              [checked]="familyIslamicEnabled()"
+              [disabled]="isSavingIslamicOptIn()"
+              (change)="toggleFamilyIslamicOptIn($any($event.target).checked)"
+            />
+            <span>
+              🌙 <strong>Optional Curriculum:</strong> Show <strong>Islamic Studies &amp; Quran Hifz</strong> (Arabic Alphabet, Qaida Reading, Daily Hifz &amp; Stories) for my family
+            </span>
+          </label>
+          <div class="email-optin-right">
+            @if (islamicOptInNotice()) {
+              <span class="badge badge-green">✅ {{ islamicOptInNotice() }}</span>
+            } @else {
+              <span class="badge" [class.badge-teal]="familyIslamicEnabled()" [class.badge-blue]="!familyIslamicEnabled()">
+                {{ familyIslamicEnabled() ? 'ON' : 'OFF (Hidden)' }}
+              </span>
+            }
+          </div>
+        </div>
+      }
+
       <!-- Simple 1-Line Parent Progress Email Opt-In -->
       <div class="card email-optin-line">
         <label class="email-optin-label">

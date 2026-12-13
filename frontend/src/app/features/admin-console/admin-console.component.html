@@ -1114,6 +1114,9 @@
                   >
                     {{ family.emailPreferences.enabled ? '📧 ' + family.emailPreferences.frequency : '🔕 Off' }}
                   </span>
+                  @if (family.islamicStudiesEnabled) {
+                    <span class="badge badge-teal">🌙 Islam ON</span>
+                  }
                 </div>
                 <p class="muted family-sub">
                   {{ family.emailPreferences.recipientEmails }} •
@@ -1154,6 +1157,18 @@
                   (click)="sendFamilyEmailNow(family)"
                 >
                   {{ sendingFamilyId() === family.parentId ? 'Sending...' : '📤 Send Now' }}
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  [class.btn-teal]="family.islamicStudiesEnabled"
+                  [class.btn-outline]="!family.islamicStudiesEnabled"
+                  [disabled]="updatingIslamicId() === family.parentId"
+                  [title]="family.islamicStudiesEnabled ? 'Hide Islamic Studies for this family' : 'Enable Islamic Studies for this family'"
+                  (click)="toggleFamilyIslamicAccess(family)"
+                >
+                  {{ updatingIslamicId() === family.parentId ? '...' : (family.islamicStudiesEnabled ? '🌙 Islam: ON' : '🌙 Islam: OFF') }}
                 </button>
 
                 @if (isOwner() && family.role !== 'owner') {

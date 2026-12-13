@@ -15,7 +15,7 @@ import { PlatformConfigService } from '../../core/services/platform-config.servi
 })
 export class AuthPageComponent implements OnInit {
   private readonly authService = inject(AuthService);
-  private readonly platformConfig = inject(PlatformConfigService);
+  readonly platformConfig = inject(PlatformConfigService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -48,6 +48,7 @@ export class AuthPageComponent implements OnInit {
   readonly regPassword = signal<string>('');
   readonly regPinCode = signal<string>('1234');
   readonly coppaConsent = signal<boolean>(false);
+  readonly islamicOptIn = signal<boolean>(false);
   readonly honeypotWebsite = signal<string>('');
   readonly childName = signal<string>('');
   readonly childGrade = signal<number>(3);
@@ -244,6 +245,7 @@ export class AuthPageComponent implements OnInit {
         password,
         pinCode,
         coppaConsent: true,
+        islamicStudiesEnabled: this.islamicOptIn(),
         website: this.honeypotWebsite(),
         firstChild: firstChildName
           ? {

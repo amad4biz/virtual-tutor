@@ -47,9 +47,19 @@ export class ParentDashboardComponent implements OnInit {
     const role = this.parent()?.role;
     return role === 'owner' || role === 'admin';
   });
-  readonly showIslamicAssignCard = computed<boolean>(
+  readonly showIslamicOptInToggle = computed<boolean>(
     () => this.isAdminOrOwner() || this.platformConfig.isModuleEnabled('islamic_studies')
   );
+  readonly familyIslamicEnabled = computed<boolean>(() =>
+    Boolean(this.parent()?.islamicStudiesEnabled)
+  );
+  readonly showIslamicAssignCard = computed<boolean>(
+    () =>
+      this.isAdminOrOwner() ||
+      (this.platformConfig.isModuleEnabled('islamic_studies') && this.familyIslamicEnabled())
+  );
+  readonly isSavingIslamicOptIn = signal<boolean>(false);
+  readonly islamicOptInNotice = signal<string | null>(null);
 
   // Islamic Studies per-child assignment state
   readonly islamicOverview = signal<IslamicOverviewResponse | null>(null);
@@ -267,6 +277,30 @@ export class ParentDashboardComponent implements OnInit {
   }
 
   // PIN Keypad Actions
+
+  toggleFamilyIslamicOptIn(enabled: boolean): void {
+    if (this.isSavingIslamicOptIn()) return;
+    this.isSavingIslamicOptIn.set(true);
+    this.islamicOptInNotice.set(null);
+    this.errorMessage.set(null);
+
+    this.authService.updateFamilyPreferences({ islamicStudiesEnabled: enabled }).subscribe({
+      next: () => {
+        this.isSavingIslamicOptIn.set(false);
+        this.islamicOptInNotice.set(enabled ? 'Enabled for your family' : 'Hidden for your family');
+        const studentId = this.activeStudent()?.id;
+        if (enabled && studentId) {
+          this.loadIslamicOverview(studentId);
+        }
+      },
+      error: (err) => {
+        this.isSavingIslamicOptIn.set(false);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not update Islamic Studies preference right now.'
+        );
+      },
+    });
+  }
 
   loadIslamicOverview(studentId: number): void {
     this.islamicService.getOverview(studentId).subscribe({

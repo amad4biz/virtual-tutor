@@ -91,6 +91,7 @@ export class AdminConsoleComponent implements OnInit {
   readonly sendingFamilyId = signal<number | null>(null);
   readonly previewingFamilyId = signal<number | null>(null);
   readonly updatingRoleId = signal<number | null>(null);
+  readonly updatingIslamicId = signal<number | null>(null);
 
   // Live email preview modal dialog
   readonly showPreview = signal<boolean>(false);
@@ -702,6 +703,43 @@ export class AdminConsoleComponent implements OnInit {
           this.errorMessage.set(err?.error?.error || 'Could not send email right now.');
         },
       });
+  }
+
+  toggleFamilyIslamicAccess(family: AdminFamilyRow): void {
+    if (this.updatingIslamicId() !== null) return;
+    const nextEnabled = !family.islamicStudiesEnabled;
+    this.updatingIslamicId.set(family.parentId);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService.setFamilyIslamicAccess(family.parentId, nextEnabled).subscribe({
+      next: () => {
+        this.updatingIslamicId.set(null);
+        this.overview.update((curr) =>
+          curr
+            ? {
+                ...curr,
+                families: curr.families.map((f) =>
+                  f.parentId === family.parentId
+                    ? { ...f, islamicStudiesEnabled: nextEnabled }
+                    : f
+                ),
+              }
+            : curr
+        );
+        this.noticeMessage.set(
+          nextEnabled
+            ? `🌙 Enabled Islamic Studies for ${family.name}.`
+            : `Hid Islamic Studies for ${family.name}.`
+        );
+      },
+      error: (err) => {
+        this.updatingIslamicId.set(null);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not update family Islamic Studies access.'
+        );
+      },
+    });
   }
 
   toggleAdminRole(family: AdminFamilyRow): void {

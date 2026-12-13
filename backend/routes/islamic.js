@@ -19,6 +19,7 @@ import {
   computeNextReviewIntervalDays,
 } from '../data/quranHifzSurahs.js';
 import { requireParentPin, resolveOwnedStudent } from '../middleware/auth.js';
+import { ensureAuthHygieneSchema } from './auth.js';
 import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { evaluateHifzRecitation } from '../services/hifzEvaluator.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
@@ -33,6 +34,36 @@ const audioUpload = multer({
 });
 
 const router = express.Router();
+
+export function canAccessIslamicStudies({ role = 'parent', islamicStudiesEnabled = false } = {}) {
+  if (role === 'owner' || role === 'admin') {
+    return true;
+  }
+  return Boolean(islamicStudiesEnabled);
+}
+
+router.use(async (req, res, next) => {
+  try {
+    const role = req.parent?.role || 'parent';
+    if (role === 'owner' || role === 'admin') {
+      return next();
+    }
+    await ensureAuthHygieneSchema();
+    const [[row]] = await pool.query(
+      'SELECT islamic_studies_enabled FROM parents WHERE id = ? LIMIT 1',
+      [req.parent.id]
+    );
+    if (!canAccessIslamicStudies({ role, islamicStudiesEnabled: Boolean(row?.islamic_studies_enabled) })) {
+      return res.status(403).json({
+        error: 'Islamic Studies is an optional curriculum. A parent can turn it on anytime in the Parent Dashboard.',
+        code: 'ISLAMIC_OPT_IN_REQUIRED',
+      });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+});
 
 let islamicTablesEnsured = false;
 

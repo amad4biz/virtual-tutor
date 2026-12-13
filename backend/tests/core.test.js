@@ -10,7 +10,7 @@ import {
 } from '../middleware/auth.js';
 import { evaluateFeatureAccess } from '../middleware/featureGate.js';
 import { classifyFamilyEngagement } from '../routes/admin.js';
-import { buildAssignmentSummary } from '../routes/islamic.js';
+import { buildAssignmentSummary, canAccessIslamicStudies } from '../routes/islamic.js';
 import {
   createConcurrencyLimiter,
   shouldRetryElevenLabsStatus,
@@ -725,4 +725,12 @@ test('Salah prayer lessons cover 5 daily prayer rakah counts, step-by-step postu
   for (const q of howToPray.questions) {
     assert.ok(q.choices.length === 4 && q.choices.includes(q.correctChoice));
   }
+});
+
+test('Islamic Studies per-family opt-in hides module by default and allows opted-in families & staff', () => {
+  assert.equal(canAccessIslamicStudies({ role: 'parent', islamicStudiesEnabled: false }), false);
+  assert.equal(canAccessIslamicStudies({ role: 'parent' }), false);
+  assert.equal(canAccessIslamicStudies({ role: 'parent', islamicStudiesEnabled: true }), true);
+  assert.equal(canAccessIslamicStudies({ role: 'owner', islamicStudiesEnabled: false }), true);
+  assert.equal(canAccessIslamicStudies({ role: 'admin', islamicStudiesEnabled: false }), true);
 });

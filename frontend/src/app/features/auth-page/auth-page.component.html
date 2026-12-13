@@ -355,6 +355,21 @@
             </div>
           </div>
 
+          @if (platformConfig.isModuleEnabled('islamic_studies')) {
+            <label style="display:flex;align-items:flex-start;gap:10px;font-size:.88rem;line-height:1.45;color:var(--ink-secondary);cursor:pointer;padding:10px 12px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;">
+              <input
+                type="checkbox"
+                name="islamicOptIn"
+                style="width:18px;height:18px;margin-top:2px;flex-shrink:0;"
+                [ngModel]="islamicOptIn()"
+                (ngModelChange)="islamicOptIn.set(!!$event)"
+              />
+              <span>
+                <strong>🌙 Optional:</strong> Include <strong>Islamic Studies &amp; Quran Hifz</strong> (Arabic Alphabet, Qaida Reading, Daily Hifz &amp; Stories) for my family.
+              </span>
+            </label>
+          }
+
           <label style="display:flex;align-items:flex-start;gap:10px;font-size:.88rem;line-height:1.45;color:var(--ink-secondary);cursor:pointer;">
             <input
               type="checkbox"

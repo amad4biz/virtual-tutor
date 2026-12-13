@@ -7,6 +7,7 @@ import {
   getOwnerNotificationEmails,
   invalidateParentAccessCache,
   requireAuth,
+  requireParentPin,
   resolveEffectiveRole,
   signParentPinToken,
   signParentToken,
@@ -100,6 +101,18 @@ export async function ensureAuthHygieneSchema() {
       );
     }
 
+    const [islamicCols] = await pool.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parents' AND COLUMN_NAME = 'islamic_studies_enabled'`
+    );
+    if (islamicCols.length === 0) {
+      await pool.query(
+        `ALTER TABLE parents
+         ADD COLUMN islamic_studies_enabled BOOLEAN NOT NULL DEFAULT FALSE AFTER email_verified`
+      );
+    }
+
     await pool.query(`
       CREATE TABLE IF NOT EXISTS auth_action_tokens (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -185,6 +198,7 @@ function mapParent(row) {
     role: resolveEffectiveRole(row),
     approvalStatus: row.approval_status || 'approved',
     emailVerified: Boolean(row.email_verified),
+    islamicStudiesEnabled: Boolean(row.islamic_studies_enabled),
     createdAt: row.created_at,
   };
 }
@@ -229,6 +243,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     const password = String(req.body.password || '');
     const pinCode = String(req.body.pinCode || '1234').trim();
     const coppaConsent = Boolean(req.body.coppaConsent);
+    const islamicStudiesEnabled = Boolean(req.body.islamicStudiesEnabled);
     const firstChild = req.body.firstChild || null;
 
     if (!name || name.length > 120) {
@@ -271,8 +286,9 @@ router.post('/register', registerLimiter, async (req, res, next) => {
       `INSERT INTO parents (
          email, name, password_hash, pin_code,
          approval_status, approved_at, last_login_at,
+         islamic_studies_enabled,
          coppa_consent_at, coppa_consent_version, coppa_consent_ip
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), '2026-01', ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), '2026-01', ?)`,
       [
         email,
         name,
@@ -281,6 +297,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
         approvalStatus,
         needsApproval ? null : new Date(),
         needsApproval ? null : new Date(),
+        islamicStudiesEnabled ? 1 : 0,
         getClientIp(req).slice(0, 64),
       ]
     );
@@ -304,7 +321,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     invalidateParentAccessCache(parentId);
 
     const [[parentRow]] = await conn.query(
-      'SELECT id, email, name, role, approval_status, email_verified, created_at FROM parents WHERE id = ?',
+      'SELECT id, email, name, role, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ?',
       [parentId]
     );
     const [studentRows] = await conn.query(
@@ -377,7 +394,7 @@ router.post('/login', authFormLimiter, async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, approval_status, rejection_reason, email_verified, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
+      'SELECT id, email, name, role, approval_status, rejection_reason, email_verified, islamic_studies_enabled, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
       [email]
     );
     if (rows.length === 0 || !verifySecret(password, rows[0].password_hash)) {
@@ -436,7 +453,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
   try {
     await ensureAuthHygieneSchema();
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, approval_status, last_login_at, email_verified, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, approval_status, last_login_at, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
     if (rows.length === 0) {
@@ -456,6 +473,33 @@ router.get('/me', requireAuth, async (req, res, next) => {
     return res.json({
       parent: mapParent(rows[0]),
       students: studentRows.map(mapStudent),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PUT /api/auth/preferences
+ * Parent-PIN-protected endpoint to update optional family curriculum preferences (e.g. Islamic Studies).
+ */
+router.put('/preferences', requireAuth, requireParentPin, async (req, res, next) => {
+  try {
+    await ensureAuthHygieneSchema();
+    const islamicStudiesEnabled = Boolean(req.body?.islamicStudiesEnabled);
+
+    await pool.query(
+      'UPDATE parents SET islamic_studies_enabled = ? WHERE id = ?',
+      [islamicStudiesEnabled ? 1 : 0, req.parent.id]
+    );
+
+    const [[row]] = await pool.query(
+      'SELECT id, email, name, role, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
+      [req.parent.id]
+    );
+
+    return res.json({
+      parent: mapParent(row),
     });
   } catch (err) {
     return next(err);

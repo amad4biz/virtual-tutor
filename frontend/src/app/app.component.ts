@@ -161,7 +161,13 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   showNavModule(moduleKey: string): boolean {
-    return this.isStaff() || this.platformConfig.isModuleEnabled(moduleKey);
+    if (this.isStaff()) {
+      return true;
+    }
+    if (moduleKey === 'islamic_studies' && !this.parent()?.islamicStudiesEnabled) {
+      return false;
+    }
+    return this.platformConfig.isModuleEnabled(moduleKey);
   }
 
   showProTag(moduleKey: string): boolean {
