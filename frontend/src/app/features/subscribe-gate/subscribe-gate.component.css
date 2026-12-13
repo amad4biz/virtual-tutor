@@ -131,7 +131,7 @@
   flex-wrap: wrap;
 }
 
-.promo-input-row .input {
+.promo-input-row .input-control {
   flex: 1 1 220px;
   text-transform: uppercase;
 }

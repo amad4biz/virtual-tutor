@@ -533,7 +533,7 @@
             <span>Code Name</span>
             <input
               type="text"
-              class="input"
+              class="input-control"
               placeholder="e.g. FAMILYFREE"
               [ngModel]="newPromoCode()"
               (ngModelChange)="newPromoCode.set($event)"
@@ -543,7 +543,7 @@
             <span>Discount %</span>
             <input
               type="number"
-              class="input"
+              class="input-control"
               min="1"
               max="100"
               [ngModel]="newPromoPercent()"
@@ -553,7 +553,7 @@
           <label class="promo-field">
             <span>Duration</span>
             <select
-              class="input"
+              class="input-control"
               [ngModel]="newPromoDuration()"
               (ngModelChange)="newPromoDuration.set($event)"
             >
@@ -567,7 +567,7 @@
               <span>Months</span>
               <input
                 type="number"
-                class="input"
+                class="input-control"
                 min="1"
                 max="36"
                 [ngModel]="newPromoMonths()"
@@ -579,7 +579,7 @@
             <span>Max Uses (optional)</span>
             <input
               type="number"
-              class="input"
+              class="input-control"
               min="1"
               placeholder="Unlimited"
               [ngModel]="newPromoMaxUses()"
@@ -589,7 +589,7 @@
           <div class="promo-field promo-submit">
             <button
               type="button"
-              class="btn btn-primary btn-sm"
+              class="btn btn-primary"
               [disabled]="isCreatingPromo() || !newPromoCode().trim()"
               (click)="createPromoCode()"
             >
