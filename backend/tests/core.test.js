@@ -700,3 +700,29 @@ test('Inspiring Stories lessons include 8 authentic stories with moral takeaways
   assert.equal(summary.assignedLessonSlug, 'story-bilal-first-adhan');
   assert.equal(summary.assignedLessonCompleted, true);
 });
+
+test('Salah prayer lessons cover 5 daily prayer rakah counts, step-by-step postures/recitations, and quizzes', () => {
+  const rakahLesson = ISLAMIC_LESSONS.find((l) => l.slug === 'g25-five-daily-prayers');
+  assert.ok(rakahLesson);
+  assert.equal(rakahLesson.slides.length, 5);
+  assert.equal(rakahLesson.slides[0].quickChart.length, 5);
+  assert.deepEqual(
+    rakahLesson.slides[0].quickChart.map((x) => `${x.label}:${x.value}`),
+    ['Fajr:2 Rak‘ahs', 'Dhuhr:4 Rak‘ahs', 'Asr:4 Rak‘ahs', 'Maghrib:3 Rak‘ahs', 'Isha:4 Rak‘ahs']
+  );
+  assert.equal(rakahLesson.questions.length, 5);
+  for (const q of rakahLesson.questions) {
+    assert.ok(q.choices.length === 4 && q.choices.includes(q.correctChoice));
+  }
+
+  const howToPray = ISLAMIC_LESSONS.find((l) => l.slug === 'g16-how-to-pray-step-by-step');
+  assert.ok(howToPray);
+  assert.equal(howToPray.slides.length, 7);
+  for (const slide of howToPray.slides) {
+    assert.ok(slide.actionCue && slide.arabic && slide.transliteration && slide.body);
+  }
+  assert.equal(howToPray.questions.length, 6);
+  for (const q of howToPray.questions) {
+    assert.ok(q.choices.length === 4 && q.choices.includes(q.correctChoice));
+  }
+});

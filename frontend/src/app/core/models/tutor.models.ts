@@ -971,6 +971,13 @@ export interface IslamicLesson {
     arabic: string;
     transliteration: string;
     body: string;
+    actionCue?: string;
+    quickChart?: Array<{
+      emoji: string;
+      label: string;
+      value: string;
+      note?: string;
+    }>;
   }>;
   questions: Array<{
     question: string;

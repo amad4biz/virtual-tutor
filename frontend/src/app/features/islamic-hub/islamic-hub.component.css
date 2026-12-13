@@ -1530,3 +1530,55 @@
   color: #0f172a;
   font-weight: 600;
 }
+
+/* ---- Salah Posture Action Cue & Rak'ah Reference Grid ---- */
+.lesson-action-cue {
+  width: 100%;
+  max-width: 640px;
+  background: #f0fdfa;
+  border: 1.5px solid #99f6e4;
+  border-radius: 14px;
+  padding: 0.7rem 0.95rem;
+  color: #115e59;
+  text-align: left;
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+
+.rakah-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 0.55rem;
+  width: 100%;
+  max-width: 660px;
+  margin: 0.25rem 0;
+}
+
+.rakah-chart-tile {
+  background: #ffffff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 14px;
+  padding: 0.65rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  text-align: center;
+}
+
+.rakah-emoji {
+  font-size: 1.35rem;
+}
+
+.rakah-value {
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: #0f766e;
+  background: #ccfbf1;
+  border-radius: 999px;
+  padding: 0.12rem 0.55rem;
+}
+
+.rakah-chart-tile small {
+  font-size: 0.72rem;
+}

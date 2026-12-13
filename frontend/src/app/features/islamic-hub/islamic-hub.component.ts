@@ -1409,8 +1409,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     if (!slide) return;
     this.stopArabicAudio();
     const isLast = this.lessonSlideIndex() + 1 >= lesson.slides.length;
+    const actionPart = slide.actionCue ? ` What to do: ${slide.actionCue}` : '';
     const extraMoral = isLast && lesson.moralTakeaway ? ` Lesson for your life: ${lesson.moralTakeaway}` : '';
-    const script = `${slide.title}. ${slide.body}${extraMoral}`;
+    const script = `${slide.title}.${actionPart} ${slide.body}${extraMoral}`;
     this.voiceService.speak(script, undefined, { style: 'teacher', playbackRate: 0.94 });
   }
 

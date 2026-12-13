@@ -1159,6 +1159,25 @@
                 </div>
               </div>
               <h2>{{ slide.title }}</h2>
+              @if (slide.actionCue) {
+                <div class="lesson-action-cue">
+                  <strong>🧍 What to Do:</strong> {{ slide.actionCue }}
+                </div>
+              }
+              @if (slide.quickChart && slide.quickChart.length > 0) {
+                <div class="rakah-chart-grid">
+                  @for (item of slide.quickChart; track item.label) {
+                    <div class="rakah-chart-tile">
+                      <span class="rakah-emoji">{{ item.emoji }}</span>
+                      <strong>{{ item.label }}</strong>
+                      <span class="rakah-value">{{ item.value }}</span>
+                      @if (item.note) {
+                        <small class="muted">{{ item.note }}</small>
+                      }
+                    </div>
+                  }
+                </div>
+              }
               <p class="arabic-slide" dir="rtl">{{ slide.arabic }}</p>
               <p class="translit-line">{{ slide.transliteration }}</p>
               <p class="slide-body">{{ slide.body }}</p>
@@ -1180,7 +1199,7 @@
                 ← Back
               </button>
               <button type="button" class="btn btn-primary" (click)="nextLessonSlide()">
-                {{ lessonSlideIndex() + 1 < lesson.slides.length ? 'Next Slide →' : 'Start 3-Question Check →' }}
+                {{ lessonSlideIndex() + 1 < lesson.slides.length ? 'Next Slide →' : 'Start ' + lesson.questions.length + '-Question Check →' }}
               </button>
             </div>
           } @else {
