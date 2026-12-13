@@ -45,7 +45,9 @@ export class HomeworkUploadService {
     if (!curr) return;
     const wrongStudent = curr.studentId !== studentId;
     const wrongGrade =
-      gradeLevel !== undefined && gradeLevel !== null && curr.gradeLevel !== gradeLevel;
+      gradeLevel !== undefined &&
+      gradeLevel !== null &&
+      Math.abs(curr.gradeLevel - gradeLevel) > 1;
     if (wrongStudent || wrongGrade) {
       this.setActiveSession(null);
     }
@@ -161,11 +163,15 @@ export class HomeworkUploadService {
     });
   }
 
-  getCachedConcepts(studentId?: number): Observable<ConceptSummaryItem[]> {
-    const query =
-      studentId !== undefined && studentId !== null && studentId > 0
-        ? `?studentId=${encodeURIComponent(String(studentId))}`
-        : '';
+  getCachedConcepts(studentId?: number, gradeLevel?: number): Observable<ConceptSummaryItem[]> {
+    const params: string[] = [];
+    if (studentId !== undefined && studentId !== null && studentId > 0) {
+      params.push(`studentId=${encodeURIComponent(String(studentId))}`);
+    }
+    if (gradeLevel !== undefined && gradeLevel !== null && gradeLevel >= 0 && gradeLevel <= 6) {
+      params.push(`gradeLevel=${encodeURIComponent(String(gradeLevel))}`);
+    }
+    const query = params.length > 0 ? `?${params.join('&')}` : '';
     return this.http
       .get<{ concepts: ConceptSummaryItem[] }>(`/api/concepts${query}`)
       .pipe(map((res) => res.concepts || []));

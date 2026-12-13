@@ -349,6 +349,11 @@ export interface ConceptSummaryItem {
   title: string;
   gradeLevel: number;
   subject: string;
+  domain?: string;
+  isCurated?: boolean;
+  practiced?: boolean;
+  attemptsCount?: number;
+  completedCount?: number;
   summary: string | null;
   videoStatus: VideoStatus;
   videoUrl: string | null;

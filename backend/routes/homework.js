@@ -197,14 +197,14 @@ router.post('/practice-concept', requireFeature('math'), async (req, res, next) 
     }
     const concept = concepts[0];
 
-    if (Number(concept.grade_level) !== Number(student.grade_level)) {
+    if (Math.abs(Number(concept.grade_level) - Number(student.grade_level)) > 1) {
       const [[existingForStudent]] = await pool.query(
         'SELECT id FROM homework_sessions WHERE student_id = ? AND concept_tag = ? LIMIT 1',
         [studentId, concept.concept_tag]
       );
       if (!existingForStudent) {
         return res.status(403).json({
-          error: 'This math skill belongs to a different grade level. Ask a parent to update your grade if needed.',
+          error: 'This math skill is more than one grade away from your profile grade. Ask a parent to update your grade if needed.',
         });
       }
     }

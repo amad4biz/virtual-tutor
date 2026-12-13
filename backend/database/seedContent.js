@@ -1,9 +1,10 @@
 /**
  * Curated K-6 Content Library Seeder
  * - 28 engaging Reading Passages (4 per grade K..6) with 2 comprehension questions each
- * - 28 K-6 Math Concepts (4 per grade K..6) with illustrated 3-slide storyboards & 3-problem practice sets
+ * - 140 K-6 Math Concepts (20 per grade K..6) with illustrated 3-slide storyboards & 3-problem practice sets
  */
 
+import pool from '../config/mysql.js';
 import {
   CONCEPT_PRACTICE_PRESETS,
   CURATED_MATH_CONCEPTS,
@@ -733,6 +734,18 @@ export async function seedK6Content(connection) {
     );
   }
 
+  await syncCuratedMathConcepts(connection);
+
+  console.log(
+    `📚 Seeded ${CURATED_STORIES.length} K–6 reading stories (4/grade) & ${CURATED_MATH_CONCEPTS.length} K–6 math concepts (20/grade with illustrated slides)!`
+  );
+}
+
+/**
+ * Idempotently upserts all 140 curated K-6 math concepts into `concept_library`.
+ * Safe to invoke automatically on server boot so local & production databases stay synced.
+ */
+export async function syncCuratedMathConcepts(connection = pool) {
   for (const concept of CURATED_MATH_CONCEPTS) {
     await connection.query(
       `INSERT INTO concept_library (
@@ -755,8 +768,4 @@ export async function seedK6Content(connection) {
       ]
     );
   }
-
-  console.log(
-    `📚 Seeded ${CURATED_STORIES.length} K–6 reading stories (4/grade) & ${CURATED_MATH_CONCEPTS.length} K–6 math concepts (4/grade with illustrated slides)!`
-  );
 }

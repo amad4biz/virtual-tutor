@@ -3,6 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import pool from '../config/mysql.js';
+import {
+  CURATED_MATH_DOMAIN_BY_TAG,
+  CURATED_MATH_ORDER_BY_TAG,
+} from '../data/mathConcepts.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,13 +33,27 @@ function safeJsonParse(value, fallback = []) {
 }
 
 /**
- * GET /api/concepts?studentId=1
- * Lists cached concepts in concept_library strictly locked to the owned student's grade level.
+ * GET /api/concepts?studentId=1&gradeLevel=3
+ * Lists cached concepts in concept_library for the student's grade (or ±1 grade for Review/Challenge),
+ * enriched with domain tags, curriculum order, and per-student practiced status.
  */
 router.get('/', async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
-    const gradeLevel = Number(student.grade_level);
+    const studentGradeLevel = Number(student.grade_level);
+    let viewingGradeLevel = studentGradeLevel;
+
+    if (req.query.gradeLevel !== undefined && req.query.gradeLevel !== '') {
+      const requested = Number(req.query.gradeLevel);
+      if (
+        Number.isInteger(requested) &&
+        requested >= 0 &&
+        requested <= 6 &&
+        Math.abs(requested - studentGradeLevel) <= 1
+      ) {
+        viewingGradeLevel = requested;
+      }
+    }
 
     const [rows] = await pool.query(
       `SELECT concept_tag, title, grade_level, subject, summary,
@@ -43,24 +61,70 @@ router.get('/', async (req, res, next) => {
        FROM concept_library
        WHERE grade_level = ?
        ORDER BY updated_at DESC
-       LIMIT 30`,
-      [gradeLevel]
+       LIMIT 100`,
+      [viewingGradeLevel]
     );
+
+    const [sessionRows] = await pool.query(
+      `SELECT concept_tag, COUNT(*) AS attempts_count,
+              SUM(CASE WHEN is_completed = TRUE THEN 1 ELSE 0 END) AS completed_count
+       FROM homework_sessions
+       WHERE student_id = ?
+       GROUP BY concept_tag`,
+      [student.id]
+    );
+
+    const progressByTag = new Map(
+      sessionRows.map((r) => [
+        r.concept_tag,
+        {
+          attemptsCount: Number(r.attempts_count || 0),
+          completedCount: Number(r.completed_count || 0),
+        },
+      ])
+    );
+
+    const mapped = rows
+      .map((row) => {
+        const isCurated = Object.prototype.hasOwnProperty.call(
+          CURATED_MATH_ORDER_BY_TAG,
+          row.concept_tag
+        );
+        const prog = progressByTag.get(row.concept_tag) || {
+          attemptsCount: 0,
+          completedCount: 0,
+        };
+        return {
+          conceptTag: row.concept_tag,
+          title: row.title,
+          gradeLevel: Number(row.grade_level),
+          subject: row.subject,
+          domain: CURATED_MATH_DOMAIN_BY_TAG[row.concept_tag] || 'Worksheet & Custom',
+          isCurated,
+          practiced: prog.completedCount > 0,
+          attemptsCount: prog.attemptsCount,
+          completedCount: prog.completedCount,
+          summary: row.summary,
+          videoStatus: row.video_status,
+          videoUrl: row.video_url,
+          durationSeconds: row.duration_seconds ? Number(row.duration_seconds) : null,
+          updatedAt: row.updated_at,
+          _order: isCurated ? CURATED_MATH_ORDER_BY_TAG[row.concept_tag] : 9999,
+        };
+      })
+      .sort((a, b) => a._order - b._order)
+      .map(({ _order, ...rest }) => rest);
+
+    const curatedOnly = mapped.filter((c) => c.isCurated);
+    const practicedCount = curatedOnly.filter((c) => c.practiced).length;
 
     res.json({
       studentId: student.id,
-      gradeLevel,
-      concepts: rows.map((row) => ({
-        conceptTag: row.concept_tag,
-        title: row.title,
-        gradeLevel: row.grade_level,
-        subject: row.subject,
-        summary: row.summary,
-        videoStatus: row.video_status,
-        videoUrl: row.video_url,
-        durationSeconds: row.duration_seconds ? Number(row.duration_seconds) : null,
-        updatedAt: row.updated_at,
-      })),
+      gradeLevel: viewingGradeLevel,
+      studentGradeLevel,
+      practicedCount,
+      totalCuratedCount: curatedOnly.length,
+      concepts: mapped,
     });
   } catch (err) {
     next(err);

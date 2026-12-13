@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import pool, { testDbConnection } from './config/mysql.js';
+import { syncCuratedMathConcepts } from './database/seedContent.js';
 import { getJwtSecret, requireAdmin, requireAuth } from './middleware/auth.js';
 import { requireActiveSubscription, requireFeature } from './middleware/featureGate.js';
 import { createRateLimiter, securityHeaders } from './middleware/security.js';
@@ -277,5 +278,8 @@ app.listen(PORT, () => {
   console.log(`🎬 Serving explainer videos from ${videosDir}`);
   ensureAuthHygieneSchema().catch(() => {});
   ensureBillingTable().catch(() => {});
+  syncCuratedMathConcepts()
+    .then(() => console.log('🧮 Synced curated K–6 math curriculum (140 skills: 20/grade).'))
+    .catch((err) => console.warn('⚠️ Curated math concept sync skipped:', err?.message || err));
   startEmailScheduler();
 });

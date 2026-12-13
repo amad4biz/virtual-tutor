@@ -36,6 +36,7 @@ import { inferErrorSource, redactSensitiveText } from '../services/errorLogger.j
 import { ARABIC_ALPHABET } from '../data/arabicAlphabet.js';
 import { ARABIC_READING_LEVELS } from '../data/arabicReadingLessons.js';
 import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
+import { CURATED_MATH_CONCEPTS, getStoryboardForConcept } from '../data/mathConcepts.js';
 import {
   QURAN_HIFZ_SURAHS,
   buildAyahAudioUrl,
@@ -45,7 +46,10 @@ import {
 import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
 import { buildArabicWordBreakdown, normalizeArabicToken } from '../services/hifzEvaluator.js';
 import { buildFallbackLesson } from '../services/teacherExplainer.js';
-import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
+import {
+  SUPPORTED_MATH_GENERATOR_TAGS,
+  generateFreshMathProblems,
+} from '../services/mathProblemGenerator.js';
 import {
   getDefaultPlatformConfig,
   sanitizePlatformConfigPatch,
@@ -791,4 +795,50 @@ test('Islamic honorifics expand cleanly for TTS and are never penalized in read-
   ]);
   assert.equal(evalResult.accuracyPct, 100);
   assert.ok(evalResult.wordBreakdown.every((w) => w.status === 'correct'));
+});
+
+test('K-6 Math Curriculum provides 140 skills (20/grade) with storyboards, domains, and verified 4-choice generators', () => {
+  assert.equal(CURATED_MATH_CONCEPTS.length, 140);
+  assert.equal(SUPPORTED_MATH_GENERATOR_TAGS.length, 140);
+
+  const validDomains = new Set([
+    'Numbers & Place Value',
+    'Operations',
+    'Fractions & Decimals',
+    'Geometry & Measurement',
+    'Algebra, Ratios & Data',
+  ]);
+  const countsByGrade = new Map();
+  const seenTags = new Set();
+
+  for (const concept of CURATED_MATH_CONCEPTS) {
+    assert.ok(!seenTags.has(concept.conceptTag), `Duplicate conceptTag: ${concept.conceptTag}`);
+    seenTags.add(concept.conceptTag);
+    countsByGrade.set(concept.gradeLevel, (countsByGrade.get(concept.gradeLevel) || 0) + 1);
+    assert.ok(validDomains.has(concept.domain), `Invalid domain for ${concept.conceptTag}: ${concept.domain}`);
+    assert.ok(
+      SUPPORTED_MATH_GENERATOR_TAGS.includes(concept.conceptTag),
+      `Missing generator for ${concept.conceptTag}`
+    );
+
+    const slides = getStoryboardForConcept(concept);
+    assert.equal(slides.length, 3, `Expected 3 slides for ${concept.conceptTag}`);
+    assert.equal(concept.socraticHints.length, 3, `Expected 3 hints for ${concept.conceptTag}`);
+
+    // Run every generator 5 times to verify randomized math & unique choices
+    for (let run = 0; run < 5; run++) {
+      const probs = generateFreshMathProblems(concept.conceptTag, concept.gradeLevel);
+      assert.equal(probs.length, 3, `Expected 3 problems for ${concept.conceptTag}`);
+      for (const p of probs) {
+        assert.ok(p.question && !p.question.includes('NaN') && !p.question.includes('undefined'), `Bad question in ${concept.conceptTag}`);
+        assert.equal(p.choices.length, 4, `Expected 4 choices in ${concept.conceptTag}`);
+        assert.equal(new Set(p.choices).size, 4, `Duplicate choices in ${concept.conceptTag}: ${JSON.stringify(p.choices)}`);
+        assert.ok(p.choices.includes(p.correctChoice), `correctChoice missing from choices in ${concept.conceptTag}`);
+      }
+    }
+  }
+
+  for (let g = 0; g <= 6; g++) {
+    assert.equal(countsByGrade.get(g), 20, `Expected 20 skills for Grade ${g}`);
+  }
 });

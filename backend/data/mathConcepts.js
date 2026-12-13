@@ -1,10 +1,50 @@
 /**
- * Curated K-6 Math Curriculum (28 Skills: 4 per grade K..6)
+ * Curated K-6 Math Curriculum (140 Skills: 20 per grade K..6)
  * Every skill includes:
+ *  - Canonical math domain tag (Numbers & Place Value, Operations, Fractions & Decimals, Geometry & Measurement, Algebra, Ratios & Data)
  *  - 3-slide Illustrated Audio Chalkboard storyboard (with typed `visual` specs)
  *  - 3 progressive Practice Problems (Visual Warm-Up -> Skill Practice -> Real-World Word Problem)
  *  - 3 Socratic hints per concept
  */
+
+import { GRADE_0_EXTRA_CONCEPTS } from './mathGrades/grade0.js';
+import { GRADE_1_EXTRA_CONCEPTS } from './mathGrades/grade1.js';
+import { GRADE_2_EXTRA_CONCEPTS } from './mathGrades/grade2.js';
+import { GRADE_3_EXTRA_CONCEPTS } from './mathGrades/grade3.js';
+import { GRADE_4_EXTRA_CONCEPTS } from './mathGrades/grade4.js';
+import { GRADE_5_EXTRA_CONCEPTS } from './mathGrades/grade5.js';
+import { GRADE_6_EXTRA_CONCEPTS } from './mathGrades/grade6.js';
+
+const BASE_DOMAIN_BY_TAG = {
+  grade0_counting_ten_frames: 'Numbers & Place Value',
+  grade0_shapes_sides: 'Geometry & Measurement',
+  grade0_counting_on_addition: 'Operations',
+  grade0_take_away_subtraction: 'Operations',
+  grade1_addition_within_20: 'Operations',
+  grade1_telling_time_half_hour: 'Geometry & Measurement',
+  grade1_number_line_subtraction: 'Operations',
+  grade1_word_problems_compare: 'Operations',
+  grade2_two_digit_regrouping: 'Operations',
+  grade2_counting_coins: 'Geometry & Measurement',
+  grade2_two_digit_subtraction: 'Operations',
+  grade2_two_step_word_problems: 'Operations',
+  grade3_multiplication_arrays: 'Operations',
+  grade3_division_equal_sharing: 'Operations',
+  grade3_equivalent_fractions: 'Fractions & Decimals',
+  grade3_mult_div_word_problems: 'Operations',
+  grade4_area_and_perimeter: 'Geometry & Measurement',
+  grade4_multi_digit_multiplication: 'Operations',
+  grade4_division_fact_families: 'Operations',
+  grade4_comparing_fractions: 'Fractions & Decimals',
+  grade5_adding_unlike_fractions: 'Fractions & Decimals',
+  grade5_decimals_place_value: 'Fractions & Decimals',
+  grade5_multiplying_fractions: 'Fractions & Decimals',
+  grade5_volume_prisms: 'Geometry & Measurement',
+  grade6_ratios_and_unit_rates: 'Algebra, Ratios & Data',
+  grade6_one_step_equations: 'Algebra, Ratios & Data',
+  grade6_percentages_discounts: 'Algebra, Ratios & Data',
+  grade6_multi_step_word_problems: 'Operations',
+};
 
 function makeSlides(concept) {
   if (Array.isArray(concept.storyboard) && concept.storyboard.length > 0) {
@@ -38,7 +78,7 @@ function makeSlides(concept) {
   ];
 }
 
-export const CURATED_MATH_CONCEPTS = [
+const BASE_CURATED_MATH_CONCEPTS = [
   // ==================== KINDERGARTEN (Grade 0) ====================
   {
     conceptTag: 'grade0_counting_ten_frames',
@@ -1901,6 +1941,39 @@ export const CURATED_MATH_CONCEPTS = [
     encouragement: 'Planning one clear step at a time conquers any real-world math problem!',
   },
 ];
+
+const EXTRA_CONCEPTS_BY_GRADE = {
+  0: GRADE_0_EXTRA_CONCEPTS,
+  1: GRADE_1_EXTRA_CONCEPTS,
+  2: GRADE_2_EXTRA_CONCEPTS,
+  3: GRADE_3_EXTRA_CONCEPTS,
+  4: GRADE_4_EXTRA_CONCEPTS,
+  5: GRADE_5_EXTRA_CONCEPTS,
+  6: GRADE_6_EXTRA_CONCEPTS,
+};
+
+const ALL_CONCEPTS = [];
+for (let g = 0; g <= 6; g++) {
+  const baseForGrade = BASE_CURATED_MATH_CONCEPTS.filter((c) => c.gradeLevel === g).map((c) => ({
+    ...c,
+    domain: c.domain || BASE_DOMAIN_BY_TAG[c.conceptTag] || 'Operations',
+  }));
+  const extraForGrade = (EXTRA_CONCEPTS_BY_GRADE[g] || []).map((c) => ({
+    ...c,
+    domain: c.domain || 'Operations',
+  }));
+  ALL_CONCEPTS.push(...baseForGrade, ...extraForGrade);
+}
+
+export const CURATED_MATH_CONCEPTS = ALL_CONCEPTS;
+
+export const CURATED_MATH_DOMAIN_BY_TAG = Object.fromEntries(
+  CURATED_MATH_CONCEPTS.map((c) => [c.conceptTag, c.domain])
+);
+
+export const CURATED_MATH_ORDER_BY_TAG = Object.fromEntries(
+  CURATED_MATH_CONCEPTS.map((c, idx) => [c.conceptTag, idx])
+);
 
 export const CONCEPT_PRACTICE_PRESETS = Object.fromEntries(
   CURATED_MATH_CONCEPTS.map((c) => [

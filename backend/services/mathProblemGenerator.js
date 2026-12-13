@@ -1,11 +1,19 @@
 /**
- * Dynamic Mathematically-Verified Math Problem Generator (All 28 K-6 Skills)
+ * Dynamic Mathematically-Verified Math Problem Generator (All 140 K-6 Skills: 20 per grade)
  * Generates 3 fresh progressive problems per call:
  *   1. Visual Warm-Up
  *   2. Skill Practice
  *   3. Real-World Word Problem
  * Guarantees 4 unique answer choices with exact verified arithmetic.
  */
+
+import { GRADE_0_GENERATORS } from './mathGenerators/grade0.js';
+import { GRADE_1_GENERATORS } from './mathGenerators/grade1.js';
+import { GRADE_2_GENERATORS } from './mathGenerators/grade2.js';
+import { GRADE_3_GENERATORS } from './mathGenerators/grade3.js';
+import { GRADE_4_GENERATORS } from './mathGenerators/grade4.js';
+import { GRADE_5_GENERATORS } from './mathGenerators/grade5.js';
+import { GRADE_6_GENERATORS } from './mathGenerators/grade6.js';
 
 const KID_NAMES = ['Maya', 'Leo', 'Aliou', 'Kadiatou', 'Sam', 'Nia', 'Elena', 'Diego', 'Sofia', 'Marcus', 'Zara', 'Omar', 'Priya', 'Noah'];
 const ITEMS = [
@@ -1084,6 +1092,14 @@ const GENERATORS = {
       },
     ];
   },
+
+  ...GRADE_0_GENERATORS,
+  ...GRADE_1_GENERATORS,
+  ...GRADE_2_GENERATORS,
+  ...GRADE_3_GENERATORS,
+  ...GRADE_4_GENERATORS,
+  ...GRADE_5_GENERATORS,
+  ...GRADE_6_GENERATORS,
 };
 
 /**

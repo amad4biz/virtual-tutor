@@ -131,28 +131,129 @@
     }
   </div>
 
-  <!-- Cached Concepts Quick Practice Shelf -->
+  <!-- Curated K-6 Math Curriculum Practice Library (20 Skills per Grade) -->
   <div class="concepts-card card">
-    <div class="section-head">
-      <div>
-        <h2>🌟 {{ gradeLabel(activeStudent().gradeLevel) }} Practice Library</h2>
+    <div class="section-head library-head-row">
+      <div class="library-head-title">
+        <div class="library-title-line">
+          <h2>🌟 {{ gradeLabel(viewingGradeLevel()) }} Math Curriculum</h2>
+          @if (totalCuratedCount() > 0) {
+            <span class="badge badge-green">
+              ✅ {{ practicedCount() }} / {{ totalCuratedCount() }} Practiced
+            </span>
+          }
+        </div>
         <p class="muted-text">
-          Practice {{ gradeLabel(activeStudent().gradeLevel) }} math skills right now — illustrated voice slides &amp; 3 practice problems (with word problems!) ready!
+          Full school-year {{ gradeLabel(viewingGradeLevel()) }} math lessons — illustrated audio chalkboard &amp; fresh verified problems ready anytime!
         </p>
+      </div>
+
+      <!-- Review / My Grade / Challenge Switcher -->
+      <div class="grade-mode-switcher" role="group" aria-label="Switch math grade level">
+        @if (canReviewPrevGrade()) {
+          <button
+            type="button"
+            class="grade-mode-pill"
+            [class.active]="selectedGradeOffset() === -1"
+            (click)="selectGradeOffset(-1)"
+          >
+            ⬅️ Review ({{ gradeLabel(activeStudent().gradeLevel - 1) }})
+          </button>
+        }
+        <button
+          type="button"
+          class="grade-mode-pill"
+          [class.active]="selectedGradeOffset() === 0"
+          (click)="selectGradeOffset(0)"
+        >
+          🎓 My Grade ({{ gradeLabel(activeStudent().gradeLevel) }})
+        </button>
+        @if (canChallengeNextGrade()) {
+          <button
+            type="button"
+            class="grade-mode-pill"
+            [class.active]="selectedGradeOffset() === 1"
+            (click)="selectGradeOffset(1)"
+          >
+            🚀 Challenge ({{ gradeLabel(activeStudent().gradeLevel + 1) }})
+          </button>
+        }
       </div>
     </div>
 
-    @if (cachedConcepts().length === 0) {
+    <!-- Calm Progress Bar -->
+    @if (totalCuratedCount() > 0) {
+      <div class="library-progress-wrap" aria-label="Grade curriculum progress">
+        <div class="library-progress-track">
+          <div class="library-progress-fill" [style.width.%]="progressPct()"></div>
+        </div>
+        <span class="library-progress-label">{{ progressPct() }}%</span>
+      </div>
+    }
+
+    <!-- Up Next Recommended Skill Banner -->
+    @if (upNextConcept(); as nextSkill) {
+      <div class="up-next-banner">
+        <div class="up-next-copy">
+          <span class="badge badge-gold">
+            {{ practicedCount() >= totalCuratedCount() && totalCuratedCount() > 0 ? '🏆 All Mastered — Review' : '🎯 Up Next for ' + activeStudent().name }}
+          </span>
+          <h3>{{ nextSkill.title }}</h3>
+          <p class="muted-text">{{ nextSkill.summary }}</p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary up-next-btn"
+          [disabled]="startingPracticeTag() === nextSkill.conceptTag"
+          (click)="practiceCachedConcept(nextSkill.conceptTag)"
+        >
+          @if (startingPracticeTag() === nextSkill.conceptTag) {
+            <span>Opening...</span>
+          } @else {
+            <span>✨ Start Next Lesson</span>
+          }
+        </button>
+      </div>
+    }
+
+    <!-- Math Topic Domain Filter Chips -->
+    @if (domainFilters().length > 1) {
+      <div class="domain-chips-row" role="tablist" aria-label="Filter math lessons by topic">
+        @for (dom of domainFilters(); track dom.label) {
+          <button
+            type="button"
+            role="tab"
+            class="domain-chip"
+            [class.active]="selectedDomain() === dom.label"
+            [attr.aria-selected]="selectedDomain() === dom.label"
+            (click)="selectDomain(dom.label)"
+          >
+            <span>{{ dom.emoji }} {{ dom.label }}</span>
+            <span class="domain-chip-count">{{ dom.count }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    @if (isLoadingConcepts()) {
+      <p class="muted-text">🦉 Loading {{ gradeLabel(viewingGradeLevel()) }} math lessons...</p>
+    } @else if (filteredConcepts().length === 0) {
       <p class="muted-text">
-        Run <code>npm run db:init</code> and start the backend API to load Maya’s cached concepts.
+        Run <code>npm run db:init</code> and start the backend API to load math lessons.
       </p>
     } @else {
       <div class="concept-grid">
-        @for (concept of cachedConcepts(); track concept.conceptTag) {
-          <article class="concept-tile">
+        @for (concept of filteredConcepts(); track concept.conceptTag) {
+          <article class="concept-tile" [class.concept-practiced]="concept.practiced">
             <div class="concept-tile-top">
-              <span class="badge badge-blue">{{ gradeLabel(concept.gradeLevel) }}</span>
-              <span class="badge badge-green">🎨 Visual Slides + 3 Problems</span>
+              <span class="badge badge-blue">
+                {{ domainEmoji(concept.domain) }} {{ concept.domain || 'Math' }}
+              </span>
+              @if (concept.practiced) {
+                <span class="badge badge-green">✅ Practiced</span>
+              } @else {
+                <span class="badge badge-teal">🎨 Slides + 3 Problems</span>
+              }
             </div>
 
             <h3>{{ concept.title }}</h3>
@@ -160,12 +261,16 @@
 
             <button
               type="button"
-              class="btn btn-teal btn-block"
+              class="btn btn-block"
+              [class.btn-teal]="!concept.practiced"
+              [class.btn-outline]="concept.practiced"
               [disabled]="startingPracticeTag() === concept.conceptTag"
               (click)="practiceCachedConcept(concept.conceptTag)"
             >
               @if (startingPracticeTag() === concept.conceptTag) {
                 <span>Opening Session...</span>
+              } @else if (concept.practiced) {
+                <span>🔄 Practice Fresh Problems</span>
               } @else {
                 <span>✨ Start Lesson &amp; Practice</span>
               }
