@@ -1582,3 +1582,336 @@
 .rakah-chart-tile small {
   font-size: 0.72rem;
 }
+
+/* ---- Read-Aloud Coach Storybook Inside Islamic Stories ---- */
+.story-coach-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.story-coach-toolbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.active-toggle {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+.story-book-page {
+  width: 100%;
+  background: #fffdf7;
+  border: 2px solid #fde68a;
+  border-radius: 18px;
+  padding: 1.25rem 1.35rem;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.story-book-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  border-bottom: 1px dashed #fde68a;
+  padding-bottom: 0.55rem;
+}
+
+.story-book-head h3 {
+  margin: 0;
+  color: #0f172a;
+}
+
+.story-tap-hint {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #b45309;
+}
+
+.story-ruler-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.story-sentences-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.story-book-sentence {
+  margin: 0;
+  line-height: 1.85;
+  font-size: 1.15rem;
+  color: #0f172a;
+  padding: 0.35rem 0.55rem;
+  border-radius: 12px;
+  transition: background 0.18s ease, opacity 0.18s ease;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.25rem;
+}
+
+.story-book-page.large-text .story-book-sentence {
+  font-size: 1.45rem;
+  line-height: 2;
+}
+
+.story-book-sentence.ruler-focus,
+.story-book-sentence.listening-focus {
+  background: #fef3c7;
+  box-shadow: inset 4px 0 0 #f59e0b;
+}
+
+.story-book-sentence.ruler-dim {
+  opacity: 0.35;
+}
+
+.story-word-btn {
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 0.05rem 0.22rem;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.story-word-btn:hover {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.story-word-helper {
+  background: #eff6ff;
+  border: 1.5px solid #93c5fd;
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.story-word-helper-top,
+.story-word-helper-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.story-word-def,
+.story-word-ex {
+  margin: 0;
+  font-size: 0.94rem;
+}
+
+.story-arabic-strip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  text-align: left;
+}
+
+.story-arabic-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.story-arabic-pill {
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  font-family: inherit;
+}
+
+.story-arabic-pill:hover {
+  border-color: #0f766e;
+  background: #f0fdfa;
+}
+
+.story-arabic-pill .ar-phrase {
+  font-family: 'Noto Naskh Arabic', serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.story-arabic-pill small {
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+.story-recorder-panel {
+  width: 100%;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  text-align: left;
+}
+
+.story-recorder-actions,
+.story-playback-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.story-live-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+.story-pulse-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444;
+  display: inline-block;
+  animation: pulseDot 1s infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.4); opacity: 0.45; }
+}
+
+.story-results-card {
+  background: #ffffff;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.story-results-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.story-results-top h3 {
+  margin: 0.35rem 0 0;
+}
+
+.story-score-pills {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.story-score-tile {
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+  text-align: center;
+  min-width: 78px;
+  display: flex;
+  flex-direction: column;
+}
+
+.story-score-tile strong {
+  font-size: 1.15rem;
+  color: #0f766e;
+}
+
+.story-score-tile span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.story-legend-row,
+.story-words-flow,
+.story-practice-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.story-word-map {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.legend-chip,
+.eval-word-pill {
+  border-radius: 9px;
+  padding: 0.22rem 0.55rem;
+  font-weight: 700;
+  font-size: 0.84rem;
+  border: 1px solid transparent;
+  font-family: inherit;
+}
+
+.eval-word-pill {
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.word-correct { background: #dcfce7; color: #166534; border-color: #86efac; }
+.word-mispronounced { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.word-skipped { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+.word-self_corrected { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+
+.heard-sub {
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+.story-phonics-box {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.story-phonics-box p {
+  margin: 0;
+  font-size: 0.92rem;
+}

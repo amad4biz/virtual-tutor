@@ -20,10 +20,15 @@ import {
   HifzEvaluationResult,
   IslamicLesson,
   IslamicOverviewResponse,
+  ReadingCheckMode,
+  ReadingEvaluationResult,
+  WordDefinitionResult,
+  WordReadStatus,
 } from '../../core/models/tutor.models';
 import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { IslamicService } from '../../core/services/islamic.service';
+import { ReadingService } from '../../core/services/reading.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
 
@@ -47,6 +52,7 @@ interface AlphabetQuizRound {
 })
 export class IslamicHubComponent implements OnInit, OnDestroy {
   private readonly islamicService = inject(IslamicService);
+  private readonly readingService = inject(ReadingService);
   private readonly dashboardService = inject(DashboardService);
   private readonly celebrationService = inject(CelebrationService);
   private readonly teacherExplainer = inject(TeacherExplainerService);
@@ -122,6 +128,45 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly lessonCorrectCount = signal<number>(0);
   readonly showLessonHint = signal<boolean>(false);
   readonly isSavingLesson = signal<boolean>(false);
+
+  // ---- Story Read-Aloud Coach state (matching main Reading Coach) ----
+  readonly storyFullView = signal<boolean>(true);
+  readonly storyRulerEnabled = signal<boolean>(false);
+  readonly storyActiveSentenceIndex = signal<number>(0);
+  readonly storyLargeText = signal<boolean>(false);
+  readonly isListeningStory = signal<boolean>(false);
+  readonly listeningSentenceIndex = signal<number>(-1);
+  readonly loadingStoryWord = signal<string | null>(null);
+  readonly activeStoryWordDef = signal<WordDefinitionResult | null>(null);
+
+  readonly isRecordingStory = signal<boolean>(false);
+  readonly storyRecordingSeconds = signal<number>(0);
+  readonly storyRecordedBlob = signal<Blob | null>(null);
+  readonly storyRecordedAudioUrl = signal<string | null>(null);
+  readonly isEvaluatingStory = signal<boolean>(false);
+  readonly storyEvaluation = signal<ReadingEvaluationResult | null>(null);
+  readonly storyReadError = signal<string | null>(null);
+  readonly storyReadingCheckMode = computed<ReadingCheckMode>(
+    () => this.activeStudent().readingCheckMode || 'auto_on_stop'
+  );
+  readonly isActiveLessonStory = computed<boolean>(
+    () => this.activeLesson()?.category === 'Inspiring Story'
+  );
+  readonly activeStoryReadingText = computed<string>(() => {
+    const lesson = this.activeLesson();
+    if (!lesson || lesson.slides.length === 0) return '';
+    if (lesson.category === 'Inspiring Story' && this.storyFullView()) {
+      return lesson.slides.map((s) => s.body.trim()).filter(Boolean).join(' ');
+    }
+    const slide = lesson.slides[this.lessonSlideIndex()] || lesson.slides[0];
+    return (slide?.body || '').trim();
+  });
+  readonly activeStorySentences = computed<string[]>(() => {
+    const text = this.activeStoryReadingText();
+    if (!text) return [];
+    const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g);
+    return (parts || [text]).map((s) => s.trim()).filter(Boolean);
+  });
 
   // ---- Daily Duas state ----
   readonly busyDuaId = signal<string | null>(null);
@@ -238,6 +283,13 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private recordedChunks: Blob[] = [];
+  private storyMediaRecorder: MediaRecorder | null = null;
+  private storyMediaStream: MediaStream | null = null;
+  private storyAudioChunks: BlobPart[] = [];
+  private storyTimerHandle: ReturnType<typeof setInterval> | null = null;
+  private storyRecordingStartedAt = 0;
+  private storyShouldAutoSubmit = false;
+  private storyListenToken = 0;
   private isDrawing = false;
   private lastLoadedStudentId = 0;
 
@@ -263,6 +315,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.blendSequenceToken++;
     this.stopAudioPlayback();
     this.stopArabicAudio();
+    this.stopStoryListen();
+    this.stopStoryRecording(false);
+    this.clearStoryRecording();
     this.voiceService.stop();
     this.stopSelfRecording();
     this.clearSelfRecordingUrl();
@@ -311,6 +366,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.qaidaActivePieceIndex.set(-1);
     this.stopAudioPlayback();
     this.stopArabicAudio();
+    this.stopStoryListen();
+    this.stopStoryRecording(false);
     this.voiceService.stop();
     this.activeTab.set(tab);
     this.noticeMessage.set(null);
@@ -1381,10 +1438,20 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   // =========================================================================
 
   openLesson(lesson: IslamicLesson): void {
+    this.stopStoryListen();
+    this.stopStoryRecording(false);
+    this.clearStoryRecording();
     this.voiceService.stop();
     this.stopArabicAudio();
     this.activeLesson.set(lesson);
     this.lessonSlideIndex.set(0);
+    this.storyFullView.set(lesson.category === 'Inspiring Story');
+    this.storyRulerEnabled.set(false);
+    this.storyActiveSentenceIndex.set(0);
+    this.activeStoryWordDef.set(null);
+    this.loadingStoryWord.set(null);
+    this.storyEvaluation.set(null);
+    this.storyReadError.set(null);
     this.inLessonQuiz.set(false);
     this.lessonQuestionIndex.set(0);
     this.lessonSelectedChoice.set(null);
@@ -1393,9 +1460,327 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   }
 
   closeLesson(): void {
+    this.stopStoryListen();
+    this.stopStoryRecording(false);
+    this.clearStoryRecording();
     this.voiceService.stop();
     this.stopArabicAudio();
+    this.activeStoryWordDef.set(null);
+    this.storyEvaluation.set(null);
     this.activeLesson.set(null);
+  }
+
+  setStoryViewMode(fullStory: boolean): void {
+    if (this.storyFullView() === fullStory) return;
+    this.stopStoryListen();
+    this.stopStoryRecording(false);
+    this.clearStoryRecording();
+    this.storyFullView.set(fullStory);
+    this.storyActiveSentenceIndex.set(0);
+    this.activeStoryWordDef.set(null);
+    this.storyEvaluation.set(null);
+    this.storyReadError.set(null);
+  }
+
+  splitStoryWords(sentence: string): string[] {
+    return sentence.split(/\s+/).filter(Boolean);
+  }
+
+  toggleStoryRuler(): void {
+    const next = !this.storyRulerEnabled();
+    this.storyRulerEnabled.set(next);
+    if (next) {
+      this.storyActiveSentenceIndex.set(0);
+    }
+  }
+
+  prevStorySentence(): void {
+    this.storyActiveSentenceIndex.update((i) => Math.max(0, i - 1));
+  }
+
+  nextStorySentence(): void {
+    const maxIdx = Math.max(0, this.activeStorySentences().length - 1);
+    this.storyActiveSentenceIndex.update((i) => Math.min(maxIdx, i + 1));
+  }
+
+  toggleStoryListen(): void {
+    if (this.isListeningStory()) {
+      this.stopStoryListen();
+      return;
+    }
+    const list = this.activeStorySentences();
+    if (list.length === 0) return;
+
+    this.stopArabicAudio();
+    this.stopAudioPlayback();
+    this.voiceService.stop();
+    const token = ++this.storyListenToken;
+    this.isListeningStory.set(true);
+    const startIdx = this.storyRulerEnabled() ? this.storyActiveSentenceIndex() : 0;
+
+    const speakIdx = (idx: number) => {
+      if (token !== this.storyListenToken) return;
+      if (idx >= list.length) {
+        this.isListeningStory.set(false);
+        this.listeningSentenceIndex.set(-1);
+        return;
+      }
+      this.listeningSentenceIndex.set(idx);
+      if (this.storyRulerEnabled()) {
+        this.storyActiveSentenceIndex.set(idx);
+      }
+      if (idx + 1 < list.length) {
+        this.voiceService.prefetch(list[idx + 1], { style: 'teacher' });
+      }
+      this.voiceService.speak(
+        list[idx],
+        () => {
+          if (token !== this.storyListenToken) return;
+          speakIdx(idx + 1);
+        },
+        { style: 'teacher', playbackRate: 0.94 }
+      );
+    };
+
+    speakIdx(startIdx);
+  }
+
+  stopStoryListen(): void {
+    this.storyListenToken++;
+    if (this.isListeningStory()) {
+      this.isListeningStory.set(false);
+      this.listeningSentenceIndex.set(-1);
+      this.voiceService.stop();
+    }
+  }
+
+  onTapStoryWord(rawWord: string, contextSentence: string): void {
+    const clean = rawWord.replace(/^[^a-zA-Z0-9’']+|[^a-zA-Z0-9’']+$/g, '');
+    if (!clean) return;
+
+    if (this.isListeningStory()) {
+      this.stopStoryListen();
+    }
+    this.stopArabicAudio();
+    this.voiceService.speak(clean, undefined, { style: 'teacher', playbackRate: 0.9 });
+    this.loadingStoryWord.set(clean);
+    this.activeStoryWordDef.set(null);
+
+    this.readingService
+      .defineWord(clean, contextSentence, this.activeStudent().gradeLevel)
+      .subscribe({
+        next: (def) => {
+          this.loadingStoryWord.set(null);
+          this.activeStoryWordDef.set(def);
+        },
+        error: () => {
+          this.loadingStoryWord.set(null);
+        },
+      });
+  }
+
+  closeStoryWordDef(): void {
+    this.activeStoryWordDef.set(null);
+    this.loadingStoryWord.set(null);
+  }
+
+  speakEnglishText(text: string): void {
+    this.stopArabicAudio();
+    this.voiceService.speak(text, undefined, { style: 'teacher', playbackRate: 0.94 });
+  }
+
+  openStoryHardWords(): void {
+    const lesson = this.activeLesson();
+    const student = this.activeStudent();
+    if (!lesson || !student?.id) return;
+    this.stopStoryListen();
+    this.teacherExplainer.openLesson({
+      studentId: student.id,
+      mode: 'reading_warmup',
+      topicTitle: lesson.title,
+      contextText: this.activeStoryReadingText(),
+      gradeLevel: student.gradeLevel,
+    });
+  }
+
+  formatStoryTimer(seconds: number): string {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  }
+
+  storyWordStatusLabel(status: WordReadStatus): string {
+    switch (status) {
+      case 'correct':
+        return 'Read accurately!';
+      case 'mispronounced':
+        return 'Needs a little practice';
+      case 'skipped':
+        return 'Skipped word';
+      case 'self_corrected':
+        return 'Great self-correction!';
+      default:
+        return '';
+    }
+  }
+
+  async toggleStoryRecording(): Promise<void> {
+    if (this.isRecordingStory()) {
+      const autoSubmit = this.storyReadingCheckMode() !== 'manual';
+      this.stopStoryRecording(autoSubmit);
+      return;
+    }
+
+    this.stopStoryListen();
+    this.stopAudioPlayback();
+    this.stopArabicAudio();
+    this.voiceService.stop();
+    this.clearStoryRecording();
+    this.storyEvaluation.set(null);
+    this.storyReadError.set(null);
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.storyReadError.set('Microphone recording is not supported in this browser.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.storyMediaStream = stream;
+      const recorder = new MediaRecorder(stream);
+      this.storyAudioChunks = [];
+      this.storyShouldAutoSubmit = false;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) this.storyAudioChunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        this.cleanupStoryStream();
+        const blob = new Blob(this.storyAudioChunks, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size > 0) {
+          this.storyRecordedBlob.set(blob);
+          this.storyRecordedAudioUrl.set(URL.createObjectURL(blob));
+          if (this.storyShouldAutoSubmit) {
+            this.storyShouldAutoSubmit = false;
+            this.submitStoryRecording();
+          }
+        }
+      };
+
+      this.storyMediaRecorder = recorder;
+      this.storyRecordingStartedAt = Date.now();
+      this.storyRecordingSeconds.set(0);
+      this.isRecordingStory.set(true);
+      recorder.start();
+
+      this.storyTimerHandle = setInterval(() => {
+        const secs = Math.max(1, Math.floor((Date.now() - this.storyRecordingStartedAt) / 1000));
+        this.storyRecordingSeconds.set(secs);
+      }, 400);
+    } catch {
+      this.storyReadError.set('Please allow microphone access to record yourself reading the story aloud!');
+      this.isRecordingStory.set(false);
+    }
+  }
+
+  private stopStoryRecording(autoSubmit: boolean): void {
+    this.storyShouldAutoSubmit = autoSubmit;
+    if (this.storyTimerHandle) {
+      clearInterval(this.storyTimerHandle);
+      this.storyTimerHandle = null;
+    }
+    this.isRecordingStory.set(false);
+    if (this.storyMediaRecorder && this.storyMediaRecorder.state !== 'inactive') {
+      try {
+        this.storyMediaRecorder.stop();
+      } catch {
+        this.cleanupStoryStream();
+      }
+    } else {
+      this.cleanupStoryStream();
+    }
+    this.storyMediaRecorder = null;
+  }
+
+  private cleanupStoryStream(): void {
+    if (this.storyMediaStream) {
+      this.storyMediaStream.getTracks().forEach((t) => t.stop());
+      this.storyMediaStream = null;
+    }
+  }
+
+  clearStoryRecording(): void {
+    const prev = this.storyRecordedAudioUrl();
+    if (prev) {
+      URL.revokeObjectURL(prev);
+    }
+    this.storyRecordedAudioUrl.set(null);
+    this.storyRecordedBlob.set(null);
+    this.storyRecordingSeconds.set(0);
+    this.storyEvaluation.set(null);
+    this.storyReadError.set(null);
+  }
+
+  submitStoryRecording(): void {
+    const blob = this.storyRecordedBlob();
+    const lesson = this.activeLesson();
+    const student = this.activeStudent();
+    const expectedText = this.activeStoryReadingText();
+    if (!blob || !lesson || !student?.id || !expectedText || this.isEvaluatingStory()) return;
+
+    const elapsedSec = Math.max(
+      2,
+      this.storyRecordingSeconds() || Math.round((Date.now() - this.storyRecordingStartedAt) / 1000)
+    );
+    const titleLabel =
+      lesson.category === 'Inspiring Story' && !this.storyFullView()
+        ? `${lesson.title} (Page ${this.lessonSlideIndex() + 1})`
+        : lesson.title;
+
+    this.isEvaluatingStory.set(true);
+    this.storyReadError.set(null);
+
+    this.readingService
+      .evaluateReading({
+        audioBlob: blob,
+        expectedText,
+        passageTitle: titleLabel,
+        studentId: student.id,
+        durationSeconds: elapsedSec,
+        gradeLevel: student.gradeLevel,
+      })
+      .subscribe({
+        next: (result) => {
+          this.isEvaluatingStory.set(false);
+          this.storyEvaluation.set(result);
+          this.dashboardService.loadStudents().subscribe();
+          if (result.accuracyPct >= 85) {
+            this.celebrationService.celebrateBigWin({
+              title: `Awesome Reading, ${student.name}!`,
+              subtitle: `${Math.round(result.accuracyPct)}% accuracy • ${result.wpm} WPM (+${result.starsEarned} ⭐)`,
+              spokenPhrase: result.encouragementMessage,
+            });
+          } else {
+            this.celebrationService.celebrateQuickWin(
+              `Great reading practice! ${Math.round(result.accuracyPct)}% accuracy (+${result.starsEarned} ⭐)`
+            );
+          }
+        },
+        error: (err) => {
+          this.isEvaluatingStory.set(false);
+          this.storyReadError.set(
+            err?.error?.error || 'Could not evaluate your read-aloud right now. Please try again!'
+          );
+        },
+      });
+  }
+
+  startLessonQuizNow(): void {
+    this.stopStoryListen();
+    this.stopStoryRecording(false);
+    this.voiceService.stop();
+    this.stopArabicAudio();
+    this.inLessonQuiz.set(true);
   }
 
   readCurrentLessonSlideAloud(): void {
@@ -1418,6 +1803,11 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   nextLessonSlide(): void {
     const lesson = this.activeLesson();
     if (!lesson) return;
+    this.stopStoryListen();
+    this.stopStoryRecording(false);
+    this.clearStoryRecording();
+    this.activeStoryWordDef.set(null);
+    this.storyActiveSentenceIndex.set(0);
     this.voiceService.stop();
     this.stopArabicAudio();
     if (this.lessonSlideIndex() + 1 < lesson.slides.length) {
@@ -1429,6 +1819,11 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   prevLessonSlide(): void {
     if (this.lessonSlideIndex() > 0) {
+      this.stopStoryListen();
+      this.stopStoryRecording(false);
+      this.clearStoryRecording();
+      this.activeStoryWordDef.set(null);
+      this.storyActiveSentenceIndex.set(0);
       this.voiceService.stop();
       this.stopArabicAudio();
       this.lessonSlideIndex.update((i) => i - 1);

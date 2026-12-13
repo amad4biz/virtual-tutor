@@ -5,7 +5,7 @@ import express from 'express';
 import multer from 'multer';
 import pool from '../config/mysql.js';
 import { requireAuth, resolveOwnedStudent } from '../middleware/auth.js';
-import { requireFeature } from '../middleware/featureGate.js';
+import { requireAnyFeature, requireFeature } from '../middleware/featureGate.js';
 import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { evaluateReadingAudio } from '../services/readingEvaluator.js';
 import {
@@ -274,7 +274,7 @@ router.post('/scan-page', requireAuth, requireFeature('reading'), imageUpload.si
  * Evaluates a student's read-aloud audio blob via Gemini 2.5 Flash Audio,
  * saves reading_sessions, tracks the single focus phonics gap, and awards stars.
  */
-router.post('/evaluate', requireAuth, requireFeature('reading'), audioUpload.single('audio'), async (req, res, next) => {
+router.post('/evaluate', requireAuth, requireAnyFeature(['reading', 'islamic_studies']), audioUpload.single('audio'), async (req, res, next) => {
   const tempFilePath = req.file?.path;
   try {
     if (!req.file) {
@@ -386,7 +386,7 @@ router.post('/evaluate', requireAuth, requireFeature('reading'), audioUpload.sin
  * POST /api/reading/define-word
  * Kid-friendly dictionary definition & syllable breakdown for any tapped story word.
  */
-router.post('/define-word', requireAuth, requireFeature('reading'), async (req, res, next) => {
+router.post('/define-word', requireAuth, requireAnyFeature(['reading', 'islamic_studies']), async (req, res, next) => {
   try {
     const word = String(req.body.word || '').trim();
     const contextSentence = String(req.body.contextSentence || '').trim();

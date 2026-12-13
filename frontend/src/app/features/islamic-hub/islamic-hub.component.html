@@ -1126,82 +1126,374 @@
 
           @if (!inLessonQuiz()) {
             @let slide = lesson.slides[lessonSlideIndex()];
-            <div class="lesson-slide">
-              <div class="lesson-slide-meta">
-                <span class="muted">
-                  {{ lesson.category === 'Inspiring Story' ? 'Story Page' : 'Slide' }}
-                  {{ lessonSlideIndex() + 1 }} of {{ lesson.slides.length }}
-                </span>
+            <div class="lesson-slide story-coach-wrap">
+              <!-- Reading Coach Style Toolbar -->
+              <div class="story-coach-toolbar">
+                @if (isActiveLessonStory()) {
+                  <div class="pill-toggle">
+                    <button
+                      type="button"
+                      class="pill-btn"
+                      [class.active]="storyFullView()"
+                      [disabled]="isRecordingStory()"
+                      (click)="setStoryViewMode(true)"
+                    >
+                      📜 Full Story
+                    </button>
+                    <button
+                      type="button"
+                      class="pill-btn"
+                      [class.active]="!storyFullView()"
+                      [disabled]="isRecordingStory()"
+                      (click)="setStoryViewMode(false)"
+                    >
+                      📖 Page {{ lessonSlideIndex() + 1 }}/{{ lesson.slides.length }}
+                    </button>
+                  </div>
+                } @else {
+                  <span class="muted">Slide {{ lessonSlideIndex() + 1 }} of {{ lesson.slides.length }}</span>
+                }
+
                 <div class="story-audio-btns">
                   <button
                     type="button"
-                    class="btn btn-sm"
-                    [class.btn-primary]="!voiceService.isSpeaking()"
-                    [class.btn-danger]="voiceService.isSpeaking()"
-                    [disabled]="voiceService.isLoadingAudio()"
-                    (click)="readCurrentLessonSlideAloud()"
+                    class="btn btn-gold btn-sm"
+                    [disabled]="isRecordingStory()"
+                    (click)="openStoryHardWords()"
                   >
-                    @if (voiceService.isLoadingAudio()) {
-                      ⏳ Loading Voice...
-                    } @else if (voiceService.isSpeaking()) {
-                      ⏹️ Stop Reading
-                    } @else {
-                      🔊 Read Aloud
-                    }
+                    🎓 Hard Words
                   </button>
                   <button
                     type="button"
                     class="btn btn-outline btn-sm"
-                    (click)="speakArabic(slide.arabic, slide.transliteration)"
+                    [class.active-toggle]="storyRulerEnabled()"
+                    (click)="toggleStoryRuler()"
                   >
-                    🔊 Hear Arabic
+                    📏 {{ storyRulerEnabled() ? 'Ruler On' : 'Ruler' }}
                   </button>
-                </div>
-              </div>
-              <h2>{{ slide.title }}</h2>
-              @if (slide.actionCue) {
-                <div class="lesson-action-cue">
-                  <strong>🧍 What to Do:</strong> {{ slide.actionCue }}
-                </div>
-              }
-              @if (slide.quickChart && slide.quickChart.length > 0) {
-                <div class="rakah-chart-grid">
-                  @for (item of slide.quickChart; track item.label) {
-                    <div class="rakah-chart-tile">
-                      <span class="rakah-emoji">{{ item.emoji }}</span>
-                      <strong>{{ item.label }}</strong>
-                      <span class="rakah-value">{{ item.value }}</span>
-                      @if (item.note) {
-                        <small class="muted">{{ item.note }}</small>
-                      }
-                    </div>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    (click)="storyLargeText.set(!storyLargeText())"
+                  >
+                    {{ storyLargeText() ? 'Aa Normal' : 'Aa+' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-primary]="!isListeningStory()"
+                    [class.btn-danger]="isListeningStory()"
+                    [disabled]="isRecordingStory()"
+                    (click)="toggleStoryListen()"
+                  >
+                    {{ isListeningStory() ? '⏹️ Stop' : '🔊 Listen' }}
+                  </button>
+                  @if (!isActiveLessonStory() || !storyFullView()) {
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      (click)="speakArabic(slide.arabic, slide.transliteration)"
+                    >
+                      🔊 Hear Arabic
+                    </button>
                   }
                 </div>
-              }
-              <p class="arabic-slide" dir="rtl">{{ slide.arabic }}</p>
-              <p class="translit-line">{{ slide.transliteration }}</p>
-              <p class="slide-body">{{ slide.body }}</p>
+              </div>
 
-              @if (lesson.moralTakeaway && lessonSlideIndex() + 1 === lesson.slides.length) {
+              @if (!isActiveLessonStory() || !storyFullView()) {
+                <h2>{{ slide.title }}</h2>
+                @if (slide.actionCue) {
+                  <div class="lesson-action-cue">
+                    <strong>🧍 What to Do:</strong> {{ slide.actionCue }}
+                  </div>
+                }
+                @if (slide.quickChart && slide.quickChart.length > 0) {
+                  <div class="rakah-chart-grid">
+                    @for (item of slide.quickChart; track item.label) {
+                      <div class="rakah-chart-tile">
+                        <span class="rakah-emoji">{{ item.emoji }}</span>
+                        <strong>{{ item.label }}</strong>
+                        <span class="rakah-value">{{ item.value }}</span>
+                        @if (item.note) {
+                          <small class="muted">{{ item.note }}</small>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+                <p class="arabic-slide" dir="rtl">{{ slide.arabic }}</p>
+                <p class="translit-line">{{ slide.transliteration }}</p>
+              }
+
+              <!-- Interactive Storybook Page (Tappable Words + Sentence Highlight + Reading Ruler) -->
+              <div class="story-book-page" [class.large-text]="storyLargeText()">
+                <div class="story-book-head">
+                  <h3>{{ isActiveLessonStory() && storyFullView() ? (lesson.emoji + ' ' + lesson.title) : slide.title }}</h3>
+                  <span class="story-tap-hint">👆 Tap any word to hear it &amp; see its meaning!</span>
+                </div>
+
+                @if (storyRulerEnabled() && activeStorySentences().length > 1) {
+                  <div class="story-ruler-bar">
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-xs"
+                      [disabled]="storyActiveSentenceIndex() === 0"
+                      (click)="prevStorySentence()"
+                    >
+                      ⬅️ Previous Line
+                    </button>
+                    <span class="badge badge-gold">
+                      Line {{ storyActiveSentenceIndex() + 1 }} of {{ activeStorySentences().length }}
+                    </span>
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-xs"
+                      [disabled]="storyActiveSentenceIndex() >= activeStorySentences().length - 1"
+                      (click)="nextStorySentence()"
+                    >
+                      Next Line ➡️
+                    </button>
+                  </div>
+                }
+
+                <div class="story-sentences-stack">
+                  @for (sentence of activeStorySentences(); track $index; let sIdx = $index) {
+                    <p
+                      class="story-book-sentence"
+                      [class.ruler-focus]="storyRulerEnabled() && storyActiveSentenceIndex() === sIdx"
+                      [class.ruler-dim]="storyRulerEnabled() && storyActiveSentenceIndex() !== sIdx"
+                      [class.listening-focus]="isListeningStory() && listeningSentenceIndex() === sIdx"
+                      (click)="storyRulerEnabled() && storyActiveSentenceIndex.set(sIdx)"
+                    >
+                      @for (word of splitStoryWords(sentence); track $index) {
+                        <button
+                          type="button"
+                          class="story-word-btn"
+                          (click)="$event.stopPropagation(); onTapStoryWord(word, sentence)"
+                        >
+                          {{ word }}
+                        </button>
+                      }
+                    </p>
+                  }
+                </div>
+
+                <!-- Tap-to-Define Kid Dictionary Card -->
+                @if (loadingStoryWord()) {
+                  <div class="story-word-helper">🦉 Looking up “{{ loadingStoryWord() }}”...</div>
+                } @else {
+                  @if (activeStoryWordDef(); as wDef) {
+                  <div class="story-word-helper" role="region" aria-label="Word Helper Dictionary">
+                    <div class="story-word-helper-top">
+                      <div class="story-word-helper-title">
+                        <span>{{ wDef.funEmoji }}</span>
+                        <strong>{{ wDef.word }}</strong>
+                        <span class="badge badge-blue">{{ wDef.syllables }}</span>
+                        <span class="badge badge-teal">{{ wDef.partOfSpeech }}</span>
+                      </div>
+                      <div class="story-audio-btns">
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-xs"
+                          (click)="speakEnglishText(wDef.word + '. ' + wDef.kidDefinition)"
+                        >
+                          🔊 Say It
+                        </button>
+                        <button type="button" class="btn btn-outline btn-xs" (click)="closeStoryWordDef()">
+                          ✖️
+                        </button>
+                      </div>
+                    </div>
+                    <p class="story-word-def">{{ wDef.kidDefinition }}</p>
+                    <p class="muted story-word-ex">💬 <em>“{{ wDef.exampleSentence }}”</em></p>
+                  </div>
+                  }
+                }
+              </div>
+
+              <!-- Key Arabic Phrases Strip in Full Story View -->
+              @if (isActiveLessonStory() && storyFullView()) {
+                <div class="story-arabic-strip">
+                  <span class="muted">🔊 Tap any Arabic phrase from this story to hear it:</span>
+                  <div class="story-arabic-pills" dir="rtl">
+                    @for (sl of lesson.slides; track sl.title) {
+                      <button
+                        type="button"
+                        class="story-arabic-pill"
+                        (click)="speakArabic(sl.arabic, sl.transliteration)"
+                      >
+                        <span class="ar-phrase">{{ sl.arabic }}</span>
+                        <small dir="ltr">{{ sl.transliteration }}</small>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (lesson.moralTakeaway && ((isActiveLessonStory() && storyFullView()) || lessonSlideIndex() + 1 === lesson.slides.length)) {
                 <div class="story-moral-box">
                   <strong>💡 Lesson for My Life</strong>
                   <p>{{ lesson.moralTakeaway }}</p>
                 </div>
               }
+
+              <!-- Read-Aloud Mic Recorder & Fluency Check (for Inspiring Stories!) -->
+              @if (isActiveLessonStory()) {
+                <div class="story-recorder-panel">
+                  <div class="story-recorder-actions">
+                    <button
+                      type="button"
+                      class="btn btn-lg"
+                      [class.btn-danger]="isRecordingStory()"
+                      [class.btn-primary]="!isRecordingStory()"
+                      [disabled]="isEvaluatingStory()"
+                      (click)="toggleStoryRecording()"
+                    >
+                      @if (isRecordingStory()) {
+                        ⏹️ {{ storyReadingCheckMode() === 'manual' ? 'Stop Reading' : 'Done Reading' }} ({{ formatStoryTimer(storyRecordingSeconds()) }})
+                      } @else {
+                        🎙️ Read This Story Aloud!
+                      }
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn btn-success btn-lg"
+                      [disabled]="isRecordingStory() || isEvaluatingStory()"
+                      (click)="startLessonQuizNow()"
+                    >
+                      🎯 Story Quiz (+20 ⭐) →
+                    </button>
+                  </div>
+
+                  @if (isRecordingStory()) {
+                    <div class="story-live-note" role="status">
+                      <span class="story-pulse-dot"></span>
+                      <span>
+                        Listening to {{ activeStudent().name }} read aloud...
+                        {{ storyReadingCheckMode() === 'manual' ? 'tap Stop Reading when done!' : 'tap Done Reading and I’ll check your accuracy & WPM!' }}
+                      </span>
+                    </div>
+                  }
+
+                  @if (isEvaluatingStory()) {
+                    <div class="story-live-note" role="status">
+                      <span class="story-pulse-dot"></span>
+                      <span>🦉 Tutor Balal is listening and checking {{ activeStudent().name }}’s reading...</span>
+                    </div>
+                  }
+
+                  @if (storyReadError()) {
+                    <div class="alert alert-danger" role="alert">{{ storyReadError() }}</div>
+                  }
+
+                  @if (storyRecordedAudioUrl() && !isRecordingStory()) {
+                    <div class="story-playback-row">
+                      <audio [src]="storyRecordedAudioUrl()!" controls></audio>
+                      @if (storyReadingCheckMode() === 'manual' || (!storyEvaluation() && !isEvaluatingStory())) {
+                        <button
+                          type="button"
+                          class="btn btn-success btn-sm"
+                          [disabled]="isEvaluatingStory()"
+                          (click)="submitStoryRecording()"
+                        >
+                          ✨ Check My Reading!
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        [disabled]="isEvaluatingStory()"
+                        (click)="clearStoryRecording()"
+                      >
+                        🔄 Record Again
+                      </button>
+                    </div>
+                  }
+
+                  <!-- Full Word-by-Word Fluency & Phonics Feedback -->
+                  @if (storyEvaluation(); as ev) {
+                    <div class="story-results-card">
+                      <div class="story-results-top">
+                        <div>
+                          <span class="badge badge-green">🌟 Reading Check Complete!</span>
+                          <h3>{{ ev.encouragementMessage }}</h3>
+                        </div>
+                        <div class="story-score-pills">
+                          <div class="story-score-tile">
+                            <strong>{{ ev.accuracyPct | number: '1.0-0' }}%</strong>
+                            <span>Accuracy</span>
+                          </div>
+                          <div class="story-score-tile">
+                            <strong>{{ ev.wpm }}</strong>
+                            <span>WPM</span>
+                          </div>
+                          <div class="story-score-tile">
+                            <strong>+{{ ev.starsEarned }} ⭐</strong>
+                            <span>Stars</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="story-word-map">
+                        <div class="story-legend-row">
+                          <span class="legend-chip word-correct">Green = Awesome</span>
+                          <span class="legend-chip word-mispronounced">Amber = Practice</span>
+                          <span class="legend-chip word-skipped">Coral = Skipped</span>
+                          <span class="legend-chip word-self_corrected">Blue = Self-Corrected</span>
+                        </div>
+                        <div class="story-words-flow">
+                          @for (item of ev.wordBreakdown; track $index) {
+                            <button
+                              type="button"
+                              class="eval-word-pill"
+                              [ngClass]="'word-' + item.status"
+                              [title]="storyWordStatusLabel(item.status) + (item.spokenWord ? ' (Heard: ' + item.spokenWord + ')' : '')"
+                              (click)="speakEnglishText(item.expectedWord)"
+                            >
+                              <span>{{ item.expectedWord }}</span>
+                              @if (item.status === 'mispronounced' && item.spokenWord) {
+                                <small class="heard-sub">heard “{{ item.spokenWord }}”</small>
+                              }
+                            </button>
+                          }
+                        </div>
+                      </div>
+
+                      <div class="story-phonics-box">
+                        <span class="badge badge-gold">🎯 Focus Phonics Tip: {{ ev.focusPhonicsRule }}</span>
+                        <p>{{ ev.phonicsExplanation }}</p>
+                        @if (ev.practiceWords.length > 0) {
+                          <div class="story-practice-words">
+                            @for (pw of ev.practiceWords; track pw) {
+                              <button type="button" class="btn btn-outline btn-xs" (click)="speakEnglishText(pw)">
+                                🔊 {{ pw }}
+                              </button>
+                            }
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
             </div>
-            <div class="lesson-nav-row">
-              <button
-                type="button"
-                class="btn btn-outline"
-                [disabled]="lessonSlideIndex() === 0"
-                (click)="prevLessonSlide()"
-              >
-                ← Back
-              </button>
-              <button type="button" class="btn btn-primary" (click)="nextLessonSlide()">
-                {{ lessonSlideIndex() + 1 < lesson.slides.length ? 'Next Slide →' : 'Start ' + lesson.questions.length + '-Question Check →' }}
-              </button>
-            </div>
+
+            @if (!isActiveLessonStory() || !storyFullView()) {
+              <div class="lesson-nav-row">
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  [disabled]="lessonSlideIndex() === 0"
+                  (click)="prevLessonSlide()"
+                >
+                  ← Back
+                </button>
+                <button type="button" class="btn btn-primary" (click)="nextLessonSlide()">
+                  {{ lessonSlideIndex() + 1 < lesson.slides.length ? 'Next Page →' : 'Start ' + lesson.questions.length + '-Question Check →' }}
+                </button>
+              </div>
+            }
           } @else {
             @let q = lesson.questions[lessonQuestionIndex()];
             <div class="lesson-quiz">

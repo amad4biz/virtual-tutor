@@ -93,6 +93,57 @@ export function requireFeature(moduleKey) {
 }
 
 /**
+ * Express middleware (after requireAuth): allows access when ANY of the listed modules
+ * is enabled & entitled (e.g. shared reading evaluator used by both Reading Coach & Islamic Stories).
+ */
+export function requireAnyFeature(moduleKeys = []) {
+  return async function anyFeatureGateMiddleware(req, res, next) {
+    try {
+      const config = await getPlatformConfig();
+
+      let role = req.parent?.role || 'parent';
+      if (req.parent?.id) {
+        const [[parentRow]] = await pool
+          .query('SELECT id, email, role FROM parents WHERE id = ? LIMIT 1', [req.parent.id])
+          .catch(() => [[]]);
+        if (parentRow) {
+          role = resolveEffectiveRole(parentRow);
+          req.parent.role = role;
+        }
+      }
+
+      if (role === 'owner' || role === 'admin') {
+        return next();
+      }
+
+      const anyEnabled = moduleKeys.some((key) => config.modules?.[key]?.enabled !== false);
+      let isEntitled = true;
+      if (anyEnabled && config.paymentsEnabled && req.parent?.id) {
+        const sub = await getSubscriptionStatus(req.parent.id, role);
+        isEntitled = Boolean(sub.isEntitled);
+      }
+
+      let firstBlock = null;
+      for (const moduleKey of moduleKeys) {
+        const decision = evaluateFeatureAccess({ config, moduleKey, role, isEntitled });
+        if (decision.allowed) {
+          return next();
+        }
+        if (!firstBlock) firstBlock = decision;
+      }
+
+      return res.status(firstBlock?.statusCode || 403).json({
+        error: firstBlock?.error || 'This learning module is currently unavailable.',
+        code: firstBlock?.code || 'MODULE_DISABLED',
+        moduleKey: firstBlock?.moduleKey || moduleKeys[0],
+      });
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
+/**
  * Express middleware (after requireAuth): blocks unsubscribed non-staff accounts
  * from dashboard/student endpoints whenever Payments Mode is enabled.
  */
