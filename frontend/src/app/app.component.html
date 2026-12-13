@@ -54,6 +54,13 @@
               @if (showProTag('finance')) { <small aria-label="Pro">👑</small> }
             </a>
           }
+          @if (showNavModule('islamic_studies')) {
+            <a class="nav-pill" routerLink="/islam" routerLinkActive="active">
+              <span aria-hidden="true">🌙</span>
+              <span>Islam</span>
+              @if (showProTag('islamic_studies')) { <small aria-label="Pro">👑</small> }
+            </a>
+          }
           @if (showNavModule('rewards')) {
             <a class="nav-pill" routerLink="/rewards" routerLinkActive="active">
               <span aria-hidden="true">🛍️</span>
@@ -250,6 +257,12 @@
         <a class="bottom-tab" routerLink="/finance" routerLinkActive="active">
           <span class="tab-icon" aria-hidden="true">💰</span>
           <span class="tab-label">Money</span>
+        </a>
+      }
+      @if (showNavModule('islamic_studies')) {
+        <a class="bottom-tab" routerLink="/islam" routerLinkActive="active">
+          <span class="tab-icon" aria-hidden="true">🌙</span>
+          <span class="tab-label">Islam</span>
         </a>
       }
       @if (showNavModule('rewards')) {

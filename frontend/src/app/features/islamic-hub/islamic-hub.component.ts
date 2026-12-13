@@ -1,0 +1,890 @@
+import { CommonModule } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  ArabicLetterItem,
+  DailyDuaItem,
+  HifzAyahItem,
+  IslamicLesson,
+  IslamicOverviewResponse,
+} from '../../core/models/tutor.models';
+import { CelebrationService } from '../../core/services/celebration.service';
+import { DashboardService } from '../../core/services/dashboard.service';
+import { IslamicService } from '../../core/services/islamic.service';
+
+export type IslamicTab = 'hifz' | 'alphabet' | 'lessons' | 'duas';
+export type RecallStage = 'read' | 'peek' | 'heart';
+
+interface AlphabetQuizRound {
+  target: ArabicLetterItem;
+  choices: ArabicLetterItem[];
+  answeredId: string | null;
+  correct: boolean | null;
+}
+
+@Component({
+  selector: 'app-islamic-hub',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './islamic-hub.component.html',
+  styleUrl: './islamic-hub.component.css',
+})
+export class IslamicHubComponent implements OnInit, OnDestroy {
+  private readonly islamicService = inject(IslamicService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly celebrationService = inject(CelebrationService);
+
+  @ViewChild('traceCanvas') traceCanvasRef?: ElementRef<HTMLCanvasElement>;
+
+  readonly activeStudent = this.dashboardService.activeStudent;
+  readonly activeTab = signal<IslamicTab>('hifz');
+
+  readonly overview = signal<IslamicOverviewResponse | null>(null);
+  readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
+  readonly noticeMessage = signal<string | null>(null);
+
+  // ---- Daily 1–2 Ayat Hifz Studio state ----
+  readonly selectedAyahNumber = signal<number>(1);
+  readonly recallStage = signal<RecallStage>('read');
+  readonly showTransliteration = signal<boolean>(true);
+  readonly revealedWords = signal<Set<number>>(new Set());
+
+  readonly repeatTarget = signal<number>(3); // 1, 3, 5, 7, or 0 for infinite
+  readonly currentRepeat = signal<number>(0);
+  readonly completedRepeatsForAyah = signal<number>(0);
+  readonly playbackSpeed = signal<number>(0.85);
+  readonly teacherPauseEnabled = signal<boolean>(true);
+  readonly isPlayingAudio = signal<boolean>(false);
+  readonly isTeacherPausing = signal<boolean>(false);
+  readonly isChaining = signal<boolean>(false);
+  readonly activeChainIndex = signal<number>(-1);
+  readonly isSavingHifz = signal<boolean>(false);
+
+  // Local-only in-browser recording ("Record & Compare" — never uploaded)
+  readonly isRecordingSelf = signal<boolean>(false);
+  readonly selfRecordingUrl = signal<string | null>(null);
+  readonly micError = signal<string | null>(null);
+
+  // ---- Arabic Alphabet Studio state ----
+  readonly selectedLetterId = signal<string>('alif');
+  readonly activeHarakat = signal<'base' | 'fatha' | 'kasra' | 'damma'>('base');
+  readonly alphabetQuizMode = signal<boolean>(false);
+  readonly quizRound = signal<AlphabetQuizRound | null>(null);
+  readonly quizStreak = signal<number>(0);
+  readonly isSavingLetter = signal<boolean>(false);
+  readonly hasTracedStroke = signal<boolean>(false);
+
+  // ---- K–6 Islamic Lessons state ----
+  readonly activeLesson = signal<IslamicLesson | null>(null);
+  readonly lessonSlideIndex = signal<number>(0);
+  readonly inLessonQuiz = signal<boolean>(false);
+  readonly lessonQuestionIndex = signal<number>(0);
+  readonly lessonSelectedChoice = signal<string | null>(null);
+  readonly lessonCorrectCount = signal<number>(0);
+  readonly showLessonHint = signal<boolean>(false);
+  readonly isSavingLesson = signal<boolean>(false);
+
+  // ---- Daily Duas state ----
+  readonly busyDuaId = signal<string | null>(null);
+
+  // Computed helpers
+  readonly hifzMission = computed(() => this.overview()?.hifz.mission || null);
+  readonly activeSurah = computed(() => this.hifzMission()?.activeSurah || null);
+  readonly currentAyah = computed<HifzAyahItem | null>(() => {
+    const surah = this.activeSurah();
+    if (!surah || surah.ayat.length === 0) return null;
+    return (
+      surah.ayat.find((a) => a.number === this.selectedAyahNumber()) ||
+      this.hifzMission()?.todaysNewAyat?.[0] ||
+      surah.ayat[0]
+    );
+  });
+  readonly currentAyahWords = computed<string[]>(() => {
+    const text = this.currentAyah()?.arabic || '';
+    return text.split(/\s+/).filter(Boolean);
+  });
+
+  readonly selectedLetter = computed<ArabicLetterItem | null>(() => {
+    const list = this.overview()?.alphabet || [];
+    return list.find((l) => l.id === this.selectedLetterId()) || list[0] || null;
+  });
+
+  readonly activeTraceDisplay = computed<string>(() => {
+    const l = this.selectedLetter();
+    if (!l) return '';
+    const h = this.activeHarakat();
+    if (h === 'fatha') return l.harakat.fatha.text;
+    if (h === 'kasra') return l.harakat.kasra.text;
+    if (h === 'damma') return l.harakat.damma.text;
+    return l.letter;
+  });
+
+  private audioEl: HTMLAudioElement | null = null;
+  private pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  private mediaRecorder: MediaRecorder | null = null;
+  private recordedChunks: Blob[] = [];
+  private isDrawing = false;
+  private lastLoadedStudentId = 0;
+
+  constructor() {
+    effect(() => {
+      const studentId = this.activeStudent()?.id || 0;
+      if (studentId > 0 && studentId !== this.lastLoadedStudentId) {
+        this.lastLoadedStudentId = studentId;
+        this.loadOverview(studentId);
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    const studentId = this.activeStudent()?.id || 0;
+    if (studentId > 0 && studentId !== this.lastLoadedStudentId) {
+      this.lastLoadedStudentId = studentId;
+      this.loadOverview(studentId);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.stopAudioPlayback();
+    this.stopSelfRecording();
+    this.clearSelfRecordingUrl();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  loadOverview(studentId: number): void {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+    this.islamicService.getOverview(studentId).subscribe({
+      next: (data) => {
+        this.isLoading.set(false);
+        this.overview.set(data);
+        const firstNew = data.hifz.mission.todaysNewAyat[0];
+        this.selectedAyahNumber.set(firstNew ? firstNew.number : 1);
+        this.resetRecallForAyah();
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not load Islamic Studies right now. Please try again.'
+        );
+      },
+    });
+  }
+
+  setTab(tab: IslamicTab): void {
+    this.stopAudioPlayback();
+    this.activeTab.set(tab);
+    this.noticeMessage.set(null);
+    if (tab === 'alphabet') {
+      setTimeout(() => this.resetTraceCanvas(), 40);
+    }
+  }
+
+  // =========================================================================
+  // Daily 1–2 Ayat Hifz Studio
+  // =========================================================================
+
+  setDailyGoal(goal: 1 | 2): void {
+    const studentId = this.activeStudent().id;
+    if (!studentId) return;
+    this.islamicService.updateSettings({ studentId, dailyAyatGoal: goal }).subscribe({
+      next: (res) => {
+        this.overview.update((curr) =>
+          curr
+            ? { ...curr, settings: res.settings, hifz: { ...curr.hifz, mission: res.mission } }
+            : curr
+        );
+        this.noticeMessage.set(
+          goal === 1
+            ? '🌱 Daily goal set to 1 Ayat per day — calm, steady memorization!'
+            : '🚀 Daily goal set to 2 Ayat per day!'
+        );
+      },
+    });
+  }
+
+  setReciter(reciterId: string): void {
+    const studentId = this.activeStudent().id;
+    if (!studentId) return;
+    this.stopAudioPlayback();
+    this.islamicService.updateSettings({ studentId, reciterId }).subscribe({
+      next: (res) => {
+        this.overview.update((curr) =>
+          curr
+            ? { ...curr, settings: res.settings, hifz: { ...curr.hifz, mission: res.mission } }
+            : curr
+        );
+      },
+    });
+  }
+
+  selectSurah(surahNumber: number): void {
+    const studentId = this.activeStudent().id;
+    if (!studentId) return;
+    this.stopAudioPlayback();
+    this.islamicService.updateSettings({ studentId, activeSurahNumber: surahNumber }).subscribe({
+      next: (res) => {
+        this.overview.update((curr) =>
+          curr
+            ? { ...curr, settings: res.settings, hifz: { ...curr.hifz, mission: res.mission } }
+            : curr
+        );
+        const nextAyah = res.mission.todaysNewAyat[0] || res.mission.activeSurah.ayat[0];
+        if (nextAyah) {
+          this.selectedAyahNumber.set(nextAyah.number);
+          this.resetRecallForAyah();
+        }
+      },
+    });
+  }
+
+  selectAyah(ayahNumber: number): void {
+    this.stopAudioPlayback();
+    this.selectedAyahNumber.set(ayahNumber);
+    this.resetRecallForAyah();
+  }
+
+  setRecallStage(stage: RecallStage): void {
+    this.recallStage.set(stage);
+    this.revealedWords.set(new Set());
+  }
+
+  toggleWordReveal(idx: number): void {
+    this.revealedWords.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) {
+        next.delete(idx);
+      } else {
+        next.add(idx);
+      }
+      return next;
+    });
+  }
+
+  isWordRevealed(idx: number): boolean {
+    return this.revealedWords().has(idx);
+  }
+
+  private resetRecallForAyah(): void {
+    this.recallStage.set('read');
+    this.revealedWords.set(new Set());
+    this.completedRepeatsForAyah.set(0);
+    this.clearSelfRecordingUrl();
+    this.micError.set(null);
+  }
+
+  playCurrentAyahLoop(): void {
+    const ayah = this.currentAyah();
+    if (!ayah) return;
+    if (this.isPlayingAudio() || this.isTeacherPausing()) {
+      this.stopAudioPlayback();
+      return;
+    }
+
+    this.isChaining.set(false);
+    this.activeChainIndex.set(-1);
+    this.currentRepeat.set(1);
+    this.playSingleAudio(ayah.audioUrl, () => {
+      this.completedRepeatsForAyah.update((n) => n + 1);
+      const target = this.repeatTarget();
+      const done = this.currentRepeat();
+      const shouldContinue = target === 0 || done < target;
+
+      if (!shouldContinue) {
+        this.isPlayingAudio.set(false);
+        this.isTeacherPausing.set(false);
+        this.currentRepeat.set(0);
+        return;
+      }
+
+      const scheduleNext = () => {
+        this.isTeacherPausing.set(false);
+        this.currentRepeat.update((n) => n + 1);
+        this.playSingleAudio(ayah.audioUrl, () => {
+          // Re-enter loop cleanly via helper
+          this.handleLoopStepDone(ayah.audioUrl);
+        });
+      };
+
+      if (this.teacherPauseEnabled()) {
+        this.isPlayingAudio.set(false);
+        this.isTeacherPausing.set(true);
+        const pauseMs = Math.max(2500, Math.min(7000, Math.round((this.audioEl?.duration || 3.5) * 1150)));
+        this.pauseTimer = setTimeout(scheduleNext, pauseMs);
+      } else {
+        this.pauseTimer = setTimeout(scheduleNext, 450);
+      }
+    });
+  }
+
+  private handleLoopStepDone(audioUrl: string): void {
+    this.completedRepeatsForAyah.update((n) => n + 1);
+    const target = this.repeatTarget();
+    const done = this.currentRepeat();
+    if (target !== 0 && done >= target) {
+      this.isPlayingAudio.set(false);
+      this.isTeacherPausing.set(false);
+      this.currentRepeat.set(0);
+      return;
+    }
+
+    const runNext = () => {
+      this.isTeacherPausing.set(false);
+      this.currentRepeat.update((n) => n + 1);
+      this.playSingleAudio(audioUrl, () => this.handleLoopStepDone(audioUrl));
+    };
+
+    if (this.teacherPauseEnabled()) {
+      this.isPlayingAudio.set(false);
+      this.isTeacherPausing.set(true);
+      const pauseMs = Math.max(2500, Math.min(7000, Math.round((this.audioEl?.duration || 3.5) * 1150)));
+      this.pauseTimer = setTimeout(runNext, pauseMs);
+    } else {
+      this.pauseTimer = setTimeout(runNext, 450);
+    }
+  }
+
+  playChainTogether(): void {
+    const chain = this.hifzMission()?.chainAyat || [];
+    if (chain.length === 0) return;
+    if (this.isChaining()) {
+      this.stopAudioPlayback();
+      return;
+    }
+    this.stopAudioPlayback();
+    this.isChaining.set(true);
+    this.playChainIndex(chain, 0);
+  }
+
+  private playChainIndex(chain: HifzAyahItem[], idx: number): void {
+    if (!this.isChaining() || idx >= chain.length) {
+      this.isChaining.set(false);
+      this.activeChainIndex.set(-1);
+      this.isPlayingAudio.set(false);
+      return;
+    }
+    this.activeChainIndex.set(idx);
+    this.selectedAyahNumber.set(chain[idx].number);
+    this.playSingleAudio(chain[idx].audioUrl, () => {
+      this.pauseTimer = setTimeout(() => this.playChainIndex(chain, idx + 1), 650);
+    });
+  }
+
+  playReviewAyah(item: HifzAyahItem): void {
+    this.stopAudioPlayback();
+    this.playSingleAudio(item.audioUrl, () => {
+      this.isPlayingAudio.set(false);
+    });
+  }
+
+  private playSingleAudio(url: string, onEnded: () => void): void {
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.audioEl.onended = null;
+      this.audioEl.onerror = null;
+    }
+    const audio = new Audio(url);
+    audio.playbackRate = this.playbackSpeed();
+    this.audioEl = audio;
+    this.isPlayingAudio.set(true);
+
+    audio.onended = () => {
+      onEnded();
+    };
+    audio.onerror = () => {
+      this.isPlayingAudio.set(false);
+      this.isTeacherPausing.set(false);
+      this.isChaining.set(false);
+      this.errorMessage.set('Could not load recitation audio right now. Check your internet connection.');
+    };
+    audio.play().catch(() => {
+      this.isPlayingAudio.set(false);
+      this.isChaining.set(false);
+    });
+  }
+
+  stopAudioPlayback(): void {
+    if (this.pauseTimer) {
+      clearTimeout(this.pauseTimer);
+      this.pauseTimer = null;
+    }
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.audioEl.onended = null;
+      this.audioEl.onerror = null;
+      this.audioEl = null;
+    }
+    this.isPlayingAudio.set(false);
+    this.isTeacherPausing.set(false);
+    this.isChaining.set(false);
+    this.activeChainIndex.set(-1);
+    this.currentRepeat.set(0);
+  }
+
+  // Local-only browser mic recording ("Record & Compare" — zero upload)
+  async toggleSelfRecording(): Promise<void> {
+    this.micError.set(null);
+    if (this.isRecordingSelf()) {
+      this.stopSelfRecording();
+      return;
+    }
+    this.stopAudioPlayback();
+    this.clearSelfRecordingUrl();
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.micError.set('Microphone recording is not supported in this browser.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      this.recordedChunks = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) this.recordedChunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(this.recordedChunks, { type: recorder.mimeType || 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        this.selfRecordingUrl.set(url);
+        this.isRecordingSelf.set(false);
+      };
+      this.mediaRecorder = recorder;
+      recorder.start();
+      this.isRecordingSelf.set(true);
+    } catch {
+      this.micError.set('Please allow microphone access to hear your own recitation back.');
+      this.isRecordingSelf.set(false);
+    }
+  }
+
+  private stopSelfRecording(): void {
+    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+      try {
+        this.mediaRecorder.stop();
+      } catch {
+        // Ignore
+      }
+    }
+    this.mediaRecorder = null;
+  }
+
+  private clearSelfRecordingUrl(): void {
+    const prev = this.selfRecordingUrl();
+    if (prev) {
+      URL.revokeObjectURL(prev);
+      this.selfRecordingUrl.set(null);
+    }
+  }
+
+  markCurrentAyahMemorized(): void {
+    const ayah = this.currentAyah();
+    const studentId = this.activeStudent().id;
+    if (!ayah || !studentId || this.isSavingHifz()) return;
+
+    this.stopAudioPlayback();
+    this.isSavingHifz.set(true);
+    this.errorMessage.set(null);
+
+    this.islamicService
+      .completeHifzAyat({
+        studentId,
+        surahNumber: ayah.surahNumber,
+        ayahNumber: ayah.number,
+        repetitions: Math.max(1, this.completedRepeatsForAyah() || this.repeatTarget() || 3),
+        isReview: Boolean(ayah.memorized),
+      })
+      .subscribe({
+        next: (res) => {
+          this.isSavingHifz.set(false);
+          this.dashboardService.loadStudents().subscribe();
+          this.loadOverview(studentId);
+
+          if (res.surahCompletedNow) {
+            this.celebrationService.celebrateBigWin({
+              title: `MashaAllah, ${this.activeStudent().name}!`,
+              subtitle: `You memorized all of ${ayah.surahName}! (+${res.starsAwarded} ⭐)`,
+              spokenPhrase: `MashaAllah ${this.activeStudent().name}! You memorized the entire Surah!`,
+            });
+          } else {
+            this.celebrationService.celebrateQuickWin(
+              `MashaAllah! Ayat ${ayah.number} saved (+${res.starsAwarded} ⭐). Review scheduled in ${res.nextReviewInDays} day(s)!`
+            );
+          }
+        },
+        error: (err) => {
+          this.isSavingHifz.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not save memorization progress.');
+        },
+      });
+  }
+
+  completeReviewAyah(item: HifzAyahItem): void {
+    const studentId = this.activeStudent().id;
+    if (!studentId || this.isSavingHifz()) return;
+    this.isSavingHifz.set(true);
+    this.islamicService
+      .completeHifzAyat({
+        studentId,
+        surahNumber: item.surahNumber,
+        ayahNumber: item.number,
+        repetitions: 1,
+        isReview: true,
+      })
+      .subscribe({
+        next: (res) => {
+          this.isSavingHifz.set(false);
+          this.dashboardService.loadStudents().subscribe();
+          this.loadOverview(studentId);
+          this.noticeMessage.set(
+            `✅ Reviewed ${item.surahName} Ayat ${item.number}! (+${res.starsAwarded} ⭐ • Next review in ${res.nextReviewInDays} days)`
+          );
+        },
+        error: () => this.isSavingHifz.set(false),
+      });
+  }
+
+  // =========================================================================
+  // Arabic Alphabet Studio (28 Letters + Forms + Harakat + Tracing + Quiz)
+  // =========================================================================
+
+  selectLetter(item: ArabicLetterItem): void {
+    this.selectedLetterId.set(item.id);
+    this.activeHarakat.set('base');
+    this.alphabetQuizMode.set(false);
+    this.speakArabic(item.arabicName, item.name);
+    setTimeout(() => this.resetTraceCanvas(), 30);
+  }
+
+  selectHarakat(kind: 'base' | 'fatha' | 'kasra' | 'damma'): void {
+    const l = this.selectedLetter();
+    if (!l) return;
+    this.activeHarakat.set(kind);
+    if (kind === 'base') {
+      this.speakArabic(l.arabicName, l.name);
+    } else {
+      this.speakArabic(l.harakat[kind].text, l.harakat[kind].sound);
+    }
+    setTimeout(() => this.resetTraceCanvas(), 30);
+  }
+
+  speakArabic(arabicText: string, fallbackEnglish = ''): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const voices = window.speechSynthesis.getVoices();
+      const arabicVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
+      const utter = new SpeechSynthesisUtterance(arabicVoice ? arabicText : fallbackEnglish || arabicText);
+      utter.lang = arabicVoice ? arabicVoice.lang : 'en-US';
+      if (arabicVoice) utter.voice = arabicVoice;
+      utter.rate = 0.8;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Ignore speech errors
+    }
+  }
+
+  resetTraceCanvas(): void {
+    const canvas = this.traceCanvasRef?.nativeElement;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle baseline & guide glyph for kids to trace over
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(16, canvas.height * 0.68);
+    ctx.lineTo(canvas.width - 16, canvas.height * 0.68);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const glyph = this.activeTraceDisplay();
+    if (glyph) {
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
+      ctx.font = '700 116px "Noto Naskh Arabic", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(glyph, canvas.width / 2, canvas.height * 0.52);
+    }
+    this.hasTracedStroke.set(false);
+  }
+
+  onTracePointerDown(ev: PointerEvent): void {
+    const canvas = this.traceCanvasRef?.nativeElement;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    canvas.setPointerCapture(ev.pointerId);
+    const rect = canvas.getBoundingClientRect();
+    const x = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+    this.isDrawing = true;
+    this.hasTracedStroke.set(true);
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+  }
+
+  onTracePointerMove(ev: PointerEvent): void {
+    if (!this.isDrawing) return;
+    const canvas = this.traceCanvasRef?.nativeElement;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+
+  onTracePointerUp(): void {
+    this.isDrawing = false;
+  }
+
+  saveLetterPractice(mastered = true): void {
+    const l = this.selectedLetter();
+    const studentId = this.activeStudent().id;
+    if (!l || !studentId || this.isSavingLetter()) return;
+
+    this.isSavingLetter.set(true);
+    this.islamicService
+      .recordAlphabetPractice({ studentId, letterId: l.id, mastered })
+      .subscribe({
+        next: (res) => {
+          this.isSavingLetter.set(false);
+          this.dashboardService.loadStudents().subscribe();
+          this.overview.update((curr) => {
+            if (!curr) return curr;
+            const updatedAlphabet = curr.alphabet.map((item) =>
+              item.id === l.id
+                ? { ...item, mastered: res.mastered, practiceCount: item.practiceCount + 1 }
+                : item
+            );
+            return {
+              ...curr,
+              alphabet: updatedAlphabet,
+              stats: {
+                ...curr.stats,
+                lettersMastered: updatedAlphabet.filter((x) => x.mastered).length,
+              },
+            };
+          });
+          this.celebrationService.celebrateQuickWin(
+            `Awesome tracing, ${this.activeStudent().name}! You practiced "${l.name}" (+${res.starsAwarded} ⭐)!`
+          );
+          this.resetTraceCanvas();
+        },
+        error: () => this.isSavingLetter.set(false),
+      });
+  }
+
+  startAlphabetQuiz(): void {
+    this.alphabetQuizMode.set(true);
+    this.quizStreak.set(0);
+    this.nextAlphabetQuizRound();
+  }
+
+  nextAlphabetQuizRound(): void {
+    const list = this.overview()?.alphabet || [];
+    if (list.length < 4) return;
+    const unmastered = list.filter((l) => !l.mastered);
+    const pool = unmastered.length > 0 ? unmastered : list;
+    const target = pool[Math.floor(Math.random() * pool.length)];
+
+    const distractors = list
+      .filter((l) => l.id !== target.id)
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 3);
+    const choices = [target, ...distractors].sort(() => Math.random() - 0.5);
+
+    this.quizRound.set({ target, choices, answeredId: null, correct: null });
+    this.speakArabic(target.arabicName, target.name);
+  }
+
+  answerAlphabetQuiz(choice: ArabicLetterItem): void {
+    const round = this.quizRound();
+    if (!round || round.answeredId) return;
+    const isCorrect = choice.id === round.target.id;
+    this.quizRound.set({ ...round, answeredId: choice.id, correct: isCorrect });
+
+    if (isCorrect) {
+      this.quizStreak.update((n) => n + 1);
+      const studentId = this.activeStudent().id;
+      if (studentId) {
+        this.islamicService
+          .recordAlphabetPractice({ studentId, letterId: round.target.id, mastered: true })
+          .subscribe({
+            next: () => {
+              this.dashboardService.loadStudents().subscribe();
+              this.overview.update((curr) => {
+                if (!curr) return curr;
+                const updated = curr.alphabet.map((x) =>
+                  x.id === round.target.id ? { ...x, mastered: true } : x
+                );
+                return {
+                  ...curr,
+                  alphabet: updated,
+                  stats: {
+                    ...curr.stats,
+                    lettersMastered: updated.filter((x) => x.mastered).length,
+                  },
+                };
+              });
+            },
+          });
+      }
+    } else {
+      this.quizStreak.set(0);
+    }
+  }
+
+  // =========================================================================
+  // K–6 Islamic Studies Lessons
+  // =========================================================================
+
+  openLesson(lesson: IslamicLesson): void {
+    this.activeLesson.set(lesson);
+    this.lessonSlideIndex.set(0);
+    this.inLessonQuiz.set(false);
+    this.lessonQuestionIndex.set(0);
+    this.lessonSelectedChoice.set(null);
+    this.lessonCorrectCount.set(0);
+    this.showLessonHint.set(false);
+  }
+
+  closeLesson(): void {
+    this.activeLesson.set(null);
+  }
+
+  nextLessonSlide(): void {
+    const lesson = this.activeLesson();
+    if (!lesson) return;
+    if (this.lessonSlideIndex() + 1 < lesson.slides.length) {
+      this.lessonSlideIndex.update((i) => i + 1);
+    } else {
+      this.inLessonQuiz.set(true);
+    }
+  }
+
+  prevLessonSlide(): void {
+    if (this.lessonSlideIndex() > 0) {
+      this.lessonSlideIndex.update((i) => i - 1);
+    }
+  }
+
+  chooseLessonAnswer(choice: string): void {
+    if (this.lessonSelectedChoice()) return;
+    const lesson = this.activeLesson();
+    if (!lesson) return;
+    const q = lesson.questions[this.lessonQuestionIndex()];
+    this.lessonSelectedChoice.set(choice);
+    if (choice === q.correctChoice) {
+      this.lessonCorrectCount.update((c) => c + 1);
+    }
+  }
+
+  nextLessonQuestion(): void {
+    const lesson = this.activeLesson();
+    if (!lesson) return;
+    if (this.lessonQuestionIndex() + 1 < lesson.questions.length) {
+      this.lessonQuestionIndex.update((i) => i + 1);
+      this.lessonSelectedChoice.set(null);
+      this.showLessonHint.set(false);
+      return;
+    }
+
+    const studentId = this.activeStudent().id;
+    const score = Math.round((this.lessonCorrectCount() / lesson.questions.length) * 100);
+    this.isSavingLesson.set(true);
+    this.islamicService.completeLesson({ studentId, slug: lesson.slug, score }).subscribe({
+      next: (res) => {
+        this.isSavingLesson.set(false);
+        this.dashboardService.loadStudents().subscribe();
+        this.overview.update((curr) => {
+          if (!curr) return curr;
+          const updated = curr.lessons.map((l) =>
+            l.slug === lesson.slug ? { ...l, completed: true } : l
+          );
+          return {
+            ...curr,
+            lessons: updated,
+            stats: {
+              ...curr.stats,
+              lessonsCompleted: updated.filter((l) => l.completed).length,
+            },
+          };
+        });
+        this.activeLesson.set(null);
+        this.celebrationService.celebrateBigWin({
+          title: `MashaAllah, ${this.activeStudent().name}!`,
+          subtitle: `You finished "${lesson.title}" (+${res.starsAwarded} ⭐)!`,
+          spokenPhrase: `MashaAllah ${this.activeStudent().name}! Great job finishing your Islamic Studies lesson!`,
+        });
+      },
+      error: () => {
+        this.isSavingLesson.set(false);
+        this.activeLesson.set(null);
+      },
+    });
+  }
+
+  // =========================================================================
+  // Daily Duas
+  // =========================================================================
+
+  toggleDua(dua: DailyDuaItem): void {
+    const studentId = this.activeStudent().id;
+    if (!studentId || this.busyDuaId()) return;
+    this.busyDuaId.set(dua.id);
+    const nextState = !dua.memorized;
+
+    this.islamicService
+      .toggleDuaMemorized({ studentId, duaId: dua.id, memorized: nextState })
+      .subscribe({
+        next: (res) => {
+          this.busyDuaId.set(null);
+          if (res.starsAwarded > 0) {
+            this.dashboardService.loadStudents().subscribe();
+            this.celebrationService.celebrateQuickWin(
+              `MashaAllah! You memorized "${dua.title}" (+${res.starsAwarded} ⭐)!`
+            );
+          }
+          this.overview.update((curr) => {
+            if (!curr) return curr;
+            const updated = curr.duas.map((d) =>
+              d.id === dua.id ? { ...d, memorized: res.memorized } : d
+            );
+            return {
+              ...curr,
+              duas: updated,
+              stats: {
+                ...curr.stats,
+                duasMemorized: updated.filter((d) => d.memorized).length,
+              },
+            };
+          });
+        },
+        error: () => this.busyDuaId.set(null),
+      });
+  }
+}

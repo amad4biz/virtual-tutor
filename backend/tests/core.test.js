@@ -31,6 +31,14 @@ import {
   renderVerifyEmail,
 } from '../services/emailTemplates.js';
 import { inferErrorSource, redactSensitiveText } from '../services/errorLogger.js';
+import { ARABIC_ALPHABET } from '../data/arabicAlphabet.js';
+import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
+import {
+  QURAN_HIFZ_SURAHS,
+  buildAyahAudioUrl,
+  buildDailyHifzMission,
+  computeNextReviewIntervalDays,
+} from '../data/quranHifzSurahs.js';
 import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
 import {
@@ -496,4 +504,65 @@ test('branded transactional email templates render HTML5 shell, escape XSS, and 
     assert.equal(tpl.html.includes('<script>'), false);
     assert.ok(tpl.text.length > 20);
   }
+});
+
+test('Islamic Studies curriculum: 28 Arabic letters, 10 Hifz surahs, daily 1-2 ayat mission, and spaced review', () => {
+  assert.equal(ARABIC_ALPHABET.length, 28);
+  const nonConnectors = ARABIC_ALPHABET.filter((l) => l.nonConnector);
+  assert.equal(nonConnectors.length, 6);
+  for (const letter of ARABIC_ALPHABET) {
+    assert.ok(letter.forms.isolated && letter.forms.initial && letter.forms.medial && letter.forms.final);
+    assert.ok(letter.harakat.fatha.text && letter.harakat.kasra.text && letter.harakat.damma.text);
+  }
+
+  assert.equal(QURAN_HIFZ_SURAHS.length, 10);
+  assert.ok(ISLAMIC_LESSONS.length >= 6);
+  assert.ok(DAILY_DUAS.length >= 8);
+  assert.equal(
+    buildAyahAudioUrl(112, 1, 'husary_muallim'),
+    'https://everyayah.com/data/Husary_Muallim_128kbps/112001.mp3'
+  );
+
+  // Spaced review schedule grows progressively
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map((c) => computeNextReviewIntervalDays(c)),
+    [1, 3, 7, 14, 30]
+  );
+
+  // Daily 2-ayat mission chains previous memorized ayat and flags due reviews
+  const now = Date.parse('2026-12-13T16:00:00Z');
+  const yesterday = new Date(now - 24 * 3600 * 1000).toISOString();
+  const mission = buildDailyHifzMission({
+    activeSurahNumber: 112, // Al-Ikhlas (4 ayat)
+    dailyAyatGoal: 2,
+    reciterId: 'husary_muallim',
+    progressRows: [
+      {
+        surah_number: 112,
+        ayah_number: 1,
+        memorized: 1,
+        repetitions: 5,
+        review_count: 0,
+        memorized_at: yesterday,
+        next_review_at: yesterday,
+      },
+    ],
+    nowMs: now,
+  });
+
+  assert.equal(mission.dailyAyatGoal, 2);
+  assert.deepEqual(
+    mission.todaysNewAyat.map((a) => a.number),
+    [2, 3]
+  );
+  assert.deepEqual(
+    mission.chainAyat.map((a) => a.number),
+    [1, 2, 3]
+  );
+  assert.equal(mission.dueReviews.length, 1);
+  assert.equal(mission.dueReviews[0].number, 1);
+
+  // islamic_studies defaults OFF in platformConfig so families don't see it until Admin enables it
+  const defaults = getDefaultPlatformConfig();
+  assert.equal(defaults.modules.islamic_studies.enabled, false);
 });

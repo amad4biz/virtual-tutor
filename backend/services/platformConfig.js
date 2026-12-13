@@ -45,6 +45,16 @@ export const MODULE_DEFINITIONS = [
     defaultAccess: 'paid',
   },
   {
+    key: 'islamic_studies',
+    label: 'Islamic Studies & Daily Hifz',
+    category: 'module',
+    route: '/islam',
+    icon: '🌙',
+    description: '28-letter Arabic Alphabet studio with tracing, daily 1–2 ayat Quran memorization with repetition & Muallim audio, K–6 Islamic lessons, and Daily Duas.',
+    defaultEnabled: false,
+    defaultAccess: 'free',
+  },
+  {
     key: 'rewards',
     label: 'Star Shop, Badges & Prizes',
     category: 'module',

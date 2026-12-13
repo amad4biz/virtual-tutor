@@ -91,6 +91,18 @@ export const routes: Routes = [
     title: 'Money Smarts — Tutor Balal',
   },
   {
+    path: 'islam',
+    loadComponent: () =>
+      import('./features/islamic-hub/islamic-hub.component').then((m) => m.IslamicHubComponent),
+    canActivate: [
+      authGuard,
+      subscriptionGuard,
+      requireChildGuard,
+      featureRouteGuard('islamic_studies'),
+    ],
+    title: 'Islamic Studies & Daily Hifz — Tutor Balal',
+  },
+  {
     path: 'rewards',
     loadComponent: () =>
       import('./features/rewards-hub/rewards-hub.component').then((m) => m.RewardsHubComponent),

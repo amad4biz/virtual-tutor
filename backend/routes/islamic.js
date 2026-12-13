@@ -1,0 +1,504 @@
+import express from 'express';
+import pool from '../config/mysql.js';
+import { ARABIC_ALPHABET, ARABIC_LETTER_MAP } from '../data/arabicAlphabet.js';
+import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
+import {
+  HIFZ_RECITERS,
+  HIFZ_SURAH_MAP,
+  QURAN_HIFZ_SURAHS,
+  buildAyahAudioUrl,
+  buildDailyHifzMission,
+  computeNextReviewIntervalDays,
+} from '../data/quranHifzSurahs.js';
+import { resolveOwnedStudent } from '../middleware/auth.js';
+import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
+
+const router = express.Router();
+
+let islamicTablesEnsured = false;
+
+export async function ensureIslamicTables() {
+  if (islamicTablesEnsured) return;
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS student_islamic_settings (
+      student_id INT UNSIGNED NOT NULL,
+      daily_ayat_goal TINYINT UNSIGNED NOT NULL DEFAULT 1,
+      reciter_id VARCHAR(40) NOT NULL DEFAULT 'husary_muallim',
+      active_surah_number SMALLINT UNSIGNED NOT NULL DEFAULT 108,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (student_id),
+      CONSTRAINT fk_islamic_settings_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS islamic_progress (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      student_id INT UNSIGNED NOT NULL,
+      item_type ENUM('letter', 'lesson', 'dua') NOT NULL,
+      item_key VARCHAR(80) NOT NULL,
+      mastered BOOLEAN NOT NULL DEFAULT FALSE,
+      practice_count INT UNSIGNED NOT NULL DEFAULT 1,
+      best_score INT UNSIGNED NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_islamic_student_item (student_id, item_type, item_key),
+      KEY idx_islamic_student_type (student_id, item_type),
+      CONSTRAINT fk_islamic_progress_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS quran_hifz_progress (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      student_id INT UNSIGNED NOT NULL,
+      surah_number SMALLINT UNSIGNED NOT NULL,
+      ayah_number SMALLINT UNSIGNED NOT NULL,
+      memorized BOOLEAN NOT NULL DEFAULT FALSE,
+      repetitions INT UNSIGNED NOT NULL DEFAULT 0,
+      review_count INT UNSIGNED NOT NULL DEFAULT 0,
+      memorized_at TIMESTAMP NULL,
+      last_reviewed_at TIMESTAMP NULL,
+      next_review_at TIMESTAMP NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_hifz_student_ayah (student_id, surah_number, ayah_number),
+      KEY idx_hifz_student_review (student_id, memorized, next_review_at),
+      CONSTRAINT fk_hifz_progress_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  islamicTablesEnsured = true;
+}
+
+async function getStudentIslamicSettings(studentId) {
+  await ensureIslamicTables();
+  const [[row]] = await pool.query(
+    'SELECT daily_ayat_goal, reciter_id, active_surah_number FROM student_islamic_settings WHERE student_id = ? LIMIT 1',
+    [studentId]
+  );
+  if (row) {
+    return {
+      dailyAyatGoal: Number(row.daily_ayat_goal) === 2 ? 2 : 1,
+      reciterId: HIFZ_RECITERS.some((r) => r.id === row.reciter_id) ? row.reciter_id : 'husary_muallim',
+      activeSurahNumber: HIFZ_SURAH_MAP.has(Number(row.active_surah_number))
+        ? Number(row.active_surah_number)
+        : 108,
+    };
+  }
+  return {
+    dailyAyatGoal: 1,
+    reciterId: 'husary_muallim',
+    activeSurahNumber: 108,
+  };
+}
+
+/**
+ * GET /api/islamic/overview?studentId=...
+ * Returns the student's Arabic Alphabet mastery, Daily 1–2 Ayat Hifz mission + surah ladder,
+ * grade-relevant K–6 Islamic lessons, and Daily Duas progress.
+ */
+router.get('/overview', async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.query.studentId, req.parent.id);
+    const [settings, [progressRows], [hifzRows]] = await Promise.all([
+      getStudentIslamicSettings(student.id),
+      pool.query(
+        'SELECT item_type, item_key, mastered, practice_count, best_score FROM islamic_progress WHERE student_id = ?',
+        [student.id]
+      ),
+      pool.query(
+        `SELECT surah_number, ayah_number, memorized, repetitions, review_count,
+                memorized_at, last_reviewed_at, next_review_at
+         FROM quran_hifz_progress
+         WHERE student_id = ?`,
+        [student.id]
+      ),
+    ]);
+
+    const letterProgress = new Map();
+    const completedLessons = new Set();
+    const memorizedDuas = new Set();
+
+    for (const row of progressRows) {
+      if (row.item_type === 'letter') {
+        letterProgress.set(row.item_key, {
+          mastered: Boolean(row.mastered),
+          practiceCount: Number(row.practice_count || 0),
+        });
+      } else if (row.item_type === 'lesson' && row.mastered) {
+        completedLessons.add(row.item_key);
+      } else if (row.item_type === 'dua' && row.mastered) {
+        memorizedDuas.add(row.item_key);
+      }
+    }
+
+    const alphabet = ARABIC_ALPHABET.map((item) => {
+      const p = letterProgress.get(item.id);
+      return {
+        ...item,
+        mastered: Boolean(p?.mastered),
+        practiceCount: Number(p?.practiceCount || 0),
+      };
+    });
+
+    const hifzMission = buildDailyHifzMission({
+      activeSurahNumber: settings.activeSurahNumber,
+      dailyAyatGoal: settings.dailyAyatGoal,
+      reciterId: settings.reciterId,
+      progressRows: hifzRows,
+    });
+
+    const surahProgressSummary = QURAN_HIFZ_SURAHS.map((s) => {
+      const memCount = hifzRows.filter(
+        (r) => Number(r.surah_number) === s.surahNumber && Boolean(r.memorized)
+      ).length;
+      return {
+        surahNumber: s.surahNumber,
+        order: s.order,
+        slug: s.slug,
+        name: s.name,
+        arabicName: s.arabicName,
+        meaning: s.meaning,
+        levelLabel: s.levelLabel,
+        emoji: s.emoji,
+        totalAyat: s.ayat.length,
+        memorizedCount: memCount,
+        completed: memCount >= s.ayat.length,
+      };
+    });
+
+    const lessons = ISLAMIC_LESSONS.map((lesson) => ({
+      ...lesson,
+      completed: completedLessons.has(lesson.slug),
+      recommendedForGrade:
+        student.grade_level >= lesson.minGrade && student.grade_level <= lesson.maxGrade,
+    }));
+
+    const duas = DAILY_DUAS.map((dua) => ({
+      ...dua,
+      memorized: memorizedDuas.has(dua.id),
+    }));
+
+    return res.json({
+      student: {
+        id: student.id,
+        name: student.name,
+        gradeLevel: student.grade_level,
+      },
+      settings,
+      reciters: HIFZ_RECITERS,
+      stats: {
+        lettersMastered: alphabet.filter((l) => l.mastered).length,
+        totalLetters: alphabet.length,
+        ayatMemorized: hifzRows.filter((r) => Boolean(r.memorized)).length,
+        surahsCompleted: surahProgressSummary.filter((s) => s.completed).length,
+        lessonsCompleted: completedLessons.size,
+        duasMemorized: memorizedDuas.size,
+      },
+      alphabet,
+      hifz: {
+        mission: hifzMission,
+        surahs: surahProgressSummary,
+      },
+      lessons,
+      duas,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PUT /api/islamic/settings
+ * Updates the student's daily ayat goal (1 or 2/day), reciter, or active Surah.
+ */
+router.put('/settings', async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const current = await getStudentIslamicSettings(student.id);
+
+    const dailyAyatGoal =
+      req.body?.dailyAyatGoal !== undefined
+        ? Number(req.body.dailyAyatGoal) === 2
+          ? 2
+          : 1
+        : current.dailyAyatGoal;
+
+    const reciterId =
+      req.body?.reciterId && HIFZ_RECITERS.some((r) => r.id === req.body.reciterId)
+        ? req.body.reciterId
+        : current.reciterId;
+
+    const activeSurahNumber =
+      req.body?.activeSurahNumber !== undefined &&
+      HIFZ_SURAH_MAP.has(Number(req.body.activeSurahNumber))
+        ? Number(req.body.activeSurahNumber)
+        : current.activeSurahNumber;
+
+    await pool.query(
+      `INSERT INTO student_islamic_settings (student_id, daily_ayat_goal, reciter_id, active_surah_number)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         daily_ayat_goal = VALUES(daily_ayat_goal),
+         reciter_id = VALUES(reciter_id),
+         active_surah_number = VALUES(active_surah_number)`,
+      [student.id, dailyAyatGoal, reciterId, activeSurahNumber]
+    );
+
+    const [hifzRows] = await pool.query(
+      `SELECT surah_number, ayah_number, memorized, repetitions, review_count,
+              memorized_at, last_reviewed_at, next_review_at
+       FROM quran_hifz_progress
+       WHERE student_id = ?`,
+      [student.id]
+    );
+
+    const mission = buildDailyHifzMission({
+      activeSurahNumber,
+      dailyAyatGoal,
+      reciterId,
+      progressRows: hifzRows,
+    });
+
+    return res.json({
+      settings: { dailyAyatGoal, reciterId, activeSurahNumber },
+      mission,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/islamic/alphabet/practice
+ * Records letter tracing or quiz mastery and awards stars.
+ */
+router.post('/alphabet/practice', async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const letterId = String(req.body?.letterId || '').trim().toLowerCase();
+    const mastered = Boolean(req.body?.mastered);
+
+    if (!ARABIC_LETTER_MAP.has(letterId)) {
+      return res.status(400).json({ error: 'Unknown Arabic letter ID.' });
+    }
+
+    const [[existing]] = await pool.query(
+      `SELECT mastered FROM islamic_progress
+       WHERE student_id = ? AND item_type = 'letter' AND item_key = ? LIMIT 1`,
+      [student.id, letterId]
+    );
+    const wasMastered = Boolean(existing?.mastered);
+
+    await pool.query(
+      `INSERT INTO islamic_progress (student_id, item_type, item_key, mastered, practice_count)
+       VALUES (?, 'letter', ?, ?, 1)
+       ON DUPLICATE KEY UPDATE
+         mastered = GREATEST(mastered, VALUES(mastered)),
+         practice_count = practice_count + 1`,
+      [student.id, letterId, mastered ? 1 : 0]
+    );
+
+    const starsAwarded = !wasMastered && mastered ? 10 : 3;
+    const reward = await awardStarsAndCheckBadges(student.id, starsAwarded);
+
+    return res.json({
+      letterId,
+      mastered: wasMastered || mastered,
+      starsAwarded,
+      reward,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/islamic/hifz/ayat-complete
+ * Records an ayat memorized (or spaced review completed), schedules next Muraja'ah date,
+ * and awards stars (plus a Surah-completion bonus!).
+ */
+router.post('/hifz/ayat-complete', async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const surahNumber = Number(req.body?.surahNumber);
+    const ayahNumber = Number(req.body?.ayahNumber);
+    const repetitions = Math.max(1, Math.min(50, Math.round(Number(req.body?.repetitions || 3))));
+    const isReview = Boolean(req.body?.isReview);
+
+    const surah = HIFZ_SURAH_MAP.get(surahNumber);
+    if (!surah || !surah.ayat.some((a) => a.number === ayahNumber)) {
+      return res.status(400).json({ error: 'Invalid Surah or Ayat number.' });
+    }
+
+    const [[existing]] = await pool.query(
+      `SELECT memorized, review_count FROM quran_hifz_progress
+       WHERE student_id = ? AND surah_number = ? AND ayah_number = ? LIMIT 1`,
+      [student.id, surahNumber, ayahNumber]
+    );
+
+    const wasMemorized = Boolean(existing?.memorized);
+    const nextReviewCount = wasMemorized || isReview ? Number(existing?.review_count || 0) + 1 : 0;
+    const intervalDays = computeNextReviewIntervalDays(nextReviewCount);
+    const nextReviewAt = new Date(Date.now() + intervalDays * 24 * 3600 * 1000);
+
+    await pool.query(
+      `INSERT INTO quran_hifz_progress (
+         student_id, surah_number, ayah_number, memorized, repetitions, review_count,
+         memorized_at, last_reviewed_at, next_review_at
+       ) VALUES (?, ?, ?, TRUE, ?, ?, NOW(), NOW(), ?)
+       ON DUPLICATE KEY UPDATE
+         memorized = TRUE,
+         repetitions = repetitions + VALUES(repetitions),
+         review_count = VALUES(review_count),
+         memorized_at = COALESCE(memorized_at, NOW()),
+         last_reviewed_at = NOW(),
+         next_review_at = VALUES(next_review_at)`,
+      [student.id, surahNumber, ayahNumber, repetitions, nextReviewCount, nextReviewAt]
+    );
+
+    // Check if this completed the entire Surah for the first time
+    const [surahRows] = await pool.query(
+      `SELECT COUNT(*) AS cnt FROM quran_hifz_progress
+       WHERE student_id = ? AND surah_number = ? AND memorized = TRUE`,
+      [student.id, surahNumber]
+    );
+    const surahCompletedNow = !wasMemorized && Number(surahRows[0]?.cnt || 0) >= surah.ayat.length;
+
+    const starsAwarded = surahCompletedNow ? 40 : !wasMemorized ? 15 : 8;
+    const reward = await awardStarsAndCheckBadges(student.id, starsAwarded);
+
+    const [settings, [allHifzRows]] = await Promise.all([
+      getStudentIslamicSettings(student.id),
+      pool.query(
+        `SELECT surah_number, ayah_number, memorized, repetitions, review_count,
+                memorized_at, last_reviewed_at, next_review_at
+         FROM quran_hifz_progress
+         WHERE student_id = ?`,
+        [student.id]
+      ),
+    ]);
+
+    const mission = buildDailyHifzMission({
+      activeSurahNumber: settings.activeSurahNumber,
+      dailyAyatGoal: settings.dailyAyatGoal,
+      reciterId: settings.reciterId,
+      progressRows: allHifzRows,
+    });
+
+    return res.json({
+      surahNumber,
+      ayahNumber,
+      surahCompletedNow,
+      nextReviewInDays: intervalDays,
+      starsAwarded,
+      reward,
+      mission,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/islamic/lessons/complete
+ * Marks a K–6 Islamic Studies lesson completed and awards stars.
+ */
+router.post('/lessons/complete', async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const slug = String(req.body?.slug || '').trim();
+    const score = Math.max(0, Math.min(100, Math.round(Number(req.body?.score ?? 100))));
+
+    const lesson = ISLAMIC_LESSONS.find((l) => l.slug === slug);
+    if (!lesson) {
+      return res.status(404).json({ error: 'Islamic Studies lesson not found.' });
+    }
+
+    const [[existing]] = await pool.query(
+      `SELECT mastered FROM islamic_progress
+       WHERE student_id = ? AND item_type = 'lesson' AND item_key = ? LIMIT 1`,
+      [student.id, slug]
+    );
+    const wasDone = Boolean(existing?.mastered);
+
+    await pool.query(
+      `INSERT INTO islamic_progress (student_id, item_type, item_key, mastered, practice_count, best_score)
+       VALUES (?, 'lesson', ?, TRUE, 1, ?)
+       ON DUPLICATE KEY UPDATE
+         mastered = TRUE,
+         practice_count = practice_count + 1,
+         best_score = GREATEST(COALESCE(best_score, 0), VALUES(best_score))`,
+      [student.id, slug, score]
+    );
+
+    const starsAwarded = wasDone ? 5 : 20;
+    const reward = await awardStarsAndCheckBadges(student.id, starsAwarded);
+
+    return res.json({
+      slug,
+      completed: true,
+      starsAwarded,
+      reward,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/islamic/duas/toggle
+ * Toggles a Daily Dua memorized status and awards stars on first memorization.
+ */
+router.post('/duas/toggle', async (req, res, next) => {
+  try {
+    await ensureIslamicTables();
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const duaId = String(req.body?.duaId || '').trim();
+    const memorized = Boolean(req.body?.memorized);
+
+    const dua = DAILY_DUAS.find((d) => d.id === duaId);
+    if (!dua) {
+      return res.status(404).json({ error: 'Daily Dua not found.' });
+    }
+
+    const [[existing]] = await pool.query(
+      `SELECT mastered FROM islamic_progress
+       WHERE student_id = ? AND item_type = 'dua' AND item_key = ? LIMIT 1`,
+      [student.id, duaId]
+    );
+    const hadRecord = Boolean(existing);
+
+    await pool.query(
+      `INSERT INTO islamic_progress (student_id, item_type, item_key, mastered, practice_count)
+       VALUES (?, 'dua', ?, ?, 1)
+       ON DUPLICATE KEY UPDATE
+         mastered = VALUES(mastered),
+         practice_count = practice_count + 1`,
+      [student.id, duaId, memorized ? 1 : 0]
+    );
+
+    const starsAwarded = !hadRecord && memorized ? 10 : 0;
+    const reward = starsAwarded > 0 ? await awardStarsAndCheckBadges(student.id, starsAwarded) : null;
+
+    return res.json({
+      duaId,
+      memorized,
+      starsAwarded,
+      reward,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+export default router;

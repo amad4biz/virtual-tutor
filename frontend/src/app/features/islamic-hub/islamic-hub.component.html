@@ -1,0 +1,809 @@
+<section class="islam-shell">
+  <!-- Hero Header & Progress Bar -->
+  <header class="card islam-hero">
+    <div class="hero-copy">
+      <span class="badge badge-teal">🌙 Islamic Studies &amp; Daily Hifz</span>
+      <h1>Assalamu Alaikum, {{ activeStudent().name }}!</h1>
+      <p class="muted">
+        Memorize 1–2 ayat a day with authentic recitation, practice the 28 Arabic letters, explore K–6 Islamic lessons, and learn everyday Duas.
+      </p>
+    </div>
+
+    @if (overview(); as data) {
+      <div class="hero-stats">
+        <div class="stat-chip">
+          <strong>{{ data.stats.ayatMemorized }}</strong>
+          <span>Ayat Memorized</span>
+        </div>
+        <div class="stat-chip">
+          <strong>{{ data.stats.lettersMastered }}/{{ data.stats.totalLetters }}</strong>
+          <span>Arabic Letters</span>
+        </div>
+        <div class="stat-chip">
+          <strong>{{ data.stats.lessonsCompleted }}</strong>
+          <span>Lessons Done</span>
+        </div>
+        <div class="stat-chip">
+          <strong>{{ data.stats.duasMemorized }}</strong>
+          <span>Duas Learned</span>
+        </div>
+      </div>
+    }
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+  }
+  @if (noticeMessage()) {
+    <div class="alert alert-success" role="status">{{ noticeMessage() }}</div>
+  }
+
+  <!-- 4-Tab Studio Switcher -->
+  <nav class="islam-tabs" role="tablist" aria-label="Islamic Studies Sections">
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'hifz'"
+      (click)="setTab('hifz')"
+    >
+      📖 Daily Hifz (1–2 Ayat)
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'alphabet'"
+      (click)="setTab('alphabet')"
+    >
+      🔤 Arabic Alphabet (28)
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'lessons'"
+      (click)="setTab('lessons')"
+    >
+      🕌 Learn Islam (K–6)
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab-btn"
+      [class.active]="activeTab() === 'duas'"
+      (click)="setTab('duas')"
+    >
+      🤲 Daily Duas
+    </button>
+  </nav>
+
+  @if (isLoading()) {
+    <div class="card loading-card">
+      <p class="muted">🌙 Loading your Islamic Studies Studio...</p>
+    </div>
+  } @else {
+    @if (overview(); as data) {
+    <!-- =================================================================== -->
+    <!-- TAB 1: DAILY 1–2 AYAT HIFZ MEMORIZATION STUDIO                      -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'hifz' && hifzMission(); as mission) {
+      <div class="hifz-layout">
+        <!-- Daily Goal + Reciter Controls -->
+        <article class="card hifz-controls-bar">
+          <div class="control-group">
+            <span class="control-label">🎯 Daily Goal</span>
+            <div class="pill-toggle">
+              <button
+                type="button"
+                class="pill-btn"
+                [class.active]="mission.dailyAyatGoal === 1"
+                (click)="setDailyGoal(1)"
+              >
+                1 Ayat / Day
+              </button>
+              <button
+                type="button"
+                class="pill-btn"
+                [class.active]="mission.dailyAyatGoal === 2"
+                (click)="setDailyGoal(2)"
+              >
+                2 Ayat / Day
+              </button>
+            </div>
+            <span class="badge" [class.badge-green]="mission.dailyGoalReached" [class.badge-gold]="!mission.dailyGoalReached">
+              Today: {{ mission.memorizedTodayCount }} / {{ mission.dailyAyatGoal }}
+              {{ mission.dailyGoalReached ? '✅ Goal Met!' : 'in progress' }}
+            </span>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="reciterSelect">🎙️ Qari Reciter</label>
+            <select
+              id="reciterSelect"
+              class="input-control reciter-select"
+              [ngModel]="data.settings.reciterId"
+              (ngModelChange)="setReciter($event)"
+            >
+              @for (rec of data.reciters; track rec.id) {
+                <option [value]="rec.id">{{ rec.shortName }}</option>
+              }
+            </select>
+          </div>
+        </article>
+
+        <!-- Today's Focus Ayat Memorizer Card -->
+        @if (currentAyah(); as ayah) {
+          <article class="card ayah-studio-card">
+            <div class="ayah-studio-head">
+              <div>
+                <span class="badge badge-blue">
+                  {{ mission.activeSurah.emoji }} {{ mission.activeSurah.name }}
+                </span>
+                <span class="badge badge-gold">
+                  Ayat {{ ayah.number }} of {{ mission.activeSurah.totalAyat }}
+                </span>
+                @if (ayah.memorized) {
+                  <span class="badge badge-green">⭐ Memorized</span>
+                }
+              </div>
+              <div class="arabic-surah-title" dir="rtl">{{ mission.activeSurah.arabicName }}</div>
+            </div>
+
+            <!-- Ayat Pills for Active Surah -->
+            <div class="ayah-pills" aria-label="Select Ayat in Surah">
+              @for (item of mission.activeSurah.ayat; track item.number) {
+                <button
+                  type="button"
+                  class="ayah-pill"
+                  [class.active]="item.number === ayah.number"
+                  [class.memorized]="item.memorized"
+                  (click)="selectAyah(item.number)"
+                >
+                  {{ item.memorized ? '⭐' : '' }} Ayat {{ item.number }}
+                </button>
+              }
+            </div>
+
+            <!-- 3-Stage Active Recall Selector -->
+            <div class="recall-bar">
+              <div class="pill-toggle">
+                <button
+                  type="button"
+                  class="pill-btn"
+                  [class.active]="recallStage() === 'read'"
+                  (click)="setRecallStage('read')"
+                >
+                  👁️ 1. Read Along
+                </button>
+                <button
+                  type="button"
+                  class="pill-btn"
+                  [class.active]="recallStage() === 'peek'"
+                  (click)="setRecallStage('peek')"
+                >
+                  🌫️ 2. Peek Words
+                </button>
+                <button
+                  type="button"
+                  class="pill-btn"
+                  [class.active]="recallStage() === 'heart'"
+                  (click)="setRecallStage('heart')"
+                >
+                  ❤️ 3. From Heart
+                </button>
+              </div>
+              <label class="translit-check">
+                <input
+                  type="checkbox"
+                  [checked]="showTransliteration()"
+                  (change)="showTransliteration.set($any($event.target).checked)"
+                />
+                <span>Show Transliteration</span>
+              </label>
+            </div>
+
+            <!-- Main Arabic Display Stage -->
+            <div class="ayah-stage">
+              @if (recallStage() === 'read') {
+                <p class="arabic-verse" dir="rtl">{{ ayah.arabic }}</p>
+              } @else if (recallStage() === 'peek') {
+                <p class="muted peek-hint">Tap any blurred word to peek if you need a clue!</p>
+                <div class="peek-words" dir="rtl">
+                  @for (word of currentAyahWords(); track $index) {
+                    <button
+                      type="button"
+                      class="peek-word-btn"
+                      [class.revealed]="isWordRevealed($index)"
+                      (click)="toggleWordReveal($index)"
+                    >
+                      {{ word }}
+                    </button>
+                  }
+                </div>
+              } @else {
+                <div class="heart-box">
+                  <span class="heart-icon" aria-hidden="true">❤️</span>
+                  <strong>Recite Ayat {{ ayah.number }} from memory!</strong>
+                  <p class="muted">Use the Listen or Record &amp; Compare buttons below to check yourself.</p>
+                </div>
+              }
+
+              @if (showTransliteration() && recallStage() !== 'heart') {
+                <p class="translit-line">{{ ayah.transliteration }}</p>
+              }
+              <p class="english-meaning">“{{ ayah.english }}”</p>
+            </div>
+
+            <!-- Muallim Repetition Loop Player -->
+            <div class="repeat-controls">
+              <div class="repeat-row">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-lg"
+                  (click)="playCurrentAyahLoop()"
+                >
+                  @if (isPlayingAudio()) {
+                    ⏹️ Stop Recitation (Repeat {{ currentRepeat() }}{{ repeatTarget() > 0 ? '/' + repeatTarget() : '' }})
+                  } @else if (isTeacherPausing()) {
+                    🗣️ Your Turn! Repeat Aloud... (Tap to Stop)
+                  } @else {
+                    🔊 Listen &amp; Repeat {{ repeatTarget() === 0 ? '(Loop ∞)' : '(×' + repeatTarget() + ')' }}
+                  }
+                </button>
+
+                @if (mission.chainAyat.length > 1) {
+                  <button
+                    type="button"
+                    class="btn btn-outline"
+                    (click)="playChainTogether()"
+                  >
+                    {{ isChaining() ? '⏹️ Stop Chain' : '🔗 Connect Ayat 1–' + mission.chainAyat.length + ' Together' }}
+                  </button>
+                }
+              </div>
+
+              <div class="repeat-settings">
+                <div class="setting-chip">
+                  <span>Repeats:</span>
+                  @for (count of [1, 3, 5, 7, 0]; track count) {
+                    <button
+                      type="button"
+                      class="mini-pill"
+                      [class.active]="repeatTarget() === count"
+                      (click)="repeatTarget.set(count)"
+                    >
+                      {{ count === 0 ? '∞' : '×' + count }}
+                    </button>
+                  }
+                </div>
+
+                <div class="setting-chip">
+                  <span>Speed:</span>
+                  <button
+                    type="button"
+                    class="mini-pill"
+                    [class.active]="playbackSpeed() === 0.75"
+                    (click)="playbackSpeed.set(0.75)"
+                  >
+                    0.75× Slow
+                  </button>
+                  <button
+                    type="button"
+                    class="mini-pill"
+                    [class.active]="playbackSpeed() === 0.85"
+                    (click)="playbackSpeed.set(0.85)"
+                  >
+                    0.85× Gentle
+                  </button>
+                  <button
+                    type="button"
+                    class="mini-pill"
+                    [class.active]="playbackSpeed() === 1"
+                    (click)="playbackSpeed.set(1)"
+                  >
+                    1× Normal
+                  </button>
+                </div>
+
+                <label class="setting-chip pause-toggle">
+                  <input
+                    type="checkbox"
+                    [checked]="teacherPauseEnabled()"
+                    (change)="teacherPauseEnabled.set($any($event.target).checked)"
+                  />
+                  <span>🗣️ Teacher Pause (wait for child to repeat)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Local-Only Mic Practice + Mark Memorized CTA -->
+            <div class="ayah-footer-actions">
+              <div class="self-record-box">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  (click)="toggleSelfRecording()"
+                >
+                  {{ isRecordingSelf() ? '⏹️ Stop Recording' : '🎙️ Record &amp; Hear Myself' }}
+                </button>
+                @if (selfRecordingUrl(); as url) {
+                  <audio class="self-audio" [src]="url" controls></audio>
+                }
+                @if (micError()) {
+                  <small class="error-inline">{{ micError() }}</small>
+                }
+              </div>
+
+              <button
+                type="button"
+                class="btn btn-success btn-lg"
+                [disabled]="isSavingHifz()"
+                (click)="markCurrentAyahMemorized()"
+              >
+                @if (isSavingHifz()) {
+                  Saving...
+                } @else if (ayah.memorized) {
+                  ✅ Mark Practiced (+8 ⭐)
+                } @else {
+                  ⭐ I Memorized Ayat {{ ayah.number }}! (+15 ⭐)
+                }
+              </button>
+            </div>
+          </article>
+        }
+
+        <!-- Spaced Review (Muraja'ah) Strip -->
+        @if (mission.dueReviews.length > 0) {
+          <article class="card review-card">
+            <div class="card-head">
+              <div>
+                <h2>🔁 Quick Review (Muraja‘ah) — Keep It Fresh!</h2>
+                <p class="muted">Recite these earlier ayat once so you never forget them.</p>
+              </div>
+            </div>
+            <div class="review-grid">
+              @for (rev of mission.dueReviews; track rev.surahNumber + ':' + rev.number) {
+                <div class="review-item">
+                  <div class="review-top">
+                    <strong>{{ rev.surahName }} • Ayat {{ rev.number }}</strong>
+                    <button type="button" class="btn btn-outline btn-xs" (click)="playReviewAyah(rev)">
+                      🔊 Listen
+                    </button>
+                  </div>
+                  <p class="arabic-mini" dir="rtl">{{ rev.arabic }}</p>
+                  <button
+                    type="button"
+                    class="btn btn-success btn-sm"
+                    [disabled]="isSavingHifz()"
+                    (click)="completeReviewAyah(rev)"
+                  >
+                    ✅ I Remembered It! (+8 ⭐)
+                  </button>
+                </div>
+              }
+            </div>
+          </article>
+        }
+
+        <!-- Starter 10-Surah Ladder -->
+        <article class="card surah-ladder-card">
+          <div class="card-head">
+            <div>
+              <h2>📚 Starter Surah Ladder (Juz ‘Amma &amp; Al-Fatihah)</h2>
+              <p class="muted">Tap any Surah to make it your active daily memorization goal.</p>
+            </div>
+          </div>
+
+          <div class="surah-grid">
+            @for (s of data.hifz.surahs; track s.surahNumber) {
+              <button
+                type="button"
+                class="surah-card"
+                [class.active]="s.surahNumber === mission.activeSurah.surahNumber"
+                [class.completed]="s.completed"
+                (click)="selectSurah(s.surahNumber)"
+              >
+                <div class="surah-card-top">
+                  <span>{{ s.emoji }} <strong>{{ s.name }}</strong></span>
+                  <span class="arabic-badge" dir="rtl">{{ s.arabicName }}</span>
+                </div>
+                <small class="muted">{{ s.meaning }} • {{ s.levelLabel }}</small>
+                <div class="surah-progress-bar">
+                  <div
+                    class="surah-progress-fill"
+                    [style.width.%]="(s.memorizedCount / s.totalAyat) * 100"
+                  ></div>
+                </div>
+                <small class="progress-label">
+                  {{ s.memorizedCount }} / {{ s.totalAyat }} ayat
+                  {{ s.completed ? '🏆 Completed!' : '' }}
+                </small>
+              </button>
+            }
+          </div>
+        </article>
+      </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: ARABIC ALPHABET STUDIO (28 LETTERS + TRACING + QUIZ)         -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'alphabet') {
+      <div class="alphabet-layout">
+        <div class="alphabet-top-actions">
+          <div>
+            <h2>🔤 Arabic Alphabet (Right → Left)</h2>
+            <p class="muted">Tap any letter to see its 4 shapes, hear its vowel sounds, and trace it!</p>
+          </div>
+          <button
+            type="button"
+            class="btn"
+            [class.btn-primary]="!alphabetQuizMode()"
+            [class.btn-outline]="alphabetQuizMode()"
+            (click)="alphabetQuizMode() ? alphabetQuizMode.set(false) : startAlphabetQuiz()"
+          >
+            {{ alphabetQuizMode() ? '← Back to Letter Studio' : '🎯 Play Letter Quiz!' }}
+          </button>
+        </div>
+
+        @if (alphabetQuizMode() && quizRound(); as round) {
+          <article class="card quiz-card">
+            <span class="badge badge-gold">🎯 Streak: {{ quizStreak() }} 🔥</span>
+            <h2>Which Arabic letter is <strong>{{ round.target.name }}</strong>?</h2>
+            <p class="muted">{{ round.target.soundGuide }}</p>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              (click)="speakArabic(round.target.arabicName, round.target.name)"
+            >
+              🔊 Hear Letter Sound
+            </button>
+
+            <div class="quiz-choices-grid" dir="rtl">
+              @for (ch of round.choices; track ch.id) {
+                <button
+                  type="button"
+                  class="quiz-letter-btn"
+                  [class.correct]="round.answeredId && ch.id === round.target.id"
+                  [class.wrong]="round.answeredId === ch.id && ch.id !== round.target.id"
+                  [disabled]="!!round.answeredId"
+                  (click)="answerAlphabetQuiz(ch)"
+                >
+                  <span class="quiz-glyph">{{ ch.letter }}</span>
+                </button>
+              }
+            </div>
+
+            @if (round.answeredId) {
+              <div class="quiz-feedback">
+                @if (round.correct) {
+                  <strong class="ok-text">🌟 MashaAllah! That’s {{ round.target.name }} ({{ round.target.letter }})!</strong>
+                } @else {
+                  <strong class="err-text">Good try! {{ round.target.name }} is {{ round.target.letter }}.</strong>
+                }
+                <button type="button" class="btn btn-primary" (click)="nextAlphabetQuizRound()">
+                  Next Letter →
+                </button>
+              </div>
+            }
+          </article>
+        } @else {
+          <!-- 28-Letter RTL Grid -->
+          <div class="letters-grid" dir="rtl">
+            @for (item of data.alphabet; track item.id) {
+              <button
+                type="button"
+                class="letter-tile"
+                [class.selected]="selectedLetter()?.id === item.id"
+                [class.mastered]="item.mastered"
+                (click)="selectLetter(item)"
+              >
+                @if (item.mastered) {
+                  <span class="tile-star" aria-label="Mastered">⭐</span>
+                }
+                <span class="tile-glyph">{{ item.letter }}</span>
+                <span class="tile-name" dir="ltr">{{ item.name }}</span>
+              </button>
+            }
+          </div>
+
+          <!-- Selected Letter Studio -->
+          @if (selectedLetter(); as l) {
+            <article class="card letter-detail-card">
+              <div class="letter-detail-grid">
+                <!-- Info, Forms & Harakat -->
+                <div class="letter-info-col">
+                  <div class="letter-head">
+                    <div>
+                      <span class="badge badge-blue">Letter {{ l.order }} of 28</span>
+                      @if (l.nonConnector) {
+                        <span class="badge badge-gold">✋ Non-Connector</span>
+                      }
+                      <h3>{{ l.name }} <span class="arabic-inline" dir="rtl">({{ l.arabicName }})</span></h3>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      (click)="speakArabic(l.arabicName, l.name)"
+                    >
+                      🔊 Hear
+                    </button>
+                  </div>
+
+                  <p class="muted">{{ l.soundGuide }}</p>
+
+                  <!-- 4 Positional Forms -->
+                  <div class="forms-section">
+                    <span class="sub-label">How {{ l.name }} connects inside words:</span>
+                    <div class="forms-grid" dir="rtl">
+                      <div class="form-box">
+                        <span class="form-glyph">{{ l.forms.isolated }}</span>
+                        <small dir="ltr">Alone</small>
+                      </div>
+                      <div class="form-box">
+                        <span class="form-glyph">{{ l.forms.initial }}</span>
+                        <small dir="ltr">Start</small>
+                      </div>
+                      <div class="form-box">
+                        <span class="form-glyph">{{ l.forms.medial }}</span>
+                        <small dir="ltr">Middle</small>
+                      </div>
+                      <div class="form-box">
+                        <span class="form-glyph">{{ l.forms.final }}</span>
+                        <small dir="ltr">End</small>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Harakat Vowel Switcher -->
+                  <div class="harakat-section">
+                    <span class="sub-label">Tap a vowel (Harakat) to hear it:</span>
+                    <div class="harakat-row">
+                      <button
+                        type="button"
+                        class="harakat-btn"
+                        [class.active]="activeHarakat() === 'base'"
+                        (click)="selectHarakat('base')"
+                      >
+                        <strong class="arabic-sm" dir="rtl">{{ l.letter }}</strong>
+                        <small>{{ l.name }}</small>
+                      </button>
+                      <button
+                        type="button"
+                        class="harakat-btn"
+                        [class.active]="activeHarakat() === 'fatha'"
+                        (click)="selectHarakat('fatha')"
+                      >
+                        <strong class="arabic-sm" dir="rtl">{{ l.harakat.fatha.text }}</strong>
+                        <small>Fatha ({{ l.harakat.fatha.sound }})</small>
+                      </button>
+                      <button
+                        type="button"
+                        class="harakat-btn"
+                        [class.active]="activeHarakat() === 'kasra'"
+                        (click)="selectHarakat('kasra')"
+                      >
+                        <strong class="arabic-sm" dir="rtl">{{ l.harakat.kasra.text }}</strong>
+                        <small>Kasra ({{ l.harakat.kasra.sound }})</small>
+                      </button>
+                      <button
+                        type="button"
+                        class="harakat-btn"
+                        [class.active]="activeHarakat() === 'damma'"
+                        (click)="selectHarakat('damma')"
+                      >
+                        <strong class="arabic-sm" dir="rtl">{{ l.harakat.damma.text }}</strong>
+                        <small>Damma ({{ l.harakat.damma.sound }})</small>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Example Word -->
+                  <div class="example-word-box">
+                    <span class="ex-emoji">{{ l.exampleWord.emoji }}</span>
+                    <div>
+                      <strong class="arabic-sm" dir="rtl">{{ l.exampleWord.arabic }}</strong>
+                      <div class="muted">{{ l.exampleWord.transliteration }} — {{ l.exampleWord.meaning }}</div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-xs"
+                      (click)="speakArabic(l.exampleWord.arabic, l.exampleWord.transliteration)"
+                    >
+                      🔊
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Touch / Mouse Tracing Canvas -->
+                <div class="trace-col">
+                  <span class="sub-label">✏️ Trace {{ l.name }} (Right → Left):</span>
+                  <canvas
+                    #traceCanvas
+                    width="300"
+                    height="220"
+                    class="trace-canvas"
+                    (pointerdown)="onTracePointerDown($event)"
+                    (pointermove)="onTracePointerMove($event)"
+                    (pointerup)="onTracePointerUp()"
+                    (pointerleave)="onTracePointerUp()"
+                  ></canvas>
+                  <div class="trace-actions">
+                    <button type="button" class="btn btn-outline btn-sm" (click)="resetTraceCanvas()">
+                      🧹 Clear
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-success btn-sm"
+                      [disabled]="isSavingLetter()"
+                      (click)="saveLetterPractice(true)"
+                    >
+                      {{ isSavingLetter() ? 'Saving...' : '⭐ Done Tracing! (+10 ⭐)' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          }
+        }
+      </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: LEARN ABOUT ISLAM (CURATED K–6 LESSONS + MINI-QUIZ)          -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'lessons') {
+      @if (activeLesson(); as lesson) {
+        <article class="card lesson-player-card">
+          <div class="lesson-player-head">
+            <button type="button" class="btn btn-outline btn-sm" (click)="closeLesson()">
+              ← All Lessons
+            </button>
+            <span class="badge badge-blue">{{ lesson.emoji }} {{ lesson.category }}</span>
+          </div>
+
+          @if (!inLessonQuiz()) {
+            @let slide = lesson.slides[lessonSlideIndex()];
+            <div class="lesson-slide">
+              <span class="muted">Slide {{ lessonSlideIndex() + 1 }} of {{ lesson.slides.length }}</span>
+              <h2>{{ slide.title }}</h2>
+              <p class="arabic-slide" dir="rtl">{{ slide.arabic }}</p>
+              <p class="translit-line">{{ slide.transliteration }}</p>
+              <p class="slide-body">{{ slide.body }}</p>
+            </div>
+            <div class="lesson-nav-row">
+              <button
+                type="button"
+                class="btn btn-outline"
+                [disabled]="lessonSlideIndex() === 0"
+                (click)="prevLessonSlide()"
+              >
+                ← Back
+              </button>
+              <button type="button" class="btn btn-primary" (click)="nextLessonSlide()">
+                {{ lessonSlideIndex() + 1 < lesson.slides.length ? 'Next Slide →' : 'Start 3-Question Check →' }}
+              </button>
+            </div>
+          } @else {
+            @let q = lesson.questions[lessonQuestionIndex()];
+            <div class="lesson-quiz">
+              <span class="badge badge-gold">
+                Question {{ lessonQuestionIndex() + 1 }} of {{ lesson.questions.length }}
+              </span>
+              <h2>{{ q.question }}</h2>
+
+              <div class="lesson-choices">
+                @for (ch of q.choices; track ch) {
+                  <button
+                    type="button"
+                    class="choice-btn"
+                    [class.correct]="lessonSelectedChoice() && ch === q.correctChoice"
+                    [class.wrong]="lessonSelectedChoice() === ch && ch !== q.correctChoice"
+                    [disabled]="!!lessonSelectedChoice()"
+                    (click)="chooseLessonAnswer(ch)"
+                  >
+                    {{ ch }}
+                  </button>
+                }
+              </div>
+
+              @if (!lessonSelectedChoice()) {
+                <button
+                  type="button"
+                  class="btn btn-outline btn-xs"
+                  (click)="showLessonHint.set(!showLessonHint())"
+                >
+                  💡 {{ showLessonHint() ? 'Hide Hint' : 'Need a Hint?' }}
+                </button>
+                @if (showLessonHint()) {
+                  <p class="hint-note">{{ q.hint }}</p>
+                }
+              } @else {
+                <div class="quiz-feedback">
+                  <p>{{ q.explanation }}</p>
+                  <button
+                    type="button"
+                    class="btn btn-success"
+                    [disabled]="isSavingLesson()"
+                    (click)="nextLessonQuestion()"
+                  >
+                    {{ lessonQuestionIndex() + 1 < lesson.questions.length ? 'Next Question →' : '🎉 Finish Lesson &amp; Claim Stars!' }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      } @else {
+        <div class="lessons-grid">
+          @for (lesson of data.lessons; track lesson.slug) {
+            <article class="card lesson-card" [class.lesson-done]="lesson.completed">
+              <div class="lesson-card-top">
+                <span class="lesson-emoji">{{ lesson.emoji }}</span>
+                <div class="lesson-badges">
+                  <span class="badge badge-blue">{{ lesson.category }}</span>
+                  @if (lesson.completed) {
+                    <span class="badge badge-green">✅ Completed</span>
+                  } @else if (lesson.recommendedForGrade) {
+                    <span class="badge badge-gold">⭐ For Your Grade</span>
+                  }
+                </div>
+              </div>
+              <h3>{{ lesson.title }}</h3>
+              <p class="muted">{{ lesson.summary }}</p>
+              <button type="button" class="btn btn-primary btn-sm" (click)="openLesson(lesson)">
+                {{ lesson.completed ? 'Review Lesson' : 'Start Lesson →' }}
+              </button>
+            </article>
+          }
+        </div>
+      }
+    }
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: DAILY DUAS                                                   -->
+    <!-- =================================================================== -->
+    @if (activeTab() === 'duas') {
+      <div class="duas-grid">
+        @for (dua of data.duas; track dua.id) {
+          <article class="card dua-card" [class.dua-memorized]="dua.memorized">
+            <div class="dua-head">
+              <div>
+                <span class="dua-emoji">{{ dua.emoji }}</span>
+                <strong>{{ dua.title }}</strong>
+              </div>
+              @if (dua.memorized) {
+                <span class="badge badge-green">⭐ Memorized</span>
+              }
+            </div>
+            <small class="muted">{{ dua.occasion }}</small>
+            <p class="arabic-dua" dir="rtl">{{ dua.arabic }}</p>
+            <p class="translit-line">{{ dua.transliteration }}</p>
+            <p class="english-meaning">“{{ dua.english }}”</p>
+            <div class="dua-actions">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                (click)="speakArabic(dua.arabic, dua.transliteration)"
+              >
+                🔊 Listen
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                [class.btn-success]="!dua.memorized"
+                [class.btn-outline]="dua.memorized"
+                [disabled]="busyDuaId() === dua.id"
+                (click)="toggleDua(dua)"
+              >
+                {{ dua.memorized ? '✅ Memorized' : '⭐ Mark Memorized (+10 ⭐)' }}
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+    }
+  }
+</section>

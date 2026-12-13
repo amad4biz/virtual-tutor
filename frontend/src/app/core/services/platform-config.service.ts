@@ -17,6 +17,7 @@ const DEFAULT_CONFIG: PlatformFeatureConfig = {
     reading: { enabled: true, access: 'free' },
     quests: { enabled: true, access: 'free' },
     finance: { enabled: true, access: 'paid' },
+    islamic_studies: { enabled: false, access: 'free' },
     rewards: { enabled: true, access: 'free' },
     ai_homework_scan: { enabled: true, access: 'paid' },
     ai_story_maker: { enabled: true, access: 'paid' },

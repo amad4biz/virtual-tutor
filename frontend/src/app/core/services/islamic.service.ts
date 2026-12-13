@@ -1,0 +1,112 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import {
+  HifzMission,
+  IslamicOverviewResponse,
+  IslamicStudentSettings,
+} from '../models/tutor.models';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class IslamicService {
+  private readonly http = inject(HttpClient);
+
+  getOverview(studentId: number): Observable<IslamicOverviewResponse> {
+    const params = new HttpParams().set('studentId', String(studentId));
+    return this.http.get<IslamicOverviewResponse>('/api/islamic/overview', { params });
+  }
+
+  updateSettings(payload: {
+    studentId: number;
+    dailyAyatGoal?: 1 | 2;
+    reciterId?: string;
+    activeSurahNumber?: number;
+  }): Observable<{ settings: IslamicStudentSettings; mission: HifzMission }> {
+    return this.http.put<{ settings: IslamicStudentSettings; mission: HifzMission }>(
+      '/api/islamic/settings',
+      payload
+    );
+  }
+
+  recordAlphabetPractice(payload: {
+    studentId: number;
+    letterId: string;
+    mastered: boolean;
+  }): Observable<{
+    letterId: string;
+    mastered: boolean;
+    starsAwarded: number;
+    reward?: Record<string, unknown>;
+  }> {
+    return this.http.post<{
+      letterId: string;
+      mastered: boolean;
+      starsAwarded: number;
+      reward?: Record<string, unknown>;
+    }>('/api/islamic/alphabet/practice', payload);
+  }
+
+  completeHifzAyat(payload: {
+    studentId: number;
+    surahNumber: number;
+    ayahNumber: number;
+    repetitions?: number;
+    isReview?: boolean;
+  }): Observable<{
+    surahNumber: number;
+    ayahNumber: number;
+    surahCompletedNow: boolean;
+    nextReviewInDays: number;
+    starsAwarded: number;
+    reward?: Record<string, unknown>;
+    mission: HifzMission;
+  }> {
+    return this.http.post<{
+      surahNumber: number;
+      ayahNumber: number;
+      surahCompletedNow: boolean;
+      nextReviewInDays: number;
+      starsAwarded: number;
+      reward?: Record<string, unknown>;
+      mission: HifzMission;
+    }>('/api/islamic/hifz/ayat-complete', payload);
+  }
+
+  completeLesson(payload: {
+    studentId: number;
+    slug: string;
+    score?: number;
+  }): Observable<{
+    slug: string;
+    completed: boolean;
+    starsAwarded: number;
+    reward?: Record<string, unknown>;
+  }> {
+    return this.http.post<{
+      slug: string;
+      completed: boolean;
+      starsAwarded: number;
+      reward?: Record<string, unknown>;
+    }>('/api/islamic/lessons/complete', payload);
+  }
+
+  toggleDuaMemorized(payload: {
+    studentId: number;
+    duaId: string;
+    memorized: boolean;
+  }): Observable<{
+    duaId: string;
+    memorized: boolean;
+    starsAwarded: number;
+    reward?: Record<string, unknown> | null;
+  }> {
+    return this.http.post<{
+      duaId: string;
+      memorized: boolean;
+      starsAwarded: number;
+      reward?: Record<string, unknown> | null;
+    }>('/api/islamic/duas/toggle', payload);
+  }
+}

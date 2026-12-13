@@ -22,6 +22,7 @@ import conceptsRouter from './routes/concepts.js';
 import dashboardRouter from './routes/dashboard.js';
 import financeRouter from './routes/finance.js';
 import homeworkRouter from './routes/homework.js';
+import islamicRouter from './routes/islamic.js';
 import questsRouter from './routes/quests.js';
 import readingRouter from './routes/reading.js';
 import rewardsRouter from './routes/rewards.js';
@@ -215,6 +216,7 @@ app.use('/api/quests', requireAuth, requireFeature('quests'), questsRouter);
 app.use('/api/rewards', requireAuth, requireFeature('rewards'), rewardsRouter);
 app.use('/api/challenges', requireAuth, requireFeature('rewards'), challengesRouter);
 app.use('/api/finance', requireAuth, requireFeature('finance'), financeRouter);
+app.use('/api/islamic', requireAuth, requireFeature('islamic_studies'), islamicRouter);
 app.use('/api/tts', requireAuth, requireFeature('elevenlabs_voice'), ttsRouter);
 app.use('/api/tutor', requireAuth, requireFeature('ai_mini_lesson'), tutorRouter);
 

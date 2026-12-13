@@ -875,6 +875,147 @@ export interface PromoCodeInfo {
   valid?: boolean;
 }
 
+export interface ArabicLetterItem {
+  id: string;
+  order: number;
+  letter: string;
+  name: string;
+  arabicName: string;
+  transliteration: string;
+  soundGuide: string;
+  nonConnector: boolean;
+  forms: {
+    isolated: string;
+    initial: string;
+    medial: string;
+    final: string;
+  };
+  harakat: {
+    fatha: { text: string; sound: string };
+    kasra: { text: string; sound: string };
+    damma: { text: string; sound: string };
+  };
+  exampleWord: {
+    arabic: string;
+    transliteration: string;
+    meaning: string;
+    emoji: string;
+  };
+  mastered: boolean;
+  practiceCount: number;
+}
+
+export interface HifzReciter {
+  id: string;
+  name: string;
+  shortName: string;
+  folder: string;
+  description: string;
+}
+
+export interface HifzAyahItem {
+  number: number;
+  arabic: string;
+  transliteration: string;
+  english: string;
+  surahNumber: number;
+  surahName: string;
+  arabicSurahName?: string;
+  audioUrl: string;
+  memorized?: boolean;
+  repetitions?: number;
+  reviewCount?: number;
+  dueForReview?: boolean;
+  nextReviewAt?: string | null;
+}
+
+export interface HifzSurahSummary {
+  surahNumber: number;
+  order: number;
+  slug: string;
+  name: string;
+  arabicName: string;
+  meaning: string;
+  levelLabel: string;
+  emoji: string;
+  totalAyat: number;
+  memorizedCount: number;
+  completed: boolean;
+}
+
+export interface HifzMission {
+  activeSurah: HifzSurahSummary & { ayat: HifzAyahItem[] };
+  dailyAyatGoal: 1 | 2;
+  memorizedTodayCount: number;
+  dailyGoalReached: boolean;
+  todaysNewAyat: HifzAyahItem[];
+  chainAyat: HifzAyahItem[];
+  dueReviews: HifzAyahItem[];
+}
+
+export interface IslamicLesson {
+  slug: string;
+  minGrade: number;
+  maxGrade: number;
+  emoji: string;
+  category: string;
+  title: string;
+  summary: string;
+  slides: Array<{
+    title: string;
+    arabic: string;
+    transliteration: string;
+    body: string;
+  }>;
+  questions: Array<{
+    question: string;
+    choices: string[];
+    correctChoice: string;
+    hint: string;
+    explanation: string;
+  }>;
+  completed: boolean;
+  recommendedForGrade: boolean;
+}
+
+export interface DailyDuaItem {
+  id: string;
+  emoji: string;
+  title: string;
+  occasion: string;
+  arabic: string;
+  transliteration: string;
+  english: string;
+  memorized: boolean;
+}
+
+export interface IslamicStudentSettings {
+  dailyAyatGoal: 1 | 2;
+  reciterId: string;
+  activeSurahNumber: number;
+}
+
+export interface IslamicOverviewResponse {
+  student: { id: number; name: string; gradeLevel: number };
+  settings: IslamicStudentSettings;
+  reciters: HifzReciter[];
+  stats: {
+    lettersMastered: number;
+    totalLetters: number;
+    ayatMemorized: number;
+    surahsCompleted: number;
+    lessonsCompleted: number;
+    duasMemorized: number;
+  };
+  alphabet: ArabicLetterItem[];
+  hifz: {
+    mission: HifzMission;
+    surahs: HifzSurahSummary[];
+  };
+  lessons: IslamicLesson[];
+  duas: DailyDuaItem[];
+}
+
 export function formatGradeLabel(gradeLevel: number): string {
   return gradeLevel === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
 }
