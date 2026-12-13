@@ -13,6 +13,7 @@ import { classifyFamilyEngagement } from '../routes/admin.js';
 import { buildAssignmentSummary, canAccessIslamicStudies } from '../routes/islamic.js';
 import {
   createConcurrencyLimiter,
+  expandIslamicHonorificsForSpeech,
   shouldRetryElevenLabsStatus,
 } from '../routes/tts.js';
 import {
@@ -55,7 +56,7 @@ import {
   signUnsubscribeToken,
   verifyUnsubscribeToken,
 } from '../services/parentReportBuilder.js';
-import { buildWordBreakdown } from '../services/readingEvaluator.js';
+import { buildWordBreakdown, isIslamicHonorificToken } from '../services/readingEvaluator.js';
 import { validateAndRepairSlideVisual } from '../services/slideVisualValidator.js';
 import { hashSecret, isHashedSecret, verifySecret } from '../utils/password.js';
 
@@ -740,4 +741,54 @@ test('Islamic Studies per-family opt-in hides module by default and allows opted
   assert.equal(adminOnlyCfg.islamicAccessMode, 'admin_only');
   const fallbackCfg = sanitizePlatformConfigPatch(adminOnlyCfg, { islamicAccessMode: 'invalid' });
   assert.equal(fallbackCfg.islamicAccessMode, 'self_opt_in');
+});
+
+test('Islamic honorifics expand cleanly for TTS and are never penalized in read-aloud evaluation', () => {
+  assert.equal(
+    expandIslamicHonorificsForSpeech('Prophet Nuh (AS) trusted Allah.'),
+    'Prophet Nuh, alayhis-salaam, trusted Allah.'
+  );
+  assert.equal(
+    expandIslamicHonorificsForSpeech('Bilal (RA) called the Adhan.'),
+    'Bilal, radiyallahu anhu, called the Adhan.'
+  );
+  assert.equal(
+    expandIslamicHonorificsForSpeech('Prophet Muhammad ﷺ smiled kindly.'),
+    'Prophet Muhammad, sallallahu alayhi wa sallam, smiled kindly.'
+  );
+  assert.equal(
+    expandIslamicHonorificsForSpeech('Prophet Muhammad ﷺ’s teaching about animals.'),
+    "Prophet Muhammad's, sallallahu alayhi wa sallam, teaching about animals."
+  );
+  // Regular English word "as" must never be altered
+  assert.equal(
+    expandIslamicHonorificsForSpeech('As a young boy, he helped his family.'),
+    'As a young boy, he helped his family.'
+  );
+  // Arabic-language TTS must pass through untouched
+  assert.equal(
+    expandIslamicHonorificsForSpeech('عَلَيْهِ السَّلَام (AS)', 'ar'),
+    'عَلَيْهِ السَّلَام (AS)'
+  );
+
+  // Honorific token detection
+  assert.equal(isIslamicHonorificToken('(AS)'), true);
+  assert.equal(isIslamicHonorificToken('(RA),'), true);
+  assert.equal(isIslamicHonorificToken('ﷺ'), true);
+  assert.equal(isIslamicHonorificToken('ﷺ’s'), true);
+  assert.equal(isIslamicHonorificToken('as'), false);
+  assert.equal(isIslamicHonorificToken('As'), false);
+
+  // Read-aloud scoring stays 100% accurate even if Gemini flags (AS), (RA), or ﷺ
+  const expected =
+    'Prophet Nuh (AS) trusted Allah and Bilal (RA) followed Prophet Muhammad ﷺ with courage.';
+  const transcript =
+    'Prophet Nuh trusted Allah and Bilal followed Prophet Muhammad with courage';
+  const evalResult = buildWordBreakdown(expected, transcript, [
+    { expectedWord: '(AS)', spokenWord: '', status: 'skipped' },
+    { expectedWord: '(RA)', spokenWord: '', status: 'skipped' },
+    { expectedWord: 'ﷺ', spokenWord: '', status: 'skipped' },
+  ]);
+  assert.equal(evalResult.accuracyPct, 100);
+  assert.ok(evalResult.wordBreakdown.every((w) => w.status === 'correct'));
 });

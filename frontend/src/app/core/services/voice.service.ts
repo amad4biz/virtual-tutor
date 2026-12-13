@@ -316,6 +316,24 @@ export class VoiceService {
     return pool.find((v) => /^en-US/i.test(v.lang)) || pool[0] || null;
   }
 
+  private expandIslamicHonorificsForSpeech(text: string): string {
+    return String(text || '')
+      .replace(/(\S+)\s*ﷺ[’']s\b/g, "$1's, sallallahu alayhi wa sallam,")
+      .replace(/ﷺ[’']s\b/g, 'sallallahu alayhi wa sallam')
+      .replace(/ﷺ/g, ', sallallahu alayhi wa sallam,')
+      .replace(/(\S+)\s*\(\s*A\.?\s*S\.?\s*\)[’']s\b/gi, "$1's, alayhis-salaam,")
+      .replace(/\(\s*A\.?\s*S\.?\s*\)/gi, ', alayhis-salaam,')
+      .replace(/(\S+)\s*\(\s*R\.?\s*A\.?\s*\)[’']s\b/gi, "$1's, radiyallahu anhu,")
+      .replace(/\(\s*R\.?\s*A\.?\s*\)/gi, ', radiyallahu anhu,')
+      .replace(/\s+,/g, ',')
+      .replace(/,\s*,+/g, ',')
+      .replace(/,\s*([.?!;:])/g, '$1')
+      .replace(/\s+/g, ' ')
+      .replace(/^,\s*/, '')
+      .replace(/,\s*$/, '')
+      .trim();
+  }
+
   private speakWithBrowserFallback(
     text: string,
     playbackRate: number,
@@ -330,7 +348,8 @@ export class VoiceService {
     }
 
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const spokenText = this.expandIslamicHonorificsForSpeech(text);
+    const utterance = new SpeechSynthesisUtterance(spokenText);
     const preferredVoice = this.selectBestNaturalVoice();
     if (preferredVoice) {
       utterance.voice = preferredVoice;

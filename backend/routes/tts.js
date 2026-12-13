@@ -48,6 +48,33 @@ export function createConcurrencyLimiter(maxConcurrent = 2) {
 }
 
 /**
+ * Expands written Islamic honorific abbreviations/symbols into natural spoken Arabic-English
+ * phrases before English TTS synthesis so ElevenLabs pronounces them authentically instead of
+ * reading "(AS)" as the English word "as" or "(RA)" as "rah".
+ * Written text on screen stays compact; Arabic-language TTS (`languageCode === 'ar'`) is untouched.
+ */
+export function expandIslamicHonorificsForSpeech(text, languageCode = null) {
+  const raw = String(text || '');
+  if (!raw || languageCode === 'ar') return raw;
+
+  return raw
+    .replace(/(\S+)\s*ﷺ[’']s\b/g, "$1's, sallallahu alayhi wa sallam,")
+    .replace(/ﷺ[’']s\b/g, 'sallallahu alayhi wa sallam')
+    .replace(/ﷺ/g, ', sallallahu alayhi wa sallam,')
+    .replace(/(\S+)\s*\(\s*A\.?\s*S\.?\s*\)[’']s\b/gi, "$1's, alayhis-salaam,")
+    .replace(/\(\s*A\.?\s*S\.?\s*\)/gi, ', alayhis-salaam,')
+    .replace(/(\S+)\s*\(\s*R\.?\s*A\.?\s*\)[’']s\b/gi, "$1's, radiyallahu anhu,")
+    .replace(/\(\s*R\.?\s*A\.?\s*\)/gi, ', radiyallahu anhu,')
+    .replace(/\s+,/g, ',')
+    .replace(/,\s*,+/g, ',')
+    .replace(/,\s*([.?!;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .replace(/^,\s*/, '')
+    .replace(/,\s*$/, '')
+    .trim();
+}
+
+/**
  * Determines whether an ElevenLabs HTTP error is transient and worth retrying once.
  * Never retries invalid API keys, validation errors, or monthly credit exhaustion.
  */
@@ -138,9 +165,10 @@ router.post('/speak', async (req, res, next) => {
       return res.status(400).json({ error: 'text is required.' });
     }
 
-    const text = rawText.slice(0, MAX_TEXT_LENGTH);
     const voiceStyle = req.body.style === 'teacher' ? 'teacher' : 'normal';
     const languageCode = req.body.language === 'ar' ? 'ar' : null;
+    const expandedText = expandIslamicHonorificsForSpeech(rawText, languageCode);
+    const text = expandedText.slice(0, MAX_TEXT_LENGTH);
     const apiKey = process.env.ELEVENLABS_API_KEY || '';
     const voiceId = process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
 

@@ -138,6 +138,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly listeningSentenceIndex = signal<number>(-1);
   readonly loadingStoryWord = signal<string | null>(null);
   readonly activeStoryWordDef = signal<WordDefinitionResult | null>(null);
+  readonly activeStoryWordDefArabic = signal<{ arabic: string; fallback: string } | null>(null);
 
   readonly isRecordingStory = signal<boolean>(false);
   readonly storyRecordingSeconds = signal<number>(0);
@@ -1602,7 +1603,85 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     }
   }
 
+  private matchIslamicHonorific(rawWord: string): {
+    arabic: string;
+    fallback: string;
+    def: WordDefinitionResult;
+  } | null {
+    const token = String(rawWord || '').trim();
+    if (!token) return null;
+
+    if (token.includes('ﷺ')) {
+      return {
+        arabic: 'صَلَّى اللَّهُ عَلَيْهِ وَسَلَّم',
+        fallback: 'Sallallahu Alayhi wa Sallam',
+        def: {
+          word: 'ﷺ — Sallallahu ‘Alayhi wa Sallam (صَلَّى اللَّهُ عَلَيْهِ وَسَلَّم)',
+          syllables: 'Sal-lal-laa-hu A-lay-hi wa Sal-lam',
+          partOfSpeech: 'Islamic Honorific',
+          kidDefinition:
+            'A special prayer of love and respect we say after Prophet Muhammad’s name. It means “May Allah’s peace and blessings be upon him.”',
+          exampleSentence: 'Whenever we hear the name of Prophet Muhammad ﷺ, we say Sallallahu ‘Alayhi wa Sallam.',
+          funEmoji: '🕌',
+          source: 'islamic-honorific',
+        },
+      };
+    }
+
+    if (/\(\s*a\.?\s*s\.?\s*\)/i.test(token)) {
+      return {
+        arabic: 'عَلَيْهِ السَّلَام',
+        fallback: 'Alayhis-Salaam',
+        def: {
+          word: '(AS) — ‘Alayhis-Salaam (عَلَيْهِ السَّلَام)',
+          syllables: 'A-lay-his Sa-laam',
+          partOfSpeech: 'Islamic Honorific',
+          kidDefinition:
+            'Short for ‘Alayhis-Salaam, which means “Peace be upon him.” Muslims say it out of respect after the name of a Prophet of Allah.',
+          exampleSentence: 'Prophet Nuh (AS) and Prophet Ibrahim (AS) trusted Allah with patience.',
+          funEmoji: '🌙',
+          source: 'islamic-honorific',
+        },
+      };
+    }
+
+    if (/\(\s*r\.?\s*a\.?\s*\)/i.test(token)) {
+      return {
+        arabic: 'رَضِيَ اللَّهُ عَنْهُ',
+        fallback: 'Radiyallahu Anhu',
+        def: {
+          word: '(RA) — Radiyallahu ‘Anhu (رَضِيَ اللَّهُ عَنْهُ)',
+          syllables: 'Ra-di-yal-laa-hu An-hu',
+          partOfSpeech: 'Islamic Honorific',
+          kidDefinition:
+            'Short for Radiyallahu ‘Anhu, which means “May Allah be pleased with him.” Muslims say it after the name of a noble Companion of Prophet Muhammad ﷺ.',
+          exampleSentence: 'Bilal (RA) and Abu Bakr (RA) were beloved companions of the Prophet ﷺ.',
+          funEmoji: '🌟',
+          source: 'islamic-honorific',
+        },
+      };
+    }
+
+    return null;
+  }
+
   onTapStoryWord(rawWord: string, contextSentence: string): void {
+    const honorific = this.matchIslamicHonorific(rawWord);
+    if (honorific) {
+      if (this.isListeningStory()) {
+        this.stopStoryListen();
+      }
+      this.voiceService.stop();
+      this.loadingStoryWord.set(null);
+      this.activeStoryWordDefArabic.set({
+        arabic: honorific.arabic,
+        fallback: honorific.fallback,
+      });
+      this.activeStoryWordDef.set(honorific.def);
+      this.speakArabic(honorific.arabic, honorific.fallback);
+      return;
+    }
+
     const clean = rawWord.replace(/^[^a-zA-Z0-9’']+|[^a-zA-Z0-9’']+$/g, '');
     if (!clean) return;
 
@@ -1612,6 +1691,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.stopArabicAudio();
     this.voiceService.speak(clean, undefined, { style: 'teacher', playbackRate: 0.9 });
     this.loadingStoryWord.set(clean);
+    this.activeStoryWordDefArabic.set(null);
     this.activeStoryWordDef.set(null);
 
     this.readingService
@@ -1627,8 +1707,22 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       });
   }
 
+  replayActiveStoryWordDef(): void {
+    const ar = this.activeStoryWordDefArabic();
+    if (ar) {
+      this.voiceService.stop();
+      this.speakArabic(ar.arabic, ar.fallback);
+      return;
+    }
+    const wDef = this.activeStoryWordDef();
+    if (wDef) {
+      this.speakEnglishText(`${wDef.word}. ${wDef.kidDefinition}`);
+    }
+  }
+
   closeStoryWordDef(): void {
     this.activeStoryWordDef.set(null);
+    this.activeStoryWordDefArabic.set(null);
     this.loadingStoryWord.set(null);
   }
 

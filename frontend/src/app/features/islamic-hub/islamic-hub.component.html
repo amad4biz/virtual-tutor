@@ -1392,9 +1392,9 @@
                         <button
                           type="button"
                           class="btn btn-outline btn-xs"
-                          (click)="speakEnglishText(wDef.word + '. ' + wDef.kidDefinition)"
+                          (click)="replayActiveStoryWordDef()"
                         >
-                          🔊 Say It
+                          {{ activeStoryWordDefArabic() ? '🔊 Hear Arabic' : '🔊 Say It' }}
                         </button>
                         <button type="button" class="btn btn-outline btn-xs" (click)="closeStoryWordDef()">
                           ✖️

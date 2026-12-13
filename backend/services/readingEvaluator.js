@@ -84,6 +84,20 @@ function cleanToken(word) {
 }
 
 /**
+ * Matches parenthesized Islamic honorific markers like (AS), (RA), or the ﷺ symbol
+ * without ever matching normal English words like "as".
+ */
+export function isIslamicHonorificToken(word) {
+  const raw = String(word || '').trim();
+  if (!raw) return false;
+  return (
+    raw.includes('ﷺ') ||
+    /^\(\s*a\.?\s*s\.?\s*\)[’'s.,!?;:]*$/i.test(raw) ||
+    /^\(\s*r\.?\s*a\.?\s*\)[’'s.,!?;:]*$/i.test(raw)
+  );
+}
+
+/**
  * Deterministically aligns expected passage words against Gemini's verbatim transcript
  * and exception list (`misreadWords`) to compute exact wordBreakdown and accuracyPct at 0 extra tokens.
  */
@@ -96,6 +110,7 @@ export function buildWordBreakdown(expectedText, transcript = '', misreadWords =
   // Queue exceptions by normalized expectedWord so repeated words are matched in order
   const exceptionQueues = new Map();
   for (const item of Array.isArray(misreadWords) ? misreadWords : []) {
+    if (isIslamicHonorificToken(item?.expectedWord)) continue;
     const key = cleanToken(item?.expectedWord);
     if (!key) continue;
     const status = ['mispronounced', 'skipped', 'self_corrected'].includes(item.status)
@@ -114,6 +129,8 @@ export function buildWordBreakdown(expectedText, transcript = '', misreadWords =
     .map(cleanToken)
     .filter(Boolean);
 
+  const scoredExpectedCount = expectedWords.filter((w) => !isIslamicHonorificToken(w)).length;
+
   // If transcript is completely empty, mark all words skipped
   const emptySpeech = spokenTokens.length === 0;
   let spokenCursor = 0;
@@ -123,6 +140,11 @@ export function buildWordBreakdown(expectedText, transcript = '', misreadWords =
 
     if (emptySpeech) {
       return { expectedWord: rawWord, spokenWord: '', status: 'skipped' };
+    }
+
+    // Never penalize written Islamic honorific markers like (AS), (RA), or ﷺ
+    if (isIslamicHonorificToken(rawWord)) {
+      return { expectedWord: rawWord, spokenWord: rawWord, status: 'correct' };
     }
 
     const q = exceptionQueues.get(norm);
@@ -154,7 +176,7 @@ export function buildWordBreakdown(expectedText, transcript = '', misreadWords =
 
     // If Gemini did not flag it as misread and transcript wasn't tiny/cut off,
     // check whether spoken words ran out far before the end of the passage
-    if (spokenCursor >= spokenTokens.length && spokenTokens.length < expectedWords.length * 0.85) {
+    if (spokenCursor >= spokenTokens.length && spokenTokens.length < scoredExpectedCount * 0.85) {
       return { expectedWord: rawWord, spokenWord: '', status: 'skipped' };
     }
 
@@ -193,6 +215,7 @@ export async function evaluateReadingAudio({
     'You are Tutor Balal, a warm K-6 reading specialist.',
     'Transcribe the child audio accurately and compare against expectedText.',
     'List ONLY words that were mispronounced, skipped, or self_corrected in misreadWords (omit correct words).',
+    'Treat Islamic honorific abbreviations/symbols like (AS), (RA), and ﷺ as optional honorifics (whether the child says Alayhis-Salaam, Radiyallahu Anhu, Sallallahu Alayhi wa Sallam, or reads past them — never mark (AS), (RA), or ﷺ as mispronounced or skipped).',
     'Select STRICTLY ONE highest-leverage focusPhonicsRule with 4 short practiceWords.',
   ].join(' ');
 
