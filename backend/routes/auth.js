@@ -271,6 +271,11 @@ router.post('/register', registerLimiter, async (req, res, next) => {
 
     const platformConfig = await getPlatformConfig();
     const initialRole = resolveEffectiveRole({ email, role: 'parent' });
+    const allowSelfOptIn =
+      initialRole === 'owner' ||
+      initialRole === 'admin' ||
+      platformConfig.islamicAccessMode !== 'admin_only';
+    const effectiveIslamicOptIn = allowSelfOptIn ? islamicStudiesEnabled : false;
     const needsApproval =
       !platformConfig.paymentsEnabled &&
       platformConfig.requireApprovalWhenFree !== false &&
@@ -297,7 +302,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
         approvalStatus,
         needsApproval ? null : new Date(),
         needsApproval ? null : new Date(),
-        islamicStudiesEnabled ? 1 : 0,
+        effectiveIslamicOptIn ? 1 : 0,
         getClientIp(req).slice(0, 64),
       ]
     );
@@ -487,6 +492,16 @@ router.put('/preferences', requireAuth, requireParentPin, async (req, res, next)
   try {
     await ensureAuthHygieneSchema();
     const islamicStudiesEnabled = Boolean(req.body?.islamicStudiesEnabled);
+    const isStaff = req.parent?.role === 'owner' || req.parent?.role === 'admin';
+    if (!isStaff) {
+      const platformConfig = await getPlatformConfig();
+      if (platformConfig.islamicAccessMode === 'admin_only') {
+        return res.status(403).json({
+          error: 'Islamic Studies access is currently managed by the administrator.',
+          code: 'ISLAMIC_ADMIN_ONLY',
+        });
+      }
+    }
 
     await pool.query(
       'UPDATE parents SET islamic_studies_enabled = ? WHERE id = ?',

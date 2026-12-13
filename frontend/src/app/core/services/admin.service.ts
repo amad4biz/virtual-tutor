@@ -42,6 +42,7 @@ export class AdminService {
     paymentsEnabled?: boolean;
     enforcePaywall?: boolean;
     requireApprovalWhenFree?: boolean;
+    islamicAccessMode?: 'self_opt_in' | 'admin_only';
     trialDays?: number;
     modules?: Record<string, { enabled?: boolean; access?: 'free' | 'paid' }>;
   }): Observable<AdminConfigResponse> {

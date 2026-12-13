@@ -733,4 +733,11 @@ test('Islamic Studies per-family opt-in hides module by default and allows opted
   assert.equal(canAccessIslamicStudies({ role: 'parent', islamicStudiesEnabled: true }), true);
   assert.equal(canAccessIslamicStudies({ role: 'owner', islamicStudiesEnabled: false }), true);
   assert.equal(canAccessIslamicStudies({ role: 'admin', islamicStudiesEnabled: false }), true);
+
+  const defCfg = getDefaultPlatformConfig();
+  assert.equal(defCfg.islamicAccessMode, 'self_opt_in');
+  const adminOnlyCfg = sanitizePlatformConfigPatch(defCfg, { islamicAccessMode: 'admin_only' });
+  assert.equal(adminOnlyCfg.islamicAccessMode, 'admin_only');
+  const fallbackCfg = sanitizePlatformConfigPatch(adminOnlyCfg, { islamicAccessMode: 'invalid' });
+  assert.equal(fallbackCfg.islamicAccessMode, 'self_opt_in');
 });

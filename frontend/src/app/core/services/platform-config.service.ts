@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, of, tap } from 'rxjs';
 import {
   BillingStatusResponse,
+  IslamicAccessMode,
   ModuleDefinition,
   PlatformFeatureConfig,
 } from '../models/tutor.models';
@@ -11,6 +12,7 @@ const DEFAULT_CONFIG: PlatformFeatureConfig = {
   paymentsEnabled: false,
   enforcePaywall: false,
   requireApprovalWhenFree: true,
+  islamicAccessMode: 'self_opt_in',
   trialDays: 7,
   modules: {
     math: { enabled: true, access: 'free' },
@@ -46,6 +48,12 @@ export class PlatformConfigService {
   readonly paymentsEnabled = computed<boolean>(() => Boolean(this.config().paymentsEnabled));
   readonly requireApprovalWhenFree = computed<boolean>(
     () => !this.paymentsEnabled() && this.config().requireApprovalWhenFree !== false
+  );
+  readonly islamicAccessMode = computed<IslamicAccessMode>(() =>
+    this.config().islamicAccessMode === 'admin_only' ? 'admin_only' : 'self_opt_in'
+  );
+  readonly isIslamicSelfOptIn = computed<boolean>(
+    () => this.islamicAccessMode() === 'self_opt_in'
   );
   readonly trialDays = computed<number>(() => this.config().trialDays || 7);
   readonly enforcePaywall = computed<boolean>(

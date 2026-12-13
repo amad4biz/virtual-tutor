@@ -120,6 +120,9 @@ export class AdminConsoleComponent implements OnInit {
   readonly requireApprovalWhenFree = computed<boolean>(
     () => this.platformConfig()?.requireApprovalWhenFree !== false
   );
+  readonly islamicAccessMode = computed<'self_opt_in' | 'admin_only'>(() =>
+    this.platformConfig()?.islamicAccessMode === 'admin_only' ? 'admin_only' : 'self_opt_in'
+  );
   readonly approvalGateActive = computed<boolean>(
     () => !this.paymentsEnabled() && this.requireApprovalWhenFree()
   );
@@ -416,6 +419,16 @@ export class AdminConsoleComponent implements OnInit {
     );
   }
 
+  setIslamicAccessMode(mode: 'self_opt_in' | 'admin_only'): void {
+    if (this.isSavingConfig() || this.islamicAccessMode() === mode) return;
+    this.savePlatformConfig(
+      { islamicAccessMode: mode },
+      mode === 'admin_only'
+        ? '🛡️ Islamic Studies set to Admin Invite Only — hidden from signup & Parent Dashboard; enable per family in Families & Access.'
+        : '🙋 Islamic Studies set to Family Opt-In — families can opt in at signup or in their Parent Dashboard (default OFF).'
+    );
+  }
+
   setModuleAccess(def: ModuleDefinition, access: ModuleAccessTier): void {
     if (this.isSavingConfig() || this.getModuleAccess(def.key) === access) return;
     this.savePlatformConfig(
@@ -431,6 +444,7 @@ export class AdminConsoleComponent implements OnInit {
       paymentsEnabled?: boolean;
       enforcePaywall?: boolean;
       requireApprovalWhenFree?: boolean;
+      islamicAccessMode?: 'self_opt_in' | 'admin_only';
       trialDays?: number;
       modules?: Record<string, { enabled?: boolean; access?: ModuleAccessTier }>;
     },

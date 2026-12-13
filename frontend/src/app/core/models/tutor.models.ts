@@ -678,6 +678,7 @@ export interface GlobalEmailSettings {
 }
 
 export type ModuleAccessTier = 'free' | 'paid';
+export type IslamicAccessMode = 'self_opt_in' | 'admin_only';
 
 export interface ModuleFeatureState {
   enabled: boolean;
@@ -699,6 +700,7 @@ export interface PlatformFeatureConfig {
   paymentsEnabled: boolean;
   enforcePaywall: boolean;
   requireApprovalWhenFree?: boolean;
+  islamicAccessMode?: IslamicAccessMode;
   trialDays: number;
   modules: Record<string, ModuleFeatureState>;
   definitions?: ModuleDefinition[];

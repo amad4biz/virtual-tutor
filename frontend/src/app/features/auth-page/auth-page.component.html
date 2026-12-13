@@ -355,7 +355,7 @@
             </div>
           </div>
 
-          @if (platformConfig.isModuleEnabled('islamic_studies')) {
+          @if (platformConfig.isModuleEnabled('islamic_studies') && platformConfig.isIslamicSelfOptIn()) {
             <label style="display:flex;align-items:flex-start;gap:10px;font-size:.88rem;line-height:1.45;color:var(--ink-secondary);cursor:pointer;padding:10px 12px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;">
               <input
                 type="checkbox"

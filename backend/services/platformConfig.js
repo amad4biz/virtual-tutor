@@ -127,6 +127,7 @@ export function getDefaultPlatformConfig() {
     paymentsEnabled: envPaywall,
     enforcePaywall: envPaywall,
     requireApprovalWhenFree: true,
+    islamicAccessMode: 'self_opt_in',
     trialDays: envTrialDays,
     modules,
     updatedAt: null,
@@ -155,6 +156,12 @@ export function sanitizePlatformConfigPatch(current, patch = {}) {
       ? Boolean(base.requireApprovalWhenFree)
       : true;
 
+  const rawIslamicMode =
+    patch.islamicAccessMode !== undefined
+      ? String(patch.islamicAccessMode).trim().toLowerCase()
+      : String(base.islamicAccessMode || 'self_opt_in').toLowerCase();
+  const nextIslamicAccessMode = rawIslamicMode === 'admin_only' ? 'admin_only' : 'self_opt_in';
+
   const rawTrialDays =
     patch.trialDays !== undefined ? Number(patch.trialDays) : Number(base.trialDays || 7);
   const nextTrialDays = Number.isFinite(rawTrialDays)
@@ -181,6 +188,7 @@ export function sanitizePlatformConfigPatch(current, patch = {}) {
     paymentsEnabled: nextPaymentsEnabled,
     enforcePaywall: nextEnforcePaywall,
     requireApprovalWhenFree: nextRequireApprovalWhenFree,
+    islamicAccessMode: nextIslamicAccessMode,
     trialDays: nextTrialDays,
     modules: nextModules,
     updatedAt: base.updatedAt || null,

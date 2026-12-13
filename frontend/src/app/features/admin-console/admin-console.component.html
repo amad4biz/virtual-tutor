@@ -677,11 +677,50 @@
                   <span class="badge" [class.badge-gold]="getModuleAccess(mod.key) === 'paid'" [class.badge-teal]="getModuleAccess(mod.key) === 'free'">
                     {{ getModuleAccess(mod.key) === 'paid' ? '👑 Paid' : '🆓 Free' }}
                   </span>
+                  @if (mod.key === 'islamic_studies') {
+                    <span class="badge badge-blue">
+                      {{ islamicAccessMode() === 'admin_only' ? '🛡️ Admin Invite Only' : '🙋 Family Opt-In' }}
+                    </span>
+                  }
                 </div>
-                <p class="muted feature-desc">{{ mod.description }}</p>
+                <p class="muted feature-desc">
+                  {{ mod.description }}
+                  @if (mod.key === 'islamic_studies') {
+                    <br />
+                    <small>
+                      @if (islamicAccessMode() === 'admin_only') {
+                        Hidden from signup &amp; Parent Dashboard — only you can turn it ON per family in <strong>Families &amp; Access</strong>.
+                      } @else {
+                        Default OFF for everyone; Muslim families can opt in at signup or in their Parent Dashboard (or you can toggle per family in <strong>Families &amp; Access</strong>).
+                      }
+                    </small>
+                  }
+                </p>
               </div>
 
               <div class="feature-controls">
+                @if (mod.key === 'islamic_studies') {
+                  <div class="tier-segment" role="group" aria-label="Islamic Studies visibility mode">
+                    <button
+                      type="button"
+                      class="seg-btn"
+                      [class.active]="islamicAccessMode() === 'self_opt_in'"
+                      [disabled]="isSavingConfig()"
+                      (click)="setIslamicAccessMode('self_opt_in')"
+                    >
+                      🙋 Family Opt-In
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-btn seg-paid"
+                      [class.active]="islamicAccessMode() === 'admin_only'"
+                      [disabled]="isSavingConfig()"
+                      (click)="setIslamicAccessMode('admin_only')"
+                    >
+                      🛡️ Admin Invite Only
+                    </button>
+                  </div>
+                }
                 <div class="tier-segment" role="group" [attr.aria-label]="'Pricing tier for ' + mod.label">
                   <button
                     type="button"
@@ -743,11 +782,50 @@
                   <span class="badge" [class.badge-gold]="getModuleAccess(mod.key) === 'paid'" [class.badge-teal]="getModuleAccess(mod.key) === 'free'">
                     {{ getModuleAccess(mod.key) === 'paid' ? '👑 Paid' : '🆓 Free' }}
                   </span>
+                  @if (mod.key === 'islamic_studies') {
+                    <span class="badge badge-blue">
+                      {{ islamicAccessMode() === 'admin_only' ? '🛡️ Admin Invite Only' : '🙋 Family Opt-In' }}
+                    </span>
+                  }
                 </div>
-                <p class="muted feature-desc">{{ mod.description }}</p>
+                <p class="muted feature-desc">
+                  {{ mod.description }}
+                  @if (mod.key === 'islamic_studies') {
+                    <br />
+                    <small>
+                      @if (islamicAccessMode() === 'admin_only') {
+                        Hidden from signup &amp; Parent Dashboard — only you can turn it ON per family in <strong>Families &amp; Access</strong>.
+                      } @else {
+                        Default OFF for everyone; Muslim families can opt in at signup or in their Parent Dashboard (or you can toggle per family in <strong>Families &amp; Access</strong>).
+                      }
+                    </small>
+                  }
+                </p>
               </div>
 
               <div class="feature-controls">
+                @if (mod.key === 'islamic_studies') {
+                  <div class="tier-segment" role="group" aria-label="Islamic Studies visibility mode">
+                    <button
+                      type="button"
+                      class="seg-btn"
+                      [class.active]="islamicAccessMode() === 'self_opt_in'"
+                      [disabled]="isSavingConfig()"
+                      (click)="setIslamicAccessMode('self_opt_in')"
+                    >
+                      🙋 Family Opt-In
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-btn seg-paid"
+                      [class.active]="islamicAccessMode() === 'admin_only'"
+                      [disabled]="isSavingConfig()"
+                      (click)="setIslamicAccessMode('admin_only')"
+                    >
+                      🛡️ Admin Invite Only
+                    </button>
+                  </div>
+                }
                 <div class="tier-segment" role="group" [attr.aria-label]="'Pricing tier for ' + mod.label">
                   <button
                     type="button"

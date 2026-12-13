@@ -48,7 +48,10 @@ export class ParentDashboardComponent implements OnInit {
     return role === 'owner' || role === 'admin';
   });
   readonly showIslamicOptInToggle = computed<boolean>(
-    () => this.isAdminOrOwner() || this.platformConfig.isModuleEnabled('islamic_studies')
+    () =>
+      this.isAdminOrOwner() ||
+      (this.platformConfig.isModuleEnabled('islamic_studies') &&
+        this.platformConfig.isIslamicSelfOptIn())
   );
   readonly familyIslamicEnabled = computed<boolean>(() =>
     Boolean(this.parent()?.islamicStudiesEnabled)
