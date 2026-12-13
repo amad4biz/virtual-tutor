@@ -1016,6 +1016,22 @@ export interface IslamicOverviewResponse {
   duas: DailyDuaItem[];
 }
 
+export interface HifzEvaluationWord {
+  expectedWord: string;
+  status: 'correct' | 'needs_practice' | 'skipped';
+}
+
+export interface HifzEvaluationResult {
+  surahNumber: number;
+  ayahNumber: number;
+  heardArabic: string;
+  accuracyPct: number;
+  passed: boolean;
+  wordBreakdown: HifzEvaluationWord[];
+  tajweedTip: string;
+  encouragementMessage: string;
+}
+
 export function formatGradeLabel(gradeLevel: number): string {
   return gradeLevel === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
 }

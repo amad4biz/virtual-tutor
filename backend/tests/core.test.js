@@ -40,6 +40,7 @@ import {
   computeNextReviewIntervalDays,
 } from '../data/quranHifzSurahs.js';
 import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
+import { buildArabicWordBreakdown, normalizeArabicToken } from '../services/hifzEvaluator.js';
 import { generateFreshMathProblems } from '../services/mathProblemGenerator.js';
 import {
   getDefaultPlatformConfig,
@@ -565,4 +566,27 @@ test('Islamic Studies curriculum: 28 Arabic letters, 10 Hifz surahs, daily 1-2 a
   // islamic_studies defaults OFF in platformConfig so families don't see it until Admin enables it
   const defaults = getDefaultPlatformConfig();
   assert.equal(defaults.modules.islamic_studies.enabled, false);
+});
+
+test('Hifz Arabic word breakdown normalizes Tashkeel and computes deterministic accuracy', () => {
+  assert.equal(normalizeArabicToken('أَحَدٌ'), 'احد');
+  assert.equal(normalizeArabicToken('الصَّمَدُ'), 'الصمد');
+
+  const perfect = buildArabicWordBreakdown('قُلْ هُوَ اللَّهُ أَحَدٌ', 'قل هو الله احد', []);
+  assert.equal(perfect.accuracyPct, 100);
+  assert.equal(perfect.passed, true);
+  assert.equal(perfect.wordBreakdown.length, 4);
+
+  const partial = buildArabicWordBreakdown(
+    'قُلْ هُوَ اللَّهُ أَحَدٌ',
+    'قل هو الله',
+    [{ expectedWord: 'أحد', status: 'skipped' }]
+  );
+  assert.equal(partial.accuracyPct, 75);
+  assert.equal(partial.passed, true);
+  assert.equal(partial.wordBreakdown[3].status, 'skipped');
+
+  const silent = buildArabicWordBreakdown('قُلْ هُوَ اللَّهُ أَحَدٌ', '', []);
+  assert.equal(silent.accuracyPct, 0);
+  assert.equal(silent.passed, false);
 });

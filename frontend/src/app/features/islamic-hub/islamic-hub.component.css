@@ -929,3 +929,69 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- AI Hifz Recitation Feedback ---- */
+.ai-eval-card {
+  background: #fffbeb;
+  border: 1.5px solid #fde68a;
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ai-eval-card.ai-eval-passed {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.ai-eval-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ai-word-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ai-word-chip {
+  font-family: 'Noto Naskh Arabic', serif;
+  font-size: 1.45rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 10px;
+}
+
+.ai-word-chip.word-ok {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.ai-word-chip.word-practice {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px dashed #d97706;
+}
+
+.ai-word-chip.word-skip {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px dashed #dc2626;
+}
+
+.ai-praise {
+  margin: 0;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ai-tip {
+  margin: 0;
+  font-size: 0.9rem;
+}

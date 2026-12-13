@@ -15,6 +15,7 @@ import {
   ArabicLetterItem,
   DailyDuaItem,
   HifzAyahItem,
+  HifzEvaluationResult,
   IslamicLesson,
   IslamicOverviewResponse,
 } from '../../core/models/tutor.models';
@@ -71,10 +72,14 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly activeChainIndex = signal<number>(-1);
   readonly isSavingHifz = signal<boolean>(false);
 
-  // Local-only in-browser recording ("Record & Compare" — never uploaded)
+  // Local-only in-browser recording ("Record & Compare") + optional AI Recitation Check
   readonly isRecordingSelf = signal<boolean>(false);
+  readonly recordingMode = signal<'self' | 'ai'>('self');
   readonly selfRecordingUrl = signal<string | null>(null);
+  readonly isCheckingRecitation = signal<boolean>(false);
+  readonly hifzEvaluation = signal<HifzEvaluationResult | null>(null);
   readonly micError = signal<string | null>(null);
+  readonly isSpeakingArabic = signal<boolean>(false);
 
   // ---- Arabic Alphabet Studio state ----
   readonly selectedLetterId = signal<string>('alif');
@@ -131,6 +136,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   });
 
   private audioEl: HTMLAudioElement | null = null;
+  private arabicAudioEl: HTMLAudioElement | null = null;
+  private readonly arabicAudioCache = new Map<string, string>();
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private recordedChunks: Blob[] = [];
@@ -157,8 +164,13 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopAudioPlayback();
+    this.stopArabicAudio();
     this.stopSelfRecording();
     this.clearSelfRecordingUrl();
+    for (const url of this.arabicAudioCache.values()) {
+      URL.revokeObjectURL(url);
+    }
+    this.arabicAudioCache.clear();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -282,6 +294,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.recallStage.set('read');
     this.revealedWords.set(new Set());
     this.completedRepeatsForAyah.set(0);
+    this.hifzEvaluation.set(null);
     this.clearSelfRecordingUrl();
     this.micError.set(null);
   }
@@ -434,8 +447,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.currentRepeat.set(0);
   }
 
-  // Local-only browser mic recording ("Record & Compare" — zero upload)
-  async toggleSelfRecording(): Promise<void> {
+  // Browser mic recording: 'self' stays 100% local, 'ai' sends transient clip to Gemini for word-by-word feedback
+  async toggleSelfRecording(mode: 'self' | 'ai' = 'self'): Promise<void> {
     this.micError.set(null);
     if (this.isRecordingSelf()) {
       this.stopSelfRecording();
@@ -443,6 +456,10 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     }
     this.stopAudioPlayback();
     this.clearSelfRecordingUrl();
+    if (mode === 'ai') {
+      this.hifzEvaluation.set(null);
+    }
+    this.recordingMode.set(mode);
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       this.micError.set('Microphone recording is not supported in this browser.');
@@ -462,14 +479,50 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
         const url = URL.createObjectURL(blob);
         this.selfRecordingUrl.set(url);
         this.isRecordingSelf.set(false);
+        if (this.recordingMode() === 'ai') {
+          this.submitAiRecitationCheck(blob);
+        }
       };
       this.mediaRecorder = recorder;
       recorder.start();
       this.isRecordingSelf.set(true);
     } catch {
-      this.micError.set('Please allow microphone access to hear your own recitation back.');
+      this.micError.set('Please allow microphone access to record your recitation.');
       this.isRecordingSelf.set(false);
     }
+  }
+
+  private submitAiRecitationCheck(audioBlob: Blob): void {
+    const ayah = this.currentAyah();
+    const studentId = this.activeStudent().id;
+    if (!ayah || !studentId) return;
+
+    this.isCheckingRecitation.set(true);
+    this.micError.set(null);
+    this.islamicService
+      .evaluateHifzRecitation({
+        studentId,
+        surahNumber: ayah.surahNumber,
+        ayahNumber: ayah.number,
+        audioBlob,
+      })
+      .subscribe({
+        next: (result) => {
+          this.isCheckingRecitation.set(false);
+          this.hifzEvaluation.set(result);
+          if (result.passed) {
+            this.celebrationService.celebrateQuickWin(
+              `MashaAllah, ${this.activeStudent().name}! ${result.accuracyPct}% recitation match!`
+            );
+          }
+        },
+        error: (err) => {
+          this.isCheckingRecitation.set(false);
+          this.micError.set(
+            err?.error?.error || 'Could not run AI recitation check right now. Try again or listen back locally!'
+          );
+        },
+      });
   }
 
   private stopSelfRecording(): void {
@@ -582,13 +635,41 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     setTimeout(() => this.resetTraceCanvas(), 30);
   }
 
-  speakArabic(arabicText: string, fallbackEnglish = ''): void {
+  private stopArabicAudio(): void {
+    if (this.arabicAudioEl) {
+      this.arabicAudioEl.pause();
+      this.arabicAudioEl.onended = null;
+      this.arabicAudioEl.onerror = null;
+      this.arabicAudioEl = null;
+    }
+    this.isSpeakingArabic.set(false);
+  }
+
+  private playCachedArabicBlobUrl(url: string, fallbackArabic: string, fallbackEnglish: string): void {
+    this.stopArabicAudio();
+    const audio = new Audio(url);
+    this.arabicAudioEl = audio;
+    this.isSpeakingArabic.set(true);
+    audio.onended = () => this.isSpeakingArabic.set(false);
+    audio.onerror = () => {
+      this.isSpeakingArabic.set(false);
+      this.speakArabicBrowserFallback(fallbackArabic, fallbackEnglish);
+    };
+    audio.play().catch(() => {
+      this.isSpeakingArabic.set(false);
+      this.speakArabicBrowserFallback(fallbackArabic, fallbackEnglish);
+    });
+  }
+
+  private speakArabicBrowserFallback(arabicText: string, fallbackEnglish = ''): void {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
       const voices = window.speechSynthesis.getVoices();
       const arabicVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-      const utter = new SpeechSynthesisUtterance(arabicVoice ? arabicText : fallbackEnglish || arabicText);
+      const utter = new SpeechSynthesisUtterance(
+        arabicVoice ? arabicText : fallbackEnglish || arabicText
+      );
       utter.lang = arabicVoice ? arabicVoice.lang : 'en-US';
       if (arabicVoice) utter.voice = arabicVoice;
       utter.rate = 0.8;
@@ -596,6 +677,36 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     } catch {
       // Ignore speech errors
     }
+  }
+
+  speakArabic(arabicText: string, fallbackEnglish = ''): void {
+    const clean = String(arabicText || '').trim();
+    if (!clean) return;
+    this.stopArabicAudio();
+
+    const cachedUrl = this.arabicAudioCache.get(clean);
+    if (cachedUrl) {
+      this.playCachedArabicBlobUrl(cachedUrl, clean, fallbackEnglish);
+      return;
+    }
+
+    this.isSpeakingArabic.set(true);
+    this.islamicService.synthesizeArabicSpeech(clean).subscribe({
+      next: (blob) => {
+        if (!blob || blob.size < 100) {
+          this.isSpeakingArabic.set(false);
+          this.speakArabicBrowserFallback(clean, fallbackEnglish);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        this.arabicAudioCache.set(clean, url);
+        this.playCachedArabicBlobUrl(url, clean, fallbackEnglish);
+      },
+      error: () => {
+        this.isSpeakingArabic.set(false);
+        this.speakArabicBrowserFallback(clean, fallbackEnglish);
+      },
+    });
   }
 
   resetTraceCanvas(): void {

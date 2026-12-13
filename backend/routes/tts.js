@@ -66,10 +66,17 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function synthesizeViaElevenLabs({ endpoint, apiKey, text, voiceSettings }) {
+async function synthesizeViaElevenLabs({ endpoint, apiKey, text, voiceSettings, languageCode = null }) {
   const maxAttempts = 2;
   let lastStatus = 502;
   let lastBody = '';
+
+  const payload = {
+    text,
+    model_id: ELEVENLABS_MODEL_ID,
+    voice_settings: voiceSettings,
+    ...(languageCode ? { language_code: languageCode } : {}),
+  };
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -80,11 +87,7 @@ async function synthesizeViaElevenLabs({ endpoint, apiKey, text, voiceSettings }
           'Content-Type': 'application/json',
           Accept: 'audio/mpeg',
         },
-        body: JSON.stringify({
-          text,
-          model_id: ELEVENLABS_MODEL_ID,
-          voice_settings: voiceSettings,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (elevenRes.ok) {
@@ -137,6 +140,7 @@ router.post('/speak', async (req, res, next) => {
 
     const text = rawText.slice(0, MAX_TEXT_LENGTH);
     const voiceStyle = req.body.style === 'teacher' ? 'teacher' : 'normal';
+    const languageCode = req.body.language === 'ar' ? 'ar' : null;
     const apiKey = process.env.ELEVENLABS_API_KEY || '';
     const voiceId = process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
 
@@ -150,7 +154,9 @@ router.post('/speak', async (req, res, next) => {
     const normalizedForKey = text.toLowerCase().replace(/\s+/g, ' ').trim();
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${voiceId}:${ELEVENLABS_MODEL_ID}:${voiceStyle}:${normalizedForKey}`)
+      .update(
+        `${voiceId}:${ELEVENLABS_MODEL_ID}:${voiceStyle}:${languageCode || 'en'}:${normalizedForKey}`
+      )
       .digest('hex');
     const cachedFilePath = path.join(ttsCacheDir, `${cacheKey}.mp3`);
 
@@ -198,7 +204,14 @@ router.post('/speak', async (req, res, next) => {
     )}?output_format=mp3_44100_128`;
 
     const voiceSettings =
-      voiceStyle === 'teacher'
+      languageCode === 'ar'
+        ? {
+            stability: 0.78,
+            similarity_boost: 0.8,
+            style: 0.08,
+            use_speaker_boost: true,
+          }
+        : voiceStyle === 'teacher'
         ? {
             stability: 0.72,
             similarity_boost: 0.78,
@@ -222,6 +235,7 @@ router.post('/speak', async (req, res, next) => {
           apiKey,
           text,
           voiceSettings,
+          languageCode,
         });
         try {
           await fs.writeFile(cachedFilePath, audioBuffer);

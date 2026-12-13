@@ -41,6 +41,15 @@ A full-stack monorepo for an elementary school (Grades K–6) virtual tutor app 
    ```
    Open `http://localhost:4200` (Angular proxies `/api` and `/videos` to `http://localhost:3000`).
 
+### Local Development Accounts (`localhost` only)
+
+| Account | Email | Local Password | Parent PIN | Role |
+| :--- | :--- | :--- | :--- | :--- |
+| **Local Owner** | `amadou4life@gmail.com` | `BalalLocal123!` | `1234` | `owner` |
+| **Seeded Demo Family** | `jordan.rivera@professorowl.app` | `OwlTutor123!` | `1234` | `owner` (dev) |
+
+> **Note:** These passwords are for **local MySQL (`localhost`) development only** and do not affect your live Railway production database.
+
 ## API Endpoints
 
 | Method | Path | Description |

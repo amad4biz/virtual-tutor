@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  HifzEvaluationResult,
   HifzMission,
   IslamicOverviewResponse,
   IslamicStudentSettings,
@@ -108,5 +109,27 @@ export class IslamicService {
       starsAwarded: number;
       reward?: Record<string, unknown> | null;
     }>('/api/islamic/duas/toggle', payload);
+  }
+
+  evaluateHifzRecitation(payload: {
+    studentId: number;
+    surahNumber: number;
+    ayahNumber: number;
+    audioBlob: Blob;
+  }): Observable<HifzEvaluationResult> {
+    const formData = new FormData();
+    formData.append('studentId', String(payload.studentId));
+    formData.append('surahNumber', String(payload.surahNumber));
+    formData.append('ayahNumber', String(payload.ayahNumber));
+    formData.append('audio', payload.audioBlob, 'recitation.webm');
+    return this.http.post<HifzEvaluationResult>('/api/islamic/hifz/evaluate', formData);
+  }
+
+  synthesizeArabicSpeech(text: string): Observable<Blob> {
+    return this.http.post(
+      '/api/tts/speak',
+      { text, style: 'teacher', language: 'ar' },
+      { responseType: 'blob' }
+    );
   }
 }

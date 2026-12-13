@@ -317,15 +317,32 @@
               </div>
             </div>
 
-            <!-- Local-Only Mic Practice + Mark Memorized CTA -->
+            <!-- Local Mic Practice + AI Recitation Check + Mark Memorized CTA -->
             <div class="ayah-footer-actions">
               <div class="self-record-box">
                 <button
                   type="button"
-                  class="btn btn-outline btn-sm"
-                  (click)="toggleSelfRecording()"
+                  class="btn btn-sm"
+                  [class.btn-primary]="!(isRecordingSelf() && recordingMode() === 'ai')"
+                  [class.btn-danger]="isRecordingSelf() && recordingMode() === 'ai'"
+                  [disabled]="isCheckingRecitation() || (isRecordingSelf() && recordingMode() === 'self')"
+                  (click)="toggleSelfRecording('ai')"
                 >
-                  {{ isRecordingSelf() ? '⏹️ Stop Recording' : '🎙️ Record &amp; Hear Myself' }}
+                  @if (isCheckingRecitation()) {
+                    ✨ Checking Recitation...
+                  } @else if (isRecordingSelf() && recordingMode() === 'ai') {
+                    ⏹️ Stop &amp; Check with AI
+                  } @else {
+                    🤖 Check My Recitation (AI)
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [disabled]="isCheckingRecitation() || (isRecordingSelf() && recordingMode() === 'ai')"
+                  (click)="toggleSelfRecording('self')"
+                >
+                  {{ isRecordingSelf() && recordingMode() === 'self' ? '⏹️ Stop Recording' : '🎙️ Record &amp; Hear Myself' }}
                 </button>
                 @if (selfRecordingUrl(); as url) {
                   <audio class="self-audio" [src]="url" controls></audio>
@@ -350,6 +367,32 @@
                 }
               </button>
             </div>
+
+            <!-- AI Recitation Word-by-Word Feedback Card -->
+            @if (hifzEvaluation(); as evalRes) {
+              <div class="ai-eval-card" [class.ai-eval-passed]="evalRes.passed">
+                <div class="ai-eval-head">
+                  <strong>🤖 AI Recitation Feedback</strong>
+                  <span class="badge" [class.badge-green]="evalRes.passed" [class.badge-gold]="!evalRes.passed">
+                    {{ evalRes.accuracyPct }}% Match {{ evalRes.passed ? '🌟' : '💪' }}
+                  </span>
+                </div>
+                <div class="ai-word-chips" dir="rtl">
+                  @for (w of evalRes.wordBreakdown; track $index) {
+                    <span
+                      class="ai-word-chip"
+                      [class.word-ok]="w.status === 'correct'"
+                      [class.word-practice]="w.status === 'needs_practice'"
+                      [class.word-skip]="w.status === 'skipped'"
+                    >
+                      {{ w.expectedWord }}
+                    </span>
+                  }
+                </div>
+                <p class="ai-praise">{{ evalRes.encouragementMessage }}</p>
+                <p class="muted ai-tip">💡 <strong>Tip:</strong> {{ evalRes.tajweedTip }}</p>
+              </div>
+            }
           </article>
         }
 

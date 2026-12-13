@@ -1,4 +1,8 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
+import multer from 'multer';
 import pool from '../config/mysql.js';
 import { ARABIC_ALPHABET, ARABIC_LETTER_MAP } from '../data/arabicAlphabet.js';
 import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
@@ -11,7 +15,18 @@ import {
   computeNextReviewIntervalDays,
 } from '../data/quranHifzSurahs.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
+import { checkDailyFeatureQuota } from '../services/aiCache.js';
+import { evaluateHifzRecitation } from '../services/hifzEvaluator.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const uploadsDir = path.resolve(__dirname, '..', 'uploads');
+
+const audioUpload = multer({
+  dest: uploadsDir,
+  limits: { fileSize: 15 * 1024 * 1024 },
+});
 
 const router = express.Router();
 
@@ -405,6 +420,78 @@ router.post('/hifz/ayat-complete', async (req, res, next) => {
     });
   } catch (err) {
     return next(err);
+  }
+});
+
+/**
+ * POST /api/islamic/hifz/evaluate
+ * COPPA-safe transient AI evaluation of a child's Quran ayat recitation against verified Arabic text.
+ * Uploaded audio is deleted immediately in `finally`.
+ */
+router.post('/hifz/evaluate', audioUpload.single('audio'), async (req, res, next) => {
+  const uploadedPath = req.file?.path;
+  try {
+    await ensureIslamicTables();
+    if (!req.file) {
+      return res.status(400).json({ error: 'Please record your recitation first before checking.' });
+    }
+
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const surahNumber = Number(req.body?.surahNumber);
+    const ayahNumber = Number(req.body?.ayahNumber);
+
+    const surah = HIFZ_SURAH_MAP.get(surahNumber);
+    const ayah = surah?.ayat.find((a) => a.number === ayahNumber);
+    if (!surah || !ayah) {
+      return res.status(400).json({ error: 'Invalid Surah or Ayat number.' });
+    }
+
+    const isStaff = req.parent?.role === 'owner' || req.parent?.role === 'admin';
+    if (!isStaff) {
+      const quota = await checkDailyFeatureQuota({
+        parentId: req.parent.id,
+        feature: 'hifz_evaluate',
+        maxPerDay: Number(process.env.MAX_HIFZ_CHECKS_PER_DAY || 30),
+      });
+      if (!quota.allowed) {
+        return res.status(429).json({
+          error: `Daily AI recitation check limit (${quota.limit}/day) reached. You can still use "Record & Hear Myself" unlimited times!`,
+          code: 'HIFZ_DAILY_QUOTA',
+        });
+      }
+    }
+
+    const audioBuffer = await fs.readFile(uploadedPath);
+    if (!audioBuffer || audioBuffer.length < 300) {
+      return res.status(400).json({
+        error: 'Recording was too short. Hold and recite the ayat clearly, then tap Stop & Check!',
+      });
+    }
+
+    const evaluation = await evaluateHifzRecitation({
+      audioBuffer,
+      mimeType: req.file.mimetype || 'audio/webm',
+      surahName: surah.name,
+      ayahNumber: ayah.number,
+      expectedArabic: ayah.arabic,
+      expectedTransliteration: ayah.transliteration,
+      gradeLevel: student.grade_level,
+      studentName: student.name,
+      parentId: req.parent.id,
+      studentId: student.id,
+    });
+
+    return res.json({
+      surahNumber,
+      ayahNumber,
+      ...evaluation,
+    });
+  } catch (err) {
+    return next(err);
+  } finally {
+    if (uploadedPath) {
+      await fs.unlink(uploadedPath).catch(() => {});
+    }
   }
 });
 
