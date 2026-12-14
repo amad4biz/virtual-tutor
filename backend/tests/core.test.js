@@ -23,6 +23,7 @@ import {
   recordPinFailure,
   securityHeaders,
 } from '../middleware/security.js';
+import { parseGeminiJson } from '../services/aiCache.js';
 import { getPlanCatalog, verifyStripeWebhookSignature } from '../services/billingService.js';
 import { getEmailProviderStatus, parseRecipientEmails } from '../services/emailSender.js';
 import {
@@ -841,4 +842,40 @@ test('K-6 Math Curriculum provides 140 skills (20/grade) with storyboards, domai
   for (let g = 0; g <= 6; g++) {
     assert.equal(countsByGrade.get(g), 20, `Expected 20 skills for Grade ${g}`);
   }
+});
+
+test('parseGeminiJson recovers cleanly from MAX_TOKENS truncation, fences, trailing commas, and raw newlines', () => {
+  // 1. Markdown fences + trailing commas + raw newline inside string
+  const fenced = '```json\n{"transcript":"Hello\nworld","misreadWords":[{"expectedWord":"world","spokenWord":"word","status":"mispronounced",},],}\n```';
+  const p1 = parseGeminiJson(fenced);
+  assert.equal(p1.transcript, 'Hello\nworld');
+  assert.equal(p1.misreadWords.length, 1);
+  assert.equal(p1.misreadWords[0].expectedWord, 'world');
+
+  // 2. Truncated right after comma inside object ("Expected property name or '}' in JSON")
+  const truncAfterPropComma =
+    '{"transcript":"The cat sat on the mat","misreadWords":[{"expectedWord":"sat","spokenWord":"sit","status":"mispronounced"},{"expectedWord":"mat",';
+  const p2 = parseGeminiJson(truncAfterPropComma);
+  assert.equal(p2.transcript, 'The cat sat on the mat');
+  assert.equal(p2.misreadWords.length, 2);
+  assert.equal(p2.misreadWords[0].expectedWord, 'sat');
+  assert.equal(p2.misreadWords[1].expectedWord, 'mat');
+
+  // 3. Truncated mid-key or after colon on a newly opened array item -> drops incomplete item cleanly
+  const truncMidKey =
+    '{"transcript":"Once upon a time","misreadWords":[{"expectedWord":"upon","spokenWord":"up","status":"mispronounced"},{"expectedWo';
+  const p3 = parseGeminiJson(truncMidKey);
+  assert.equal(p3.misreadWords.length, 1);
+  assert.equal(p3.misreadWords[0].expectedWord, 'upon');
+
+  const truncAfterColon =
+    '{"transcript":"Once upon a time","misreadWords":[{"expectedWord":';
+  const p4 = parseGeminiJson(truncAfterColon);
+  assert.deepEqual(p4.misreadWords, []);
+
+  // 4. Truncated mid-string value with trailing escape backslash
+  const truncMidValue =
+    '{"transcript":"She read \\"bright\\" today","focusPhonicsRule":"igh trigraph\\';
+  const p5 = parseGeminiJson(truncMidValue);
+  assert.equal(p5.focusPhonicsRule, 'igh trigraph');
 });

@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { logAiUsage } from './aiCache.js';
+import { logAiUsage, parseGeminiJson } from './aiCache.js';
 
 let cachedClient = null;
 
@@ -243,7 +243,7 @@ Transcribe the child's audio, report ONLY non-correct words in misreadWords, and
       responseMimeType: 'application/json',
       responseSchema: readingEvaluationSchema,
       temperature: 0.2,
-      maxOutputTokens: 550,
+      maxOutputTokens: 2500,
     },
   });
 
@@ -261,7 +261,7 @@ Transcribe the child's audio, report ONLY non-correct words in misreadWords, and
     throw new Error('Gemini returned an empty response while evaluating reading audio.');
   }
 
-  const parsed = JSON.parse(rawText);
+  const parsed = parseGeminiJson(rawText);
   const { wordBreakdown, accuracyPct } = buildWordBreakdown(
     cleanExpected,
     parsed.transcript,

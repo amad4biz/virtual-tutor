@@ -3,6 +3,7 @@ import {
   getCachedAiResponse,
   hashCacheKey,
   logAiUsage,
+  parseGeminiJson,
   setCachedAiResponse,
 } from './aiCache.js';
 
@@ -85,7 +86,7 @@ export async function extractBookPageText({ imageBuffer, mimeType, parentId = nu
       responseMimeType: 'application/json',
       responseSchema: storybookOcrSchema,
       temperature: 0.1,
-      maxOutputTokens: 600,
+      maxOutputTokens: 2000,
     },
   });
 
@@ -102,7 +103,7 @@ export async function extractBookPageText({ imageBuffer, mimeType, parentId = nu
     throw new Error('Gemini returned an empty response while scanning the book page.');
   }
 
-  const parsed = JSON.parse(rawText);
+  const parsed = parseGeminiJson(rawText);
   const words = String(parsed.cleanedText || '')
     .trim()
     .split(/\s+/)

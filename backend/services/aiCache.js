@@ -2,6 +2,213 @@ import crypto from 'node:crypto';
 import pool from '../config/mysql.js';
 
 /**
+ * Sanitizes string literal contents when repairing slightly malformed or truncated LLM JSON
+ * (escapes raw control chars and trims incomplete trailing escape sequences).
+ */
+function sanitizeJsonStringInner(inner) {
+  let trailingBackslashes = 0;
+  for (let i = inner.length - 1; i >= 0 && inner[i] === '\\'; i--) {
+    trailingBackslashes++;
+  }
+  let safe = trailingBackslashes % 2 === 1 ? inner.slice(0, -1) : inner;
+  safe = safe.replace(/(^|[^\\])(\\\\)*\\u[0-9a-fA-F]{0,3}$/, '$1$2');
+
+  let out = '';
+  for (let i = 0; i < safe.length; i++) {
+    const code = safe.charCodeAt(i);
+    if (code < 0x20) {
+      if (code === 0x0a) out += '\\n';
+      else if (code === 0x0d) out += '\\r';
+      else if (code === 0x09) out += '\\t';
+      else out += `\\u${code.toString(16).padStart(4, '0')}`;
+    } else {
+      out += safe[i];
+    }
+  }
+  return `"${out}"`;
+}
+
+function computeOpenContainerStack(tokens) {
+  const stack = [];
+  for (const tok of tokens) {
+    if (tok.type === '{' || tok.type === '[') {
+      stack.push(tok.type);
+    } else if (tok.type === '}' && stack[stack.length - 1] === '{') {
+      stack.pop();
+    } else if (tok.type === ']' && stack[stack.length - 1] === '[') {
+      stack.pop();
+    }
+  }
+  return stack;
+}
+
+/**
+ * Parses structured JSON returned by Gemini, recovering cleanly from markdown code fences,
+ * raw control characters inside strings, trailing commas, or MAX_TOKENS mid-stream truncation.
+ */
+export function parseGeminiJson(rawText) {
+  if (typeof rawText !== 'string' || !rawText.trim()) {
+    throw new Error('Gemini returned an empty JSON response.');
+  }
+
+  let cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  const firstObj = cleaned.indexOf('{');
+  const firstArr = cleaned.indexOf('[');
+  let startIdx = -1;
+  if (firstObj >= 0 && firstArr >= 0) startIdx = Math.min(firstObj, firstArr);
+  else startIdx = Math.max(firstObj, firstArr);
+  if (startIdx > 0) {
+    cleaned = cleaned.slice(startIdx);
+  }
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Fall through to deterministic token-level JSON repair
+  }
+
+  const validNumberRe = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+  const tokens = [];
+  let i = 0;
+
+  while (i < cleaned.length) {
+    const ch = cleaned[i];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    if (ch === '{' || ch === '}' || ch === '[' || ch === ']' || ch === ':' || ch === ',') {
+      tokens.push({ type: ch, text: ch, endIndex: i + 1 });
+      i++;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      let escaped = false;
+      let closed = false;
+      while (j < cleaned.length) {
+        const c = cleaned[j];
+        if (escaped) {
+          escaped = false;
+        } else if (c === '\\') {
+          escaped = true;
+        } else if (c === '"') {
+          closed = true;
+          break;
+        }
+        j++;
+      }
+      const inner = cleaned.slice(i + 1, j);
+      tokens.push({
+        type: 'string',
+        text: sanitizeJsonStringInner(inner),
+        closed,
+        endIndex: closed ? j + 1 : j,
+      });
+      i = closed ? j + 1 : cleaned.length;
+      continue;
+    }
+
+    let j = i;
+    while (j < cleaned.length && !/[\s{}[\]:,"]/.test(cleaned[j])) {
+      j++;
+    }
+    const word = cleaned.slice(i, j);
+    const valid = word === 'true' || word === 'false' || word === 'null' || validNumberRe.test(word);
+    tokens.push({ type: 'primitive', text: word, valid, endIndex: j });
+    i = j;
+  }
+
+  // Strip stray trailing commas immediately preceding } or ]
+  const normalized = [];
+  for (let k = 0; k < tokens.length; k++) {
+    const cur = tokens[k];
+    const next = tokens[k + 1];
+    if (cur.type === ',' && (next?.type === '}' || next?.type === ']')) {
+      continue;
+    }
+    normalized.push(cur);
+  }
+
+  // If root JSON container closed completely before trailing text, try parsing just the root value
+  const runningStack = [];
+  for (let k = 0; k < normalized.length; k++) {
+    const t = normalized[k];
+    if (t.type === '{' || t.type === '[') runningStack.push(t.type);
+    else if (t.type === '}' && runningStack[runningStack.length - 1] === '{') runningStack.pop();
+    else if (t.type === ']' && runningStack[runningStack.length - 1] === '[') runningStack.pop();
+    if (k > 0 && runningStack.length === 0 && k < normalized.length - 1) {
+      const rootCandidate = normalized
+        .slice(0, k + 1)
+        .map((tok) => tok.text)
+        .join('');
+      try {
+        return JSON.parse(rootCandidate);
+      } catch {
+        break;
+      }
+    }
+  }
+
+  // Trim any incomplete trailing token(s) left by MAX_TOKENS truncation
+  while (normalized.length > 0) {
+    const last = normalized[normalized.length - 1];
+    const prev = normalized[normalized.length - 2];
+    const stack = computeOpenContainerStack(normalized);
+    const topContainer = stack[stack.length - 1];
+
+    if (last.type === 'primitive' && !last.valid) {
+      normalized.pop();
+      continue;
+    }
+    if (last.type === 'string' && !last.closed) {
+      if (topContainer === '{' && (!prev || prev.type === '{' || prev.type === ',')) {
+        normalized.pop();
+      } else {
+        last.closed = true;
+      }
+      continue;
+    }
+    if (last.type === ',') {
+      normalized.pop();
+      continue;
+    }
+    if (last.type === ':') {
+      normalized.pop();
+      if (normalized[normalized.length - 1]?.type === 'string') {
+        normalized.pop();
+      }
+      continue;
+    }
+    if (topContainer === '{' && last.type === 'string' && (prev?.type === '{' || prev?.type === ',')) {
+      normalized.pop();
+      continue;
+    }
+    if (
+      last.type === '{' &&
+      (prev?.type === '[' || (prev?.type === ',' && stack[stack.length - 2] === '['))
+    ) {
+      normalized.pop();
+      continue;
+    }
+    break;
+  }
+
+  const finalStack = computeOpenContainerStack(normalized);
+  const closers = finalStack
+    .reverse()
+    .map((open) => (open === '{' ? '}' : ']'))
+    .join('');
+  const repaired = normalized.map((tok) => tok.text).join('') + closers;
+  return JSON.parse(repaired);
+}
+
+/**
  * Produces a deterministic 64-char SHA-256 cache key from strings or Buffers.
  */
 export function hashCacheKey(...parts) {

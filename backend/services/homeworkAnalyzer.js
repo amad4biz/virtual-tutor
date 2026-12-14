@@ -3,6 +3,7 @@ import {
   getCachedAiResponse,
   hashCacheKey,
   logAiUsage,
+  parseGeminiJson,
   setCachedAiResponse,
 } from './aiCache.js';
 import { validateLessonSlides } from './slideVisualValidator.js';
@@ -294,7 +295,7 @@ Return conceptTag (snake_case), 3 Twin Problems in practiceProblems (copy #1 int
       responseMimeType: 'application/json',
       responseSchema: homeworkResponseSchema,
       temperature: 0.35,
-      maxOutputTokens: 1400,
+      maxOutputTokens: 3000,
     },
   });
 
@@ -312,7 +313,7 @@ Return conceptTag (snake_case), 3 Twin Problems in practiceProblems (copy #1 int
     throw new Error('Gemini returned an empty response while analyzing homework.');
   }
 
-  const parsed = validateLessonSlides(JSON.parse(rawText));
+  const parsed = validateLessonSlides(parseGeminiJson(rawText));
   parsed.conceptTag = normalizeConceptTag(parsed.conceptTag, gradeLevel);
 
   parsed.twinProblem = normalizeProblemChoice(parsed.twinProblem);

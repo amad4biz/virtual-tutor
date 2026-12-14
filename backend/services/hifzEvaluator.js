@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { logAiUsage } from './aiCache.js';
+import { logAiUsage, parseGeminiJson } from './aiCache.js';
 
 let cachedClient = null;
 
@@ -171,7 +171,7 @@ Transcribe what the child recited in heardArabic, report ONLY words needing prac
       responseMimeType: 'application/json',
       responseSchema: hifzEvaluationSchema,
       temperature: 0.2,
-      maxOutputTokens: 450,
+      maxOutputTokens: 1800,
     },
   });
 
@@ -189,7 +189,7 @@ Transcribe what the child recited in heardArabic, report ONLY words needing prac
     throw new Error('Gemini returned an empty response while checking recitation audio.');
   }
 
-  const parsed = JSON.parse(rawText);
+  const parsed = parseGeminiJson(rawText);
   const { wordBreakdown, accuracyPct, passed } = buildArabicWordBreakdown(
     cleanArabic,
     parsed.heardArabic,

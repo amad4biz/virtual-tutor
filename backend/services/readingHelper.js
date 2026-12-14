@@ -4,6 +4,7 @@ import {
   getCachedAiResponse,
   hashCacheKey,
   logAiUsage,
+  parseGeminiJson,
   setCachedAiResponse,
 } from './aiCache.js';
 
@@ -307,7 +308,7 @@ export async function defineWordForChild({
             required: ['syllables', 'partOfSpeech', 'kidDefinition', 'exampleSentence', 'funEmoji'],
           },
           temperature: 0.25,
-          maxOutputTokens: 180,
+          maxOutputTokens: 500,
         },
       });
       logAiUsage({
@@ -318,7 +319,7 @@ export async function defineWordForChild({
         parentId,
         studentId,
       });
-      const parsed = JSON.parse(response.text);
+      const parsed = parseGeminiJson(response.text);
       await setCachedAiResponse(cacheKey, 'define_word', parsed);
       return { word: cleanWord, ...parsed, source: 'gemini' };
     } catch {
@@ -431,7 +432,7 @@ export async function generateComprehensionQuiz({
             required: ['questions'],
           },
           temperature: fresh ? 0.75 : 0.3,
-          maxOutputTokens: 350,
+          maxOutputTokens: 1000,
         },
       });
       logAiUsage({
@@ -442,7 +443,7 @@ export async function generateComprehensionQuiz({
         parentId,
         studentId,
       });
-      const parsed = JSON.parse(response.text);
+      const parsed = parseGeminiJson(response.text);
       if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
         const sliced = parsed.questions.slice(0, 2);
         for (const q of sliced) {
@@ -563,7 +564,7 @@ Include 2 MCQs (4 choices each) grounded in the story.`,
         required: ['title', 'theme', 'passageText', 'questions'],
       },
       temperature: 0.75,
-      maxOutputTokens: 650,
+      maxOutputTokens: 1800,
     },
   });
 
@@ -576,7 +577,7 @@ Include 2 MCQs (4 choices each) grounded in the story.`,
     studentId,
   });
 
-  const parsed = JSON.parse(response.text);
+  const parsed = parseGeminiJson(response.text);
   const questions = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 2) : [];
   for (const q of questions) {
     if (Array.isArray(q.choices) && !q.choices.includes(q.correctChoice)) {

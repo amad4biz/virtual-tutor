@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { logAiUsage } from './aiCache.js';
+import { logAiUsage, parseGeminiJson } from './aiCache.js';
 
 let cachedClient = null;
 
@@ -91,7 +91,7 @@ Give 1 short kid-friendly sentence + 1 phonics/syllable hint (do not spell the w
         responseMimeType: 'application/json',
         responseSchema: wordPackSchema,
         temperature: 0.7,
-        maxOutputTokens: 700,
+        maxOutputTokens: 1500,
       },
     });
 
@@ -104,7 +104,7 @@ Give 1 short kid-friendly sentence + 1 phonics/syllable hint (do not spell the w
       studentId,
     });
 
-    const parsed = JSON.parse(response.text);
+    const parsed = parseGeminiJson(response.text);
     const results = [];
     const seen = new Set(excludeSet);
 
@@ -162,7 +162,7 @@ export async function enrichCustomSpellingWords({ words = [], gradeLevel = 3 }) 
         responseMimeType: 'application/json',
         responseSchema: wordPackSchema,
         temperature: 0.4,
-        maxOutputTokens: 700,
+        maxOutputTokens: 1500,
       },
     });
 
@@ -173,7 +173,7 @@ export async function enrichCustomSpellingWords({ words = [], gradeLevel = 3 }) 
       cacheHit: false,
     });
 
-    const parsed = JSON.parse(response.text);
+    const parsed = parseGeminiJson(response.text);
     const aiMap = new Map(
       (parsed.words || []).map((item) => [sanitizeWord(item.word), item])
     );

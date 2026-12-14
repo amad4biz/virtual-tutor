@@ -3,6 +3,7 @@ import {
   getCachedAiResponse,
   hashCacheKey,
   logAiUsage,
+  parseGeminiJson,
   setCachedAiResponse,
 } from './aiCache.js';
 import { validateLessonSlides } from './slideVisualValidator.js';
@@ -634,7 +635,7 @@ ${modeInstructions[mode] || modeInstructions.math_concept}`;
         responseMimeType: 'application/json',
         responseSchema: buildTeacherLessonSchema(mode),
         temperature: simpler ? 0.35 : 0.45,
-        maxOutputTokens: 900,
+        maxOutputTokens: 2200,
       },
     });
 
@@ -647,7 +648,7 @@ ${modeInstructions[mode] || modeInstructions.math_concept}`;
       studentId,
     });
 
-    const parsed = validateLessonSlides(JSON.parse(response.text));
+    const parsed = validateLessonSlides(parseGeminiJson(response.text));
     await setCachedAiResponse(cacheKey, 'teacher_explainer', parsed);
 
     return {

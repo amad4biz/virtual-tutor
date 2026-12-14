@@ -64,7 +64,7 @@ export class AdminConsoleComponent implements OnInit {
   readonly newPromoPercent = signal<number>(100);
   readonly newPromoDuration = signal<'forever' | 'once' | 'repeating'>('forever');
   readonly newPromoMonths = signal<number>(3);
-  readonly newPromoMaxUses = signal<string>('');
+  readonly newPromoMaxUses = signal<number | string | null>(null);
 
   // Error Logs tab state
   readonly errorLogs = signal<AppErrorLogItem[]>([]);
@@ -342,8 +342,17 @@ export class AdminConsoleComponent implements OnInit {
       this.errorMessage.set('Enter a promo code name first (for example: FAMILYFREE).');
       return;
     }
-    const maxUsesRaw = this.newPromoMaxUses().trim();
-    const maxRedemptions = maxUsesRaw ? Number(maxUsesRaw) : null;
+    const rawMaxUses = this.newPromoMaxUses();
+    const parsedMaxUses =
+      typeof rawMaxUses === 'number'
+        ? rawMaxUses
+        : typeof rawMaxUses === 'string' && rawMaxUses.trim() !== ''
+          ? Number(rawMaxUses.trim())
+          : null;
+    const maxRedemptions =
+      parsedMaxUses !== null && Number.isFinite(parsedMaxUses) && parsedMaxUses > 0
+        ? Math.floor(parsedMaxUses)
+        : null;
 
     this.isCreatingPromo.set(true);
     this.errorMessage.set(null);
@@ -355,14 +364,14 @@ export class AdminConsoleComponent implements OnInit {
         percentOff: Number(this.newPromoPercent()) || 100,
         duration: this.newPromoDuration(),
         durationInMonths: this.newPromoDuration() === 'repeating' ? Number(this.newPromoMonths()) || 3 : null,
-        maxRedemptions: maxRedemptions && maxRedemptions > 0 ? maxRedemptions : null,
+        maxRedemptions,
       })
       .subscribe({
         next: (res) => {
           this.isCreatingPromo.set(false);
           this.promoCodes.update((list) => [res.promoCode, ...list]);
           this.newPromoCode.set('');
-          this.newPromoMaxUses.set('');
+          this.newPromoMaxUses.set(null);
           this.noticeMessage.set(
             `🎟️ Created promo code "${res.promoCode.code}" (${res.promoCode.summary}). Share it directly or copy its invite link!`
           );
