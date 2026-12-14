@@ -800,17 +800,29 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const preferredMime = this.pickSupportedAudioMime();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       this.recordedChunks = [];
       recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) this.recordedChunks.push(ev.data);
+        if (ev.data && ev.data.size > 0) this.recordedChunks.push(ev.data);
       };
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(this.recordedChunks, { type: recorder.mimeType || 'audio/webm' });
+        const mimeType = recorder.mimeType || preferredMime || '';
+        const blob = mimeType
+          ? new Blob(this.recordedChunks, { type: mimeType })
+          : new Blob(this.recordedChunks);
+        this.isRecordingSelf.set(false);
+        if (blob.size < 400) {
+          const shortMsg = 'Recording was too short to hear — tap Record and read aloud clearly for a second or two!';
+          if (this.recordingMode() === 'qaida') this.qaidaMicError.set(shortMsg);
+          else if (this.recordingMode() === 'ai') this.micError.set(shortMsg);
+          return;
+        }
         const url = URL.createObjectURL(blob);
         this.selfRecordingUrl.set(url);
-        this.isRecordingSelf.set(false);
         if (this.recordingMode() === 'ai') {
           this.submitAiRecitationCheck(blob);
         } else if (this.recordingMode() === 'qaida') {
@@ -1789,23 +1801,34 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       this.storyMediaStream = stream;
-      const recorder = new MediaRecorder(stream);
+      const preferredMime = this.pickSupportedAudioMime();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       this.storyAudioChunks = [];
       this.storyShouldAutoSubmit = false;
 
       recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) this.storyAudioChunks.push(ev.data);
+        if (ev.data && ev.data.size > 0) this.storyAudioChunks.push(ev.data);
       };
       recorder.onstop = () => {
         this.cleanupStoryStream();
-        const blob = new Blob(this.storyAudioChunks, { type: recorder.mimeType || 'audio/webm' });
-        if (blob.size > 0) {
+        const mimeType = recorder.mimeType || preferredMime || '';
+        const blob = mimeType
+          ? new Blob(this.storyAudioChunks, { type: mimeType })
+          : new Blob(this.storyAudioChunks);
+        if (blob.size >= 400) {
           this.storyRecordedBlob.set(blob);
           this.storyRecordedAudioUrl.set(URL.createObjectURL(blob));
           if (this.storyShouldAutoSubmit) {
             this.storyShouldAutoSubmit = false;
             this.submitStoryRecording();
           }
+        } else {
+          this.storyShouldAutoSubmit = false;
+          this.storyReadError.set(
+            'That recording was too short to hear — tap Read Aloud and read for a couple of seconds!'
+          );
         }
       };
 
@@ -1863,12 +1886,23 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.storyReadError.set(null);
   }
 
+  private pickSupportedAudioMime(): string | null {
+    if (typeof MediaRecorder === 'undefined') return null;
+    const candidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+    ];
+    return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || null;
+  }
+
   submitStoryRecording(): void {
     const blob = this.storyRecordedBlob();
     const lesson = this.activeLesson();
     const student = this.activeStudent();
     const expectedText = this.activeStoryReadingText();
-    if (!blob || !lesson || !student?.id || !expectedText || this.isEvaluatingStory()) return;
+    if (!blob || blob.size < 400 || !lesson || !student?.id || !expectedText || this.isEvaluatingStory()) return;
 
     const elapsedSec = Math.max(
       2,

@@ -553,21 +553,32 @@ export class ReadingCoachComponent implements OnDestroy {
       };
 
       this.mediaRecorder.onstop = () => {
-        const mimeType = this.mediaRecorder?.mimeType || 'audio/webm';
-        const blob = new Blob(this.audioChunks, { type: mimeType });
+        const mimeType = this.mediaRecorder?.mimeType || preferredMime || '';
+        const blob = mimeType
+          ? new Blob(this.audioChunks, { type: mimeType })
+          : new Blob(this.audioChunks);
         const autoSubmit = this.shouldAutoSubmitOnStop;
         const durationSec = Math.max(0, (Date.now() - this.recordingStartedAt) / 1000);
         const heardSpeech = !this.vadReady || this.speechDetectedDuringRecording;
         this.shouldAutoSubmitOnStop = false;
 
-        this.recordedBlob.set(blob);
-        this.revokeAudioUrl();
-        this.recordedAudioUrl.set(URL.createObjectURL(blob));
         this.stopAutoFinishMonitors();
         this.stopMediaTracks();
 
+        if (blob.size < 400) {
+          this.clearRecording();
+          this.infoNotice.set(
+            'We did not hear your voice yet — tap "Start Reading Aloud" and read the story when ready!'
+          );
+          return;
+        }
+
+        this.recordedBlob.set(blob);
+        this.revokeAudioUrl();
+        this.recordedAudioUrl.set(URL.createObjectURL(blob));
+
         if (autoSubmit && this.readingCheckMode() !== 'manual') {
-          if (durationSec < 1.8 || !heardSpeech || blob.size < 400) {
+          if (durationSec < 1.8 || !heardSpeech) {
             this.infoNotice.set(
               'We did not hear your voice yet — tap "Start Reading Aloud" and read the story when ready!'
             );
@@ -578,7 +589,11 @@ export class ReadingCoachComponent implements OnDestroy {
       };
 
       this.stopStoryListen();
-      this.mediaRecorder.start(250);
+      if (preferredMime?.includes('mp4')) {
+        this.mediaRecorder.start();
+      } else {
+        this.mediaRecorder.start(250);
+      }
       this.recordingStartedAt = Date.now();
       this.recordingSeconds.set(0);
       this.isRecording.set(true);
@@ -844,8 +859,8 @@ export class ReadingCoachComponent implements OnDestroy {
   submitRecording(): void {
     const blob = this.recordedBlob();
     const expectedText = this.passageText().trim();
-    if (!blob) {
-      this.errorMessage.set('Tap "Start Reading Aloud" and read the story first!');
+    if (!blob || blob.size < 400) {
+      this.errorMessage.set('Tap "Start Reading Aloud" and read the story aloud for a couple of seconds first!');
       return;
     }
     if (!expectedText) {

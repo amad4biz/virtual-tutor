@@ -151,17 +151,25 @@ export class IslamicService {
     }>('/api/islamic/qaida/complete', payload);
   }
 
+  private audioExtForBlob(blob: Blob): string {
+    if (blob.type.includes('mp4') || blob.type.includes('m4a')) return 'm4a';
+    if (blob.type.includes('ogg')) return 'ogg';
+    if (blob.type.includes('wav')) return 'wav';
+    return 'webm';
+  }
+
   evaluateQaidaWord(payload: {
     studentId: number;
     levelId: string;
     wordId: string;
     audioBlob: Blob;
   }): Observable<HifzEvaluationResult> {
+    const ext = this.audioExtForBlob(payload.audioBlob);
     const formData = new FormData();
     formData.append('studentId', String(payload.studentId));
     formData.append('levelId', payload.levelId);
     formData.append('wordId', payload.wordId);
-    formData.append('audio', payload.audioBlob, 'qaida-word.webm');
+    formData.append('audio', payload.audioBlob, `qaida-word.${ext}`);
     return this.http.post<HifzEvaluationResult>('/api/islamic/qaida/evaluate', formData);
   }
 
@@ -171,11 +179,12 @@ export class IslamicService {
     ayahNumber: number;
     audioBlob: Blob;
   }): Observable<HifzEvaluationResult> {
+    const ext = this.audioExtForBlob(payload.audioBlob);
     const formData = new FormData();
     formData.append('studentId', String(payload.studentId));
     formData.append('surahNumber', String(payload.surahNumber));
     formData.append('ayahNumber', String(payload.ayahNumber));
-    formData.append('audio', payload.audioBlob, 'recitation.webm');
+    formData.append('audio', payload.audioBlob, `recitation.${ext}`);
     return this.http.post<HifzEvaluationResult>('/api/islamic/hifz/evaluate', formData);
   }
 

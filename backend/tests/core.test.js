@@ -25,6 +25,11 @@ import {
 } from '../middleware/security.js';
 import { parseGeminiJson } from '../services/aiCache.js';
 import {
+  detectAudioMimeType,
+  normalizeGeminiAudioError,
+  prepareAudioForGemini,
+} from '../services/audioNormalizer.js';
+import {
   buildStripeCouponName,
   getPlanCatalog,
   verifyStripeWebhookSignature,
@@ -896,4 +901,51 @@ test('buildStripeCouponName always stays within Stripe 40-character coupon name 
       assert.ok(name.length > 0 && name.length <= 40, `Coupon name exceeded 40 chars (${name.length}): ${name}`);
     }
   }
+});
+
+test('audioNormalizer detects Safari MP4/WebM magic bytes, rejects empty clips with 400, and translates Gemini 400 media errors', async () => {
+  // 1. Safari MP4 bytes mislabeled as audio/webm are detected as audio/mp4
+  const fakeMp4 = Buffer.alloc(32);
+  fakeMp4.write('ftypmp42', 4, 'ascii');
+  assert.equal(detectAudioMimeType(fakeMp4, 'audio/webm'), 'audio/mp4');
+
+  // 2. WebM EBML header with codec params strips codec params cleanly
+  const fakeWebm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(detectAudioMimeType(fakeWebm, 'video/webm;codecs=opus'), 'audio/webm');
+
+  // 3. Empty or tiny header-only upload throws friendly 400 before calling Gemini
+  await assert.rejects(
+    () => prepareAudioForGemini(Buffer.alloc(80), 'audio/webm'),
+    (err) => err.statusCode === 400 && err.message.includes('too short')
+  );
+
+  // 4. Valid 0.25s 16kHz mono PCM WAV passes prepareAudioForGemini (with or without local ffmpeg)
+  const sampleCount = 4000; // 0.25s @ 16kHz
+  const dataBytes = sampleCount * 2;
+  const wavBuf = Buffer.alloc(44 + dataBytes);
+  wavBuf.write('RIFF', 0, 'ascii');
+  wavBuf.writeUInt32LE(36 + dataBytes, 4);
+  wavBuf.write('WAVE', 8, 'ascii');
+  wavBuf.write('fmt ', 12, 'ascii');
+  wavBuf.writeUInt32LE(16, 16);
+  wavBuf.writeUInt16LE(1, 20); // PCM
+  wavBuf.writeUInt16LE(1, 22); // Mono
+  wavBuf.writeUInt32LE(16000, 24);
+  wavBuf.writeUInt32LE(32000, 28);
+  wavBuf.writeUInt16LE(2, 32);
+  wavBuf.writeUInt16LE(16, 34);
+  wavBuf.write('data', 36, 'ascii');
+  wavBuf.writeUInt32LE(dataBytes, 40);
+  const prepared = await prepareAudioForGemini(wavBuf, 'application/octet-stream');
+  assert.equal(prepared.mimeType, 'audio/wav');
+  assert.ok(prepared.buffer.length >= 44 + 4800);
+
+  // 5. Gemini 400 INVALID_ARGUMENT media error converts to friendly 400 instead of 500
+  const rawApiErr = new Error(
+    '{"error":{"code":400,"message":"Unable to process input: the file or media data is empty, corrupted, or malformed.","status":"INVALID_ARGUMENT"}}'
+  );
+  rawApiErr.status = 400;
+  const friendly = normalizeGeminiAudioError(rawApiErr);
+  assert.equal(friendly.statusCode, 400);
+  assert.ok(!friendly.message.includes('INVALID_ARGUMENT'));
 });

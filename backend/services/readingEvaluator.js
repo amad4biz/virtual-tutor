@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { logAiUsage, parseGeminiJson } from './aiCache.js';
+import { normalizeGeminiAudioError, prepareAudioForGemini } from './audioNormalizer.js';
 
 let cachedClient = null;
 
@@ -226,26 +227,32 @@ ${cleanExpected}
 """
 Transcribe the child's audio, report ONLY non-correct words in misreadWords, and give 1 focusPhonicsRule + 4 practiceWords + 1 warm praise sentence.`;
 
+  const normalizedAudio = await prepareAudioForGemini(audioBuffer, mimeType);
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const response = await ai.models.generateContent({
-    model,
-    contents: [
-      {
-        inlineData: {
-          mimeType: mimeType || 'audio/webm',
-          data: audioBuffer.toString('base64'),
+  let response;
+  try {
+    response = await ai.models.generateContent({
+      model,
+      contents: [
+        {
+          inlineData: {
+            mimeType: normalizedAudio.mimeType,
+            data: normalizedAudio.buffer.toString('base64'),
+          },
         },
+        prompt,
+      ],
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: readingEvaluationSchema,
+        temperature: 0.2,
+        maxOutputTokens: 2500,
       },
-      prompt,
-    ],
-    config: {
-      systemInstruction,
-      responseMimeType: 'application/json',
-      responseSchema: readingEvaluationSchema,
-      temperature: 0.2,
-      maxOutputTokens: 2500,
-    },
-  });
+    });
+  } catch (err) {
+    throw normalizeGeminiAudioError(err);
+  }
 
   logAiUsage({
     feature: 'reading_evaluate',

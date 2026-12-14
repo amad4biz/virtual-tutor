@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { logAiUsage, parseGeminiJson } from './aiCache.js';
+import { normalizeGeminiAudioError, prepareAudioForGemini } from './audioNormalizer.js';
 
 let cachedClient = null;
 
@@ -154,26 +155,32 @@ Transliteration reference: ${expectedTransliteration}
 
 Transcribe what the child recited in heardArabic, report ONLY words needing practice or skipped in needsPracticeWords, and give 1 gentle tajweedTip and 1 warm encouragementMessage.`;
 
+  const normalizedAudio = await prepareAudioForGemini(audioBuffer, mimeType);
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const response = await ai.models.generateContent({
-    model,
-    contents: [
-      {
-        inlineData: {
-          mimeType: mimeType || 'audio/webm',
-          data: audioBuffer.toString('base64'),
+  let response;
+  try {
+    response = await ai.models.generateContent({
+      model,
+      contents: [
+        {
+          inlineData: {
+            mimeType: normalizedAudio.mimeType,
+            data: normalizedAudio.buffer.toString('base64'),
+          },
         },
+        prompt,
+      ],
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: hifzEvaluationSchema,
+        temperature: 0.2,
+        maxOutputTokens: 1800,
       },
-      prompt,
-    ],
-    config: {
-      systemInstruction,
-      responseMimeType: 'application/json',
-      responseSchema: hifzEvaluationSchema,
-      temperature: 0.2,
-      maxOutputTokens: 1800,
-    },
-  });
+    });
+  } catch (err) {
+    throw normalizeGeminiAudioError(err);
+  }
 
   logAiUsage({
     feature: 'hifz_evaluate',
