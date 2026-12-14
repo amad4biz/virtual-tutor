@@ -152,10 +152,49 @@ async function upgradeExistingStudentsTable(connection, dbName) {
     );
   }
 
+  if (!existing.has('equipped_vehicle')) {
+    console.log('🏎️ Upgrading students table: adding multi-slot Showroom columns...');
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN equipped_vehicle VARCHAR(64) NULL DEFAULT NULL AFTER equipped_owl_item`
+    );
+  }
+  if (!existing.has('equipped_toy')) {
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN equipped_toy VARCHAR(64) NULL DEFAULT NULL AFTER equipped_vehicle`
+    );
+  }
+  if (!existing.has('equipped_pet')) {
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN equipped_pet VARCHAR(64) NULL DEFAULT NULL AFTER equipped_toy`
+    );
+  }
+  if (!existing.has('equipped_theme')) {
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN equipped_theme VARCHAR(64) NOT NULL DEFAULT 'theme_study_loft' AFTER equipped_pet`
+    );
+  }
+
   if (!existing.has('reading_check_mode')) {
     console.log('📖 Upgrading students table: adding reading_check_mode column...');
     await connection.query(
-      `ALTER TABLE \`${dbName}\`.students ADD COLUMN reading_check_mode ENUM('manual', 'auto_on_stop', 'hands_free') NOT NULL DEFAULT 'auto_on_stop' AFTER equipped_owl_item`
+      `ALTER TABLE \`${dbName}\`.students ADD COLUMN reading_check_mode ENUM('manual', 'auto_on_stop', 'hands_free') NOT NULL DEFAULT 'auto_on_stop' AFTER equipped_theme`
+    );
+  }
+}
+
+async function upgradeExistingUnlockedItemsTable(connection, dbName) {
+  const [cols] = await connection.query(
+    `SELECT DATA_TYPE, COLUMN_TYPE
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'student_unlocked_items' AND COLUMN_NAME = 'category'`,
+    [dbName]
+  );
+  if (cols.length === 0) return;
+  const dataType = String(cols[0].DATA_TYPE || '').toLowerCase();
+  if (dataType === 'enum') {
+    console.log('🛍️ Upgrading student_unlocked_items.category from ENUM to VARCHAR(40)...');
+    await connection.query(
+      `ALTER TABLE \`${dbName}\`.student_unlocked_items MODIFY COLUMN category VARCHAR(40) NOT NULL`
     );
   }
 }
@@ -228,6 +267,7 @@ async function initDatabase() {
     await connection.query(`USE \`${dbName}\``);
     await upgradeExistingParentsTable(connection, dbName, seedDemoAccount);
     await upgradeExistingStudentsTable(connection, dbName);
+    await upgradeExistingUnlockedItemsTable(connection, dbName);
     await upgradeExistingChallengesTable(connection, dbName);
     await seedK6Content(connection);
     console.log('✅ Database schema, auth columns, rewards/quests tables, and K–6 library initialized successfully!');

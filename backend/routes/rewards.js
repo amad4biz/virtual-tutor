@@ -3,15 +3,60 @@ import pool from '../config/mysql.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
 import {
   SHOP_CATALOG,
+  awardStarsAndCheckBadges,
+  ensureRewardsMultiSlotSchema,
   getRewardsSummaryForStudent,
   mapStudentRow,
 } from '../services/rewardsEngine.js';
 
 const router = express.Router();
 
+async function applyEquippedItemToStudent(db, studentId, item) {
+  switch (item.category) {
+    case 'owl_accessory':
+      await db.query('UPDATE students SET equipped_owl_item = ? WHERE id = ?', [
+        item.itemKey,
+        studentId,
+      ]);
+      break;
+    case 'avatar':
+      await db.query('UPDATE students SET avatar_emoji = ? WHERE id = ?', [
+        item.emoji,
+        studentId,
+      ]);
+      break;
+    case 'vehicle':
+      await db.query('UPDATE students SET equipped_vehicle = ? WHERE id = ?', [
+        item.itemKey,
+        studentId,
+      ]);
+      break;
+    case 'toy':
+      await db.query('UPDATE students SET equipped_toy = ? WHERE id = ?', [
+        item.itemKey,
+        studentId,
+      ]);
+      break;
+    case 'pet':
+      await db.query('UPDATE students SET equipped_pet = ? WHERE id = ?', [
+        item.itemKey,
+        studentId,
+      ]);
+      break;
+    case 'theme':
+      await db.query('UPDATE students SET equipped_theme = ? WHERE id = ?', [
+        item.itemKey,
+        studentId,
+      ]);
+      break;
+    default:
+      break;
+  }
+}
+
 /**
  * GET /api/rewards/:studentId
- * Returns the child's Star Shop items, spendable balance, equipped Owl item, and Trophy Shelf badges.
+ * Returns the child's Star Shop items, spendable balance, multi-slot Showroom items, and Trophy Shelf badges.
  */
 router.get('/:studentId', async (req, res, next) => {
   try {
@@ -25,10 +70,11 @@ router.get('/:studentId', async (req, res, next) => {
 
 /**
  * POST /api/rewards/:studentId/unlock
- * Unlocks a Star Shop Owl accessory or bonus avatar using spendable stars_balance
- * (lifetime stars_total never decreases!).
+ * Unlocks a Star Shop item (vehicle, toy, pet, owl_accessory, avatar, or theme)
+ * using spendable stars_balance (lifetime stars_total never decreases!).
  */
 router.post('/:studentId/unlock', async (req, res, next) => {
+  await ensureRewardsMultiSlotSchema();
   const conn = await pool.getConnection();
   try {
     const owned = await resolveOwnedStudent(req.params.studentId, req.parent.id);
@@ -68,24 +114,16 @@ router.post('/:studentId/unlock', async (req, res, next) => {
       );
     }
 
-    // Automatically equip newly unlocked item for instant joy!
-    if (item.category === 'owl_accessory') {
-      await conn.query('UPDATE students SET equipped_owl_item = ? WHERE id = ?', [
-        item.itemKey,
-        owned.id,
-      ]);
-    } else if (item.category === 'avatar') {
-      await conn.query('UPDATE students SET avatar_emoji = ? WHERE id = ?', [
-        item.emoji,
-        owned.id,
-      ]);
-    }
+    // Automatically equip newly unlocked item into its dedicated Showroom slot for instant joy!
+    await applyEquippedItemToStudent(conn, owned.id, item);
 
     await conn.commit();
 
+    const badgeCheck = await awardStarsAndCheckBadges(owned.id, 0, []);
     const summary = await getRewardsSummaryForStudent(owned.id);
     return res.json({
       unlockedItem: item,
+      newlyUnlockedBadges: badgeCheck.newlyUnlockedBadges,
       ...summary,
     });
   } catch (err) {
@@ -98,11 +136,33 @@ router.post('/:studentId/unlock', async (req, res, next) => {
 
 /**
  * POST /api/rewards/:studentId/equip
- * Equips an already-unlocked Owl outfit or learner avatar.
+ * Equips an already-unlocked item into its Showroom slot (or unequips an optional slot when unequipCategory is passed).
  */
 router.post('/:studentId/equip', async (req, res, next) => {
   try {
+    await ensureRewardsMultiSlotSchema();
     const owned = await resolveOwnedStudent(req.params.studentId, req.parent.id);
+    const unequipCategory = String(req.body.unequipCategory || '').trim();
+
+    if (unequipCategory) {
+      const clearColumnMap = {
+        vehicle: 'equipped_vehicle',
+        toy: 'equipped_toy',
+        pet: 'equipped_pet',
+      };
+      const col = clearColumnMap[unequipCategory];
+      if (!col) {
+        return res.status(400).json({ error: 'Cannot unequip that category.' });
+      }
+      await pool.query(`UPDATE students SET ${col} = NULL WHERE id = ?`, [owned.id]);
+      const [[updated]] = await pool.query('SELECT * FROM students WHERE id = ?', [owned.id]);
+      const summary = await getRewardsSummaryForStudent(owned.id);
+      return res.json({
+        ...summary,
+        student: mapStudentRow(updated),
+      });
+    }
+
     const itemKey = String(req.body.itemKey || '').trim();
     const item = SHOP_CATALOG.find((i) => i.itemKey === itemKey);
 
@@ -120,17 +180,7 @@ router.post('/:studentId/equip', async (req, res, next) => {
       }
     }
 
-    if (item.category === 'owl_accessory') {
-      await pool.query('UPDATE students SET equipped_owl_item = ? WHERE id = ?', [
-        item.itemKey,
-        owned.id,
-      ]);
-    } else if (item.category === 'avatar') {
-      await pool.query('UPDATE students SET avatar_emoji = ? WHERE id = ?', [
-        item.emoji,
-        owned.id,
-      ]);
-    }
+    await applyEquippedItemToStudent(pool, owned.id, item);
 
     const [[updated]] = await pool.query('SELECT * FROM students WHERE id = ?', [owned.id]);
     const summary = await getRewardsSummaryForStudent(owned.id);

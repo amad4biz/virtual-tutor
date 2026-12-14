@@ -18,6 +18,27 @@ import { Component, input } from '@angular/core';
         <path d="M10 34L4 58L32 54L60 58L54 34Z" fill="#DC2626" stroke="#991B1B" stroke-width="2" />
       }
 
+      <!-- Diamond Champion Royal Cape behind Owl -->
+      @if (equippedItem() === 'diamond_champion') {
+        <path d="M9 32L3 59L32 54L61 59L55 32Z" fill="#7C3AED" stroke="#FACC15" stroke-width="2.2" />
+      }
+
+      <!-- Twin-Thruster Rocket Jetpack behind Owl -->
+      @if (equippedItem() === 'rocket_jetpack') {
+        <rect x="6" y="29" width="8" height="20" rx="3.5" fill="#94A3B8" stroke="#334155" stroke-width="1.8" />
+        <rect x="50" y="29" width="8" height="20" rx="3.5" fill="#94A3B8" stroke="#334155" stroke-width="1.8" />
+        <polygon points="7,49 10,60 13,49" fill="#F97316" />
+        <polygon points="8.5,49 10,56 11.5,49" fill="#FDE047" />
+        <polygon points="51,49 54,60 57,49" fill="#F97316" />
+        <polygon points="52.5,49 54,56 55.5,49" fill="#FDE047" />
+      }
+
+      <!-- Ninja Flowing Ribbons behind Owl -->
+      @if (equippedItem() === 'ninja_band') {
+        <path d="M51 20L61 17L58 23Z" fill="#DC2626" />
+        <path d="M51 22L62 25L56 28Z" fill="#B91C1C" />
+      }
+
       <!-- Owl Body -->
       <circle cx="32" cy="36" r="22" fill="#1D4ED8" />
       <ellipse cx="32" cy="43" rx="13" ry="12" fill="#FEF3C7" />
@@ -79,6 +100,48 @@ import { Component, input } from '@angular/core';
           stroke-width="2.8"
         />
         <path d="M16 20C20 14 26 11 32 11" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
+      }
+
+      @if (equippedItem() === 'firefighter_helmet') {
+        <ellipse cx="32" cy="17" rx="22" ry="4" fill="#B91C1C" />
+        <path d="M15 17C16 7 24 4 32 4C40 4 48 7 49 17Z" fill="#EF4444" stroke="#991B1B" stroke-width="1.8" />
+        <polygon points="32,7 37,10 35,15 29,15 27,10" fill="#FACC15" stroke="#92400E" stroke-width="1.2" />
+      }
+
+      @if (equippedItem() === 'pirate_hat') {
+        <path
+          d="M10 18C14 8 24 5 32 5C40 5 50 8 54 18C45 15 19 15 10 18Z"
+          fill="#1E293B"
+          stroke="#FACC15"
+          stroke-width="1.8"
+        />
+        <circle cx="32" cy="11.5" r="3" fill="#FACC15" />
+      }
+
+      @if (equippedItem() === 'ninja_band') {
+        <rect x="12" y="17" width="40" height="5.5" rx="2.5" fill="#0F172A" stroke="#DC2626" stroke-width="1.4" />
+        <rect x="25" y="17.8" width="14" height="4" rx="1.2" fill="#E2E8F0" />
+        <circle cx="32" cy="19.8" r="1.3" fill="#2563EB" />
+      }
+
+      @if (equippedItem() === 'lab_goggles') {
+        <rect x="11" y="25" width="42" height="4" fill="#334155" />
+        <circle cx="22" cy="28" r="8" fill="rgba(16, 185, 129, 0.38)" stroke="#059669" stroke-width="2.6" />
+        <circle cx="42" cy="28" r="8" fill="rgba(16, 185, 129, 0.38)" stroke="#059669" stroke-width="2.6" />
+        <circle cx="20" cy="25.5" r="1.8" fill="#ECFDF5" />
+        <circle cx="40" cy="25.5" r="1.8" fill="#ECFDF5" />
+      }
+
+      @if (equippedItem() === 'diamond_champion') {
+        <ellipse cx="32" cy="6" rx="14" ry="3.2" fill="none" stroke="#38BDF8" stroke-width="2.2" />
+        <polygon
+          points="19,17 22,8 28,14 32,6 36,14 42,8 45,17"
+          fill="#38BDF8"
+          stroke="#FACC15"
+          stroke-width="1.6"
+          stroke-linejoin="round"
+        />
+        <polygon points="32,8 35,12 32,16 29,12" fill="#E0F2FE" />
       }
     </svg>
   `,

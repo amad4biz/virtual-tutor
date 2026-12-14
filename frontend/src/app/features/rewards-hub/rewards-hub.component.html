@@ -2,22 +2,20 @@
   <!-- Active Family Prize Challenge Picker & Progress -->
   <app-prize-tracker-banner />
 
-  <!-- Live Tutor Balal Stage & Star Wallet -->
-  <div class="card stage-card">
-    <div class="owl-preview-circle">
-      <app-owl-mascot
-        [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
-        [size]="108"
-      />
-    </div>
-
-    <div class="stage-info">
-      <span class="badge badge-gold">🛍️ Star Shop &amp; Trophy Shelf</span>
-      <h1>{{ activeStudent().name }}’s Reward Studio</h1>
-      <p class="muted">
-        Spend your stars on Tutor Balal outfits and bonus learner avatars—your lifetime total
-        stars never go down!
-      </p>
+  <!-- Interactive Dream Showroom & Garage Stage -->
+  <div class="card stage-card" [attr.data-theme]="equippedThemeKey()">
+    <div class="stage-top">
+      <div class="stage-info">
+        <div class="stage-badges-row">
+          <span class="badge badge-gold">🛍️ Star Shop &amp; Dream Garage</span>
+          <span class="theme-pill">🏰 {{ equippedThemeName() }}</span>
+        </div>
+        <h1>{{ activeStudent().name }}’s Reward Showroom</h1>
+        <p class="stage-sub">
+          Collect race cars, rockets, robots, sports gear, pets, and Tutor Balal outfits—tap your
+          showroom items below to test-drive and play!
+        </p>
+      </div>
 
       <div class="wallet-pills">
         <div class="wallet-box wallet-spend">
@@ -28,12 +26,99 @@
           <span>Lifetime Total</span>
           <strong>🌟 {{ activeStudent().starsTotal }}</strong>
         </div>
+        <div class="wallet-box wallet-collection">
+          <span>My Collection</span>
+          <strong>🎒 {{ unlockedCount() }}/{{ shopItems().length }}</strong>
+        </div>
         <div class="wallet-box wallet-badges">
-          <span>Badges Earned</span>
+          <span>Trophies</span>
           <strong>🏆 {{ earnedBadgeCount() }}/{{ badges().length }}</strong>
         </div>
       </div>
     </div>
+
+    <!-- Live 4-Slot Interactive Stage Floor -->
+    <div class="showroom-floor" aria-label="Interactive Reward Showroom">
+      <!-- Slot 1: Tutor Balal Mascot -->
+      <div class="pedestal pedestal-owl">
+        <span class="pedestal-tag">🦉 Tutor</span>
+        <div class="owl-preview-circle">
+          <app-owl-mascot
+            [equippedItem]="activeStudent().equippedOwlItem || 'classic_cap'"
+            [size]="88"
+          />
+        </div>
+        <strong class="pedestal-name">Tutor Balal</strong>
+      </div>
+
+      <!-- Slot 2: Parked Ride / Vehicle -->
+      <button
+        type="button"
+        class="pedestal pedestal-interactive"
+        [class.pedestal-empty]="!equippedVehicleItem()"
+        [class.anim-zoom]="
+          equippedVehicleItem() && playingItemKey() === equippedVehicleItem()!.itemKey
+        "
+        (click)="playWithItem(equippedVehicleItem(), 'vehicle')"
+      >
+        <span class="pedestal-tag">🏎️ Dream Ride</span>
+        @if (equippedVehicleItem(); as ride) {
+          <div class="stage-emoji">{{ ride.emoji }}</div>
+          <strong class="pedestal-name">{{ ride.name }}</strong>
+          <span class="pedestal-cta">{{ ride.actionLabel || '🏁 Test Drive!' }}</span>
+        } @else {
+          <div class="stage-emoji empty-icon">🏎️</div>
+          <strong class="pedestal-name">Empty Garage Bay</strong>
+          <span class="pedestal-cta">+ Pick a Car or Rocket!</span>
+        }
+      </button>
+
+      <!-- Slot 3: Active Toy / Gadget -->
+      <button
+        type="button"
+        class="pedestal pedestal-interactive"
+        [class.pedestal-empty]="!equippedToyItem()"
+        [class.anim-bounce]="equippedToyItem() && playingItemKey() === equippedToyItem()!.itemKey"
+        (click)="playWithItem(equippedToyItem(), 'toy')"
+      >
+        <span class="pedestal-tag">🤖 Favorite Toy</span>
+        @if (equippedToyItem(); as toy) {
+          <div class="stage-emoji">{{ toy.emoji }}</div>
+          <strong class="pedestal-name">{{ toy.name }}</strong>
+          <span class="pedestal-cta">{{ toy.actionLabel || '🕹️ Play Toy!' }}</span>
+        } @else {
+          <div class="stage-emoji empty-icon">🤖</div>
+          <strong class="pedestal-name">Toy Stand Ready</strong>
+          <span class="pedestal-cta">+ Pick a Toy or Gadget!</span>
+        }
+      </button>
+
+      <!-- Slot 4: Sidekick Pet -->
+      <button
+        type="button"
+        class="pedestal pedestal-interactive"
+        [class.pedestal-empty]="!equippedPetItem()"
+        [class.anim-hop]="equippedPetItem() && playingItemKey() === equippedPetItem()!.itemKey"
+        (click)="playWithItem(equippedPetItem(), 'pet')"
+      >
+        <span class="pedestal-tag">🐾 Sidekick</span>
+        @if (equippedPetItem(); as pet) {
+          <div class="stage-emoji">{{ pet.emoji }}</div>
+          <strong class="pedestal-name">{{ pet.name }}</strong>
+          <span class="pedestal-cta">{{ pet.actionLabel || '🐾 Pet Buddy!' }}</span>
+        } @else {
+          <div class="stage-emoji empty-icon">🐶</div>
+          <strong class="pedestal-name">Pet Bed Ready</strong>
+          <span class="pedestal-cta">+ Adopt a Sidekick!</span>
+        }
+      </button>
+    </div>
+
+    @if (stageActionBanner()) {
+      <div class="stage-play-banner" role="status">
+        <span>{{ stageActionBanner() }}</span>
+      </div>
+    }
   </div>
 
   @if (statusMessage()) {
@@ -50,89 +135,181 @@
     </div>
   }
 
-  <!-- Tutor Balal Outfits Shop -->
+  <!-- Unified Categorized Star Shop Browser -->
   <article class="card">
-    <div class="section-head">
-      <h2>🦉 Tutor Balal Outfits</h2>
-      <p class="muted">Equip any outfit to dress up Tutor Balal across the whole app!</p>
+    <div class="shop-browser-head">
+      <div>
+        <h2>🛍️ Browse the Star Shop</h2>
+        <p class="muted">
+          Your lifetime stars never go down when you shop—earn more stars anytime in Math, Reading,
+          Quests, Money Smarts, and Islamic Studies!
+        </p>
+      </div>
     </div>
 
-    <div class="shop-grid">
-      @for (item of owlOutfits(); track item.itemKey) {
-        <div class="shop-item" [class.equipped]="item.equipped">
-          <div class="item-preview">
-            <app-owl-mascot [equippedItem]="item.itemKey" [size]="64" />
+    <!-- Category Tabs -->
+    <div class="category-tabs" role="tablist" aria-label="Star Shop Categories">
+      @for (tab of categoryTabs; track tab.key) {
+        <button
+          type="button"
+          role="tab"
+          class="cat-tab"
+          [class.active]="activeCategoryTab() === tab.key"
+          [attr.aria-selected]="activeCategoryTab() === tab.key"
+          (click)="selectCategoryTab(tab.key)"
+        >
+          <span aria-hidden="true">{{ tab.emoji }}</span>
+          <span>{{ tab.label }}</span>
+          <small class="tab-count">{{ tabCount(tab.key) }}</small>
+        </button>
+      }
+    </div>
+
+    <!-- Rarity & "Can Buy Now" Filter Bar -->
+    <div class="rarity-bar" aria-label="Filter by rarity or affordability">
+      <button
+        type="button"
+        class="rarity-chip"
+        [class.active]="activeRarityFilter() === 'all'"
+        (click)="selectRarityFilter('all')"
+      >
+        All Tiers
+      </button>
+      <button
+        type="button"
+        class="rarity-chip chip-affordable"
+        [class.active]="activeRarityFilter() === 'affordable'"
+        (click)="selectRarityFilter('affordable')"
+      >
+        ✨ Can Unlock Now
+      </button>
+      <button
+        type="button"
+        class="rarity-chip"
+        [class.active]="activeRarityFilter() === 'starter'"
+        (click)="selectRarityFilter('starter')"
+      >
+        🟢 Starter (15–30⭐)
+      </button>
+      <button
+        type="button"
+        class="rarity-chip"
+        [class.active]="activeRarityFilter() === 'cool'"
+        (click)="selectRarityFilter('cool')"
+      >
+        🔵 Cool (35–60⭐)
+      </button>
+      <button
+        type="button"
+        class="rarity-chip"
+        [class.active]="activeRarityFilter() === 'epic'"
+        (click)="selectRarityFilter('epic')"
+      >
+        🟣 Epic (65–110⭐)
+      </button>
+      <button
+        type="button"
+        class="rarity-chip"
+        [class.active]="activeRarityFilter() === 'legendary'"
+        (click)="selectRarityFilter('legendary')"
+      >
+        💎 Legendary (135⭐+)
+      </button>
+    </div>
+
+    @if (filteredShopItems().length === 0) {
+      <div class="empty-filter-box">
+        <p>No items match this filter right now.</p>
+        <button
+          type="button"
+          class="btn btn-outline"
+          (click)="selectCategoryTab('all'); selectRarityFilter('all')"
+        >
+          Show All 75 Shop Items
+        </button>
+      </div>
+    } @else {
+      <div class="shop-grid">
+        @for (item of filteredShopItems(); track item.itemKey) {
+          <div
+            class="shop-item"
+            [class.equipped]="item.equipped"
+            [class.unlocked]="item.unlocked && !item.equipped"
+            [attr.data-rarity]="item.rarity || 'starter'"
+            [class.card-playing]="playingItemKey() === item.itemKey"
+          >
+            <div class="card-top-tags">
+              <span class="cat-mini-tag">{{ categoryBadgeLabel(item.category) }}</span>
+              <span class="rarity-tag" [attr.data-rarity]="item.rarity || 'starter'">
+                {{ rarityLabel(item.rarity) }}
+              </span>
+            </div>
+
+            @if (item.category === 'owl_accessory') {
+              <div class="item-preview">
+                <app-owl-mascot [equippedItem]="item.itemKey" [size]="64" />
+              </div>
+            } @else {
+              <div
+                class="avatar-preview"
+                [class.preview-vehicle]="item.category === 'vehicle'"
+                [class.preview-toy]="item.category === 'toy'"
+                [class.preview-theme]="item.category === 'theme'"
+              >
+                {{ item.emoji }}
+              </div>
+            }
+
+            <h3>{{ item.name }}</h3>
+            <p class="item-desc">{{ item.description }}</p>
+
+            <div class="card-actions">
+              <button
+                type="button"
+                class="btn btn-block"
+                [class.btn-success]="item.equipped"
+                [class.btn-primary]="item.unlocked && !item.equipped"
+                [class.btn-gold]="!item.unlocked"
+                [disabled]="item.equipped || busyItemKey() === item.itemKey || !canAfford(item)"
+                (click)="unlockOrEquip(item)"
+              >
+                @if (item.equipped) {
+                  <span>{{ equippedButtonLabel(item) }}</span>
+                } @else if (busyItemKey() === item.itemKey) {
+                  <span>Saving...</span>
+                } @else if (item.unlocked) {
+                  <span>{{ equipCtaLabel(item) }}</span>
+                } @else if (canAfford(item)) {
+                  <span>⭐ Buy Now ({{ item.costStars }} Stars)</span>
+                } @else {
+                  <span>🔒 {{ item.costStars }} ⭐ (Need {{ starsNeeded(item) }} more)</span>
+                }
+              </button>
+
+              @if (item.unlocked && isInteractivePlayItem(item)) {
+                <button
+                  type="button"
+                  class="btn btn-outline btn-block play-btn"
+                  (click)="playWithItem(item)"
+                >
+                  {{ item.actionLabel || '🎮 Play!' }}
+                </button>
+              }
+            </div>
           </div>
-          <h3>{{ item.name }}</h3>
-          <p class="item-desc">{{ item.description }}</p>
-
-          <button
-            type="button"
-            class="btn btn-block"
-            [class.btn-success]="item.equipped"
-            [class.btn-primary]="item.unlocked && !item.equipped"
-            [class.btn-gold]="!item.unlocked"
-            [disabled]="item.equipped || busyItemKey() === item.itemKey || !canAfford(item)"
-            (click)="unlockOrEquip(item)"
-          >
-            @if (item.equipped) {
-              <span>✅ Wearing Now</span>
-            } @else if (busyItemKey() === item.itemKey) {
-              <span>Saving...</span>
-            } @else if (item.unlocked) {
-              <span>✨ Wear Outfit</span>
-            } @else {
-              <span>⭐ Unlock ({{ item.costStars }} Stars)</span>
-            }
-          </button>
-        </div>
-      }
-    </div>
-  </article>
-
-  <!-- Bonus Learner Avatars Shop -->
-  <article class="card">
-    <div class="section-head">
-      <h2>🐾 Bonus Learner Avatars</h2>
-      <p class="muted">Unlock special new avatars for {{ activeStudent().name }}’s profile badge!</p>
-    </div>
-
-    <div class="shop-grid">
-      @for (item of bonusAvatars(); track item.itemKey) {
-        <div class="shop-item" [class.equipped]="item.equipped">
-          <div class="avatar-preview">{{ item.emoji }}</div>
-          <h3>{{ item.name }}</h3>
-          <p class="item-desc">{{ item.description }}</p>
-
-          <button
-            type="button"
-            class="btn btn-block"
-            [class.btn-success]="item.equipped"
-            [class.btn-teal]="item.unlocked && !item.equipped"
-            [class.btn-gold]="!item.unlocked"
-            [disabled]="item.equipped || busyItemKey() === item.itemKey || !canAfford(item)"
-            (click)="unlockOrEquip(item)"
-          >
-            @if (item.equipped) {
-              <span>✅ Active Avatar</span>
-            } @else if (busyItemKey() === item.itemKey) {
-              <span>Saving...</span>
-            } @else if (item.unlocked) {
-              <span>✨ Use Avatar</span>
-            } @else {
-              <span>⭐ Unlock ({{ item.costStars }} Stars)</span>
-            }
-          </button>
-        </div>
-      }
-    </div>
+        }
+      </div>
+    }
   </article>
 
   <!-- Achievement Badges Trophy Shelf -->
   <article class="card">
     <div class="section-head">
-      <h2>🏆 Achievement Trophy Shelf</h2>
-      <p class="muted">Earn milestone badges by practicing math, reading aloud, and completing daily quests!</p>
+      <h2>🏆 Achievement Trophy Shelf ({{ earnedBadgeCount() }}/{{ badges().length }})</h2>
+      <p class="muted">
+        Earn milestone trophies by practicing math, reading aloud, completing quests, and building
+        your Star Shop collection!
+      </p>
     </div>
 
     <div class="badges-grid">

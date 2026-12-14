@@ -44,4 +44,19 @@ export class RewardsService {
         })
       );
   }
+
+  unequipCategory(
+    studentId: number,
+    unequipCategory: 'vehicle' | 'toy' | 'pet'
+  ): Observable<RewardsSummaryResponse> {
+    return this.http
+      .post<RewardsSummaryResponse>(`/api/rewards/${studentId}/equip`, { unequipCategory })
+      .pipe(
+        tap((res) => {
+          if (res.student) {
+            this.dashboardService.syncStudentProfile(res.student);
+          }
+        })
+      );
+  }
 }

@@ -140,4 +140,99 @@ export class CelebrationService {
       { freq: 1046.5, delay: 0.27, dur: 0.34, gain: 0.18 }, // C6
     ]);
   }
+
+  /**
+   * Zero-cost synthesized Web Audio sound effects when a child test-drives cars,
+   * launches rockets, activates toys, or pets their sidekick in the Star Shop!
+   */
+  playShopToySound(
+    sfxType:
+      | 'vroom'
+      | 'siren'
+      | 'rocket'
+      | 'arcade'
+      | 'guitar'
+      | 'roar'
+      | 'bounce'
+      | 'pet'
+      | 'sparkle' = 'sparkle'
+  ): void {
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const sweep = (
+      type: OscillatorType,
+      startFreq: number,
+      endFreq: number,
+      delay: number,
+      dur: number,
+      gain: number
+    ) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(startFreq, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + delay + dur);
+      g.gain.setValueAtTime(0.001, now + delay);
+      g.gain.exponentialRampToValueAtTime(gain, now + delay + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    };
+
+    switch (sfxType) {
+      case 'vroom':
+        // Double race-car engine rev!
+        sweep('sawtooth', 95, 240, 0, 0.22, 0.11);
+        sweep('sawtooth', 130, 380, 0.2, 0.32, 0.13);
+        break;
+      case 'siren':
+        // Friendly rescue wee-woo!
+        sweep('triangle', 520, 880, 0, 0.2, 0.14);
+        sweep('triangle', 880, 520, 0.2, 0.2, 0.14);
+        sweep('triangle', 520, 880, 0.4, 0.22, 0.14);
+        break;
+      case 'rocket':
+        // Rising turbo thrust whoosh + star ping
+        sweep('sawtooth', 110, 740, 0, 0.44, 0.12);
+        this.playToneSequence([{ freq: 1174.66, delay: 0.36, dur: 0.22, gain: 0.14 }]);
+        break;
+      case 'arcade':
+        // 8-bit retro arcade power-up arpeggio
+        this.playToneSequence([
+          { freq: 440, delay: 0, dur: 0.09, gain: 0.13 },
+          { freq: 554.37, delay: 0.07, dur: 0.09, gain: 0.13 },
+          { freq: 659.25, delay: 0.14, dur: 0.09, gain: 0.14 },
+          { freq: 880, delay: 0.21, dur: 0.18, gain: 0.16 },
+        ]);
+        break;
+      case 'guitar':
+        // Electric rock power chord!
+        sweep('sawtooth', 196, 194, 0, 0.45, 0.1);
+        sweep('sawtooth', 293.66, 291, 0.02, 0.45, 0.1);
+        sweep('sawtooth', 392, 389, 0.04, 0.48, 0.11);
+        break;
+      case 'roar':
+        // Friendly dino / dragon rumble + chirp
+        sweep('sawtooth', 185, 72, 0, 0.42, 0.13);
+        sweep('triangle', 310, 140, 0.08, 0.36, 0.11);
+        break;
+      case 'bounce':
+        // Cartoon spring boing!
+        sweep('sine', 240, 680, 0, 0.22, 0.16);
+        sweep('sine', 340, 780, 0.18, 0.18, 0.13);
+        break;
+      case 'pet':
+        // Happy companion double chirp!
+        sweep('sine', 620, 960, 0, 0.12, 0.15);
+        sweep('sine', 700, 1120, 0.14, 0.15, 0.16);
+        break;
+      default:
+        this.playSparkleChime();
+        break;
+    }
+  }
 }

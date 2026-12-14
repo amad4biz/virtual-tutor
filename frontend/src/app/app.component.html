@@ -88,7 +88,15 @@
                 {{ activeStudent().avatarEmoji }}
               </span>
               <span class="student-meta">
-                <strong>{{ activeStudent().name }}</strong>
+                <strong>
+                  {{ activeStudent().name }}
+                  @if (activeStudent().equippedVehicleEmoji) {
+                    <span aria-hidden="true">{{ activeStudent().equippedVehicleEmoji }}</span>
+                  }
+                  @if (activeStudent().equippedPetEmoji) {
+                    <span aria-hidden="true">{{ activeStudent().equippedPetEmoji }}</span>
+                  }
+                </strong>
                 <small>{{ gradeLabel(activeStudent().gradeLevel) }} • Switch</small>
               </span>
             </a>

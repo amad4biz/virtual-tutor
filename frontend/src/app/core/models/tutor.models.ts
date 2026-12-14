@@ -47,6 +47,19 @@ export interface LoginPayload {
 
 export type ReadingCheckMode = 'manual' | 'auto_on_stop' | 'hands_free';
 
+export type ShopCategory = 'vehicle' | 'toy' | 'pet' | 'owl_accessory' | 'avatar' | 'theme';
+export type ShopRarity = 'starter' | 'cool' | 'epic' | 'legendary';
+export type ShopSfxType =
+  | 'vroom'
+  | 'siren'
+  | 'rocket'
+  | 'arcade'
+  | 'guitar'
+  | 'roar'
+  | 'bounce'
+  | 'pet'
+  | 'sparkle';
+
 export interface StudentProfile {
   id: number;
   parentId?: number;
@@ -57,6 +70,13 @@ export interface StudentProfile {
   starsTotal: number;
   starsBalance?: number;
   equippedOwlItem?: string;
+  equippedVehicle?: string | null;
+  equippedToy?: string | null;
+  equippedPet?: string | null;
+  equippedTheme?: string;
+  equippedVehicleEmoji?: string | null;
+  equippedToyEmoji?: string | null;
+  equippedPetEmoji?: string | null;
   readingCheckMode?: ReadingCheckMode;
   currentStreakDays: number;
   lastActiveDate?: string | null;
@@ -75,11 +95,14 @@ export interface BadgeSummary {
 
 export interface ShopItem {
   itemKey: string;
-  category: 'owl_accessory' | 'avatar';
+  category: ShopCategory;
+  rarity?: ShopRarity;
   name: string;
   emoji: string;
   description: string;
   costStars: number;
+  sfxType?: ShopSfxType;
+  actionLabel?: string;
   unlocked: boolean;
   equipped: boolean;
   unlockedAt?: string | null;
@@ -90,6 +113,7 @@ export interface RewardsSummaryResponse {
   shopItems: ShopItem[];
   badges: BadgeSummary[];
   unlockedItem?: ShopItem;
+  newlyUnlockedBadges?: BadgeSummary[];
 }
 
 export interface MathFluencyQuestion {

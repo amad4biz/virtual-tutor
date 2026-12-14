@@ -26,6 +26,11 @@
             <div class="mini-stats">
               <span>⭐ {{ child.starsTotal }}</span>
               <span>🔥 {{ child.currentStreakDays }}d</span>
+              @if (child.equippedVehicleEmoji || child.equippedToyEmoji || child.equippedPetEmoji) {
+                <span title="Showroom Showcase">
+                  {{ child.equippedVehicleEmoji || '' }}{{ child.equippedToyEmoji || '' }}{{ child.equippedPetEmoji || '' }}
+                </span>
+              }
             </div>
             <span class="tap-cta">Let’s Learn →</span>
           </button>

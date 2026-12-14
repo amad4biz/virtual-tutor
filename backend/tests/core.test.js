@@ -71,6 +71,12 @@ import {
   verifyUnsubscribeToken,
 } from '../services/parentReportBuilder.js';
 import { buildWordBreakdown, isIslamicHonorificToken } from '../services/readingEvaluator.js';
+import {
+  BADGE_CATALOG,
+  SHOP_CATALOG,
+  isShopItemEquipped,
+  mapStudentRow,
+} from '../services/rewardsEngine.js';
 import { validateAndRepairSlideVisual } from '../services/slideVisualValidator.js';
 import { hashSecret, isHashedSecret, verifySecret } from '../utils/password.js';
 
@@ -948,4 +954,80 @@ test('audioNormalizer detects Safari MP4/WebM magic bytes, rejects empty clips w
   const friendly = normalizeGeminiAudioError(rawApiErr);
   assert.equal(friendly.statusCode, 400);
   assert.ok(!friendly.message.includes('INVALID_ARGUMENT'));
+});
+
+test('Expanded Star Shop provides 75 unique rewards across 6 multi-slot categories with valid rarities and backward-compatible keys', () => {
+  assert.equal(SHOP_CATALOG.length, 75);
+  assert.equal(BADGE_CATALOG.length, 14);
+
+  const validCategories = new Set(['vehicle', 'toy', 'pet', 'owl_accessory', 'avatar', 'theme']);
+  const validRarities = new Set(['starter', 'cool', 'epic', 'legendary']);
+  const seenKeys = new Set();
+  const countsByCategory = new Map();
+
+  for (const item of SHOP_CATALOG) {
+    assert.ok(!seenKeys.has(item.itemKey), `Duplicate shop itemKey: ${item.itemKey}`);
+    seenKeys.add(item.itemKey);
+    assert.ok(validCategories.has(item.category), `Invalid category on ${item.itemKey}: ${item.category}`);
+    assert.ok(validRarities.has(item.rarity), `Invalid rarity on ${item.itemKey}: ${item.rarity}`);
+    assert.ok(item.name && item.emoji && item.description, `Missing text on ${item.itemKey}`);
+    assert.ok(Number.isInteger(item.costStars) && item.costStars >= 0, `Invalid costStars on ${item.itemKey}`);
+    countsByCategory.set(item.category, (countsByCategory.get(item.category) || 0) + 1);
+  }
+
+  // Original 10 keys remain intact for existing family accounts
+  for (const legacyKey of [
+    'classic_cap',
+    'wizard_hat',
+    'star_shades',
+    'astronaut_helmet',
+    'super_cape',
+    'golden_crown',
+    'avatar_dragon',
+    'avatar_butterfly',
+    'avatar_dino',
+    'avatar_octopus',
+  ]) {
+    assert.ok(seenKeys.has(legacyKey), `Missing legacy itemKey: ${legacyKey}`);
+  }
+
+  assert.equal(countsByCategory.get('vehicle'), 17);
+  assert.equal(countsByCategory.get('toy'), 18);
+  assert.equal(countsByCategory.get('pet'), 11);
+  assert.equal(countsByCategory.get('owl_accessory'), 12);
+  assert.equal(countsByCategory.get('avatar'), 10);
+  assert.equal(countsByCategory.get('theme'), 7);
+
+  const student = mapStudentRow({
+    id: 7,
+    parent_id: 1,
+    name: 'Amadou',
+    grade_level: 3,
+    avatar_emoji: '🦁',
+    avatar_color: '#2563EB',
+    stars_total: 420,
+    stars_balance: 180,
+    equipped_owl_item: 'rocket_jetpack',
+    equipped_vehicle: 'vehicle_rocket',
+    equipped_toy: 'toy_robo_trex',
+    equipped_pet: 'pet_star_dragon',
+    equipped_theme: 'theme_moonbase',
+    current_streak_days: 9,
+  });
+
+  assert.equal(student.equippedVehicleEmoji, '🚀');
+  assert.equal(student.equippedToyEmoji, '🦖');
+  assert.equal(student.equippedPetEmoji, '🐲');
+  assert.equal(
+    isShopItemEquipped(student, SHOP_CATALOG.find((i) => i.itemKey === 'vehicle_rocket')),
+    true
+  );
+  assert.equal(
+    isShopItemEquipped(student, SHOP_CATALOG.find((i) => i.itemKey === 'toy_robo_trex')),
+    true
+  );
+  assert.equal(
+    isShopItemEquipped(student, SHOP_CATALOG.find((i) => i.itemKey === 'theme_moonbase')),
+    true
+  );
 });

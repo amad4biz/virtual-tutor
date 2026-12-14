@@ -47,6 +47,10 @@ CREATE TABLE IF NOT EXISTS students (
   stars_total INT UNSIGNED NOT NULL DEFAULT 0,
   stars_balance INT UNSIGNED NOT NULL DEFAULT 0,
   equipped_owl_item VARCHAR(64) NOT NULL DEFAULT 'classic_cap',
+  equipped_vehicle VARCHAR(64) NULL DEFAULT NULL,
+  equipped_toy VARCHAR(64) NULL DEFAULT NULL,
+  equipped_pet VARCHAR(64) NULL DEFAULT NULL,
+  equipped_theme VARCHAR(64) NOT NULL DEFAULT 'theme_study_loft',
   reading_check_mode ENUM('manual', 'auto_on_stop', 'hands_free') NOT NULL DEFAULT 'auto_on_stop',
   current_streak_days INT UNSIGNED NOT NULL DEFAULT 0,
   last_active_date DATE NULL,
@@ -194,13 +198,13 @@ CREATE TABLE IF NOT EXISTS student_badges (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 10. Student Unlocked Shop Items (Owl Outfits & Bonus Learner Avatars)
+-- 10. Student Unlocked Shop Items (Vehicles, Toys, Pets, Outfits, Avatars, Themes)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS student_unlocked_items (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   student_id INT UNSIGNED NOT NULL,
   item_key VARCHAR(64) NOT NULL,
-  category ENUM('owl_accessory', 'avatar') NOT NULL,
+  category VARCHAR(40) NOT NULL,
   unlocked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_student_item (student_id, item_key),
