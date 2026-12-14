@@ -24,7 +24,11 @@ import {
   securityHeaders,
 } from '../middleware/security.js';
 import { parseGeminiJson } from '../services/aiCache.js';
-import { getPlanCatalog, verifyStripeWebhookSignature } from '../services/billingService.js';
+import {
+  buildStripeCouponName,
+  getPlanCatalog,
+  verifyStripeWebhookSignature,
+} from '../services/billingService.js';
 import { getEmailProviderStatus, parseRecipientEmails } from '../services/emailSender.js';
 import {
   renderAccountApprovedEmail,
@@ -878,4 +882,18 @@ test('parseGeminiJson recovers cleanly from MAX_TOKENS truncation, fences, trail
     '{"transcript":"She read \\"bright\\" today","focusPhonicsRule":"igh trigraph\\';
   const p5 = parseGeminiJson(truncMidValue);
   assert.equal(p5.focusPhonicsRule, 'igh trigraph');
+});
+
+test('buildStripeCouponName always stays within Stripe 40-character coupon name limit', () => {
+  assert.equal(
+    buildStripeCouponName('VIP50', 50, 'repeating', 3),
+    'Tutor Balal VIP50 (50% off 3mo)'
+  );
+  for (let len = 3; len <= 32; len++) {
+    const code = 'A'.repeat(len);
+    for (const dur of ['forever', 'once', 'repeating']) {
+      const name = buildStripeCouponName(code, 100, dur, 12);
+      assert.ok(name.length > 0 && name.length <= 40, `Coupon name exceeded 40 chars (${name.length}): ${name}`);
+    }
+  }
 });

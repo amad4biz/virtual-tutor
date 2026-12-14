@@ -401,6 +401,26 @@ export async function listStripePromoCodes() {
   return items;
 }
 
+/**
+ * Builds a receipt-friendly Stripe coupon name guaranteed to respect Stripe's 40-char limit.
+ */
+export function buildStripeCouponName(cleanCode, pct, cleanDuration, months = null) {
+  const durationSuffix =
+    cleanDuration === 'repeating' && months
+      ? `${pct}% off ${months}mo`
+      : `${pct}% off ${cleanDuration}`;
+
+  const branded = `Tutor Balal ${cleanCode} (${durationSuffix})`;
+  if (branded.length <= 40) return branded;
+
+  const compact = `${cleanCode} (${durationSuffix})`;
+  if (compact.length <= 40) return compact;
+
+  const shortSuffix = `${pct}% off`;
+  const maxCodeLen = Math.max(3, 40 - shortSuffix.length - 3);
+  return `${cleanCode.slice(0, maxCodeLen)} (${shortSuffix})`.slice(0, 40);
+}
+
 export async function createStripePromoCode({
   code,
   percentOff = 100,
@@ -421,14 +441,17 @@ export async function createStripePromoCode({
 
   const pct = Math.max(1, Math.min(100, Math.round(Number(percentOff || 100))));
   const cleanDuration = ['forever', 'once', 'repeating'].includes(duration) ? duration : 'forever';
+  const months =
+    cleanDuration === 'repeating'
+      ? Math.max(1, Math.min(36, Math.round(Number(durationInMonths || 3))))
+      : null;
 
   const couponParams = {
     percent_off: String(pct),
     duration: cleanDuration,
-    name: `Tutor Balal ${cleanCode} (${pct}% off ${cleanDuration})`,
+    name: buildStripeCouponName(cleanCode, pct, cleanDuration, months),
   };
-  if (cleanDuration === 'repeating') {
-    const months = Math.max(1, Math.min(36, Math.round(Number(durationInMonths || 3))));
+  if (cleanDuration === 'repeating' && months) {
     couponParams.duration_in_months = String(months);
   }
 
