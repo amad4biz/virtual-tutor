@@ -17,9 +17,12 @@ import {
   shouldRetryElevenLabsStatus,
 } from '../routes/tts.js';
 import {
+  buildAllowedOrigins,
   checkPinLockout,
   clearPinFailures,
+  createCorsOptionsDelegate,
   createRateLimiter,
+  normalizeOrigin,
   recordPinFailure,
   securityHeaders,
 } from '../middleware/security.js';
@@ -1029,5 +1032,61 @@ test('Expanded Star Shop provides 75 unique rewards across 6 multi-slot categori
   assert.equal(
     isShopItemEquipped(student, SHOP_CATALOG.find((i) => i.itemKey === 'theme_moonbase')),
     true
+  );
+});
+
+test('CORS policy allows API_PUBLIC_URL, APP_PUBLIC_URL, same-origin requests, and returns 403 on untrusted origins', () => {
+  assert.equal(normalizeOrigin('https://tutor-api.balalpoulo.com/api/health'), 'https://tutor-api.balalpoulo.com');
+  assert.equal(normalizeOrigin('capacitor://localhost/'), 'capacitor://localhost');
+
+  const allowed = buildAllowedOrigins({
+    CORS_ORIGIN: 'https://tutor.balalpoulo.com,capacitor://localhost',
+    APP_PUBLIC_URL: 'https://tutor.balalpoulo.com/',
+    API_PUBLIC_URL: 'https://tutor-api.balalpoulo.com',
+    RAILWAY_PUBLIC_DOMAIN: 'professor-owl-api-production.up.railway.app',
+  });
+
+  assert.equal(allowed.has('https://tutor.balalpoulo.com'), true);
+  assert.equal(allowed.has('https://tutor-api.balalpoulo.com'), true);
+  assert.equal(allowed.has('https://professor-owl-api-production.up.railway.app'), true);
+  assert.equal(allowed.has('capacitor://localhost'), true);
+
+  const delegate = createCorsOptionsDelegate(allowed);
+
+  // Configured API_PUBLIC_URL origin is allowed
+  delegate(
+    { headers: { origin: 'https://tutor-api.balalpoulo.com', host: 'tutor-api.balalpoulo.com' }, protocol: 'https' },
+    (err, opts) => {
+      assert.equal(err, null);
+      assert.equal(opts.origin, true);
+      assert.equal(opts.credentials, true);
+    }
+  );
+
+  // Same-origin via X-Forwarded-Host / X-Forwarded-Proto is allowed even if not in CORS_ORIGIN
+  const minimalDelegate = createCorsOptionsDelegate(new Set(['https://tutor.balalpoulo.com']));
+  minimalDelegate(
+    {
+      headers: {
+        origin: 'https://tutor-api.balalpoulo.com',
+        'x-forwarded-host': 'tutor-api.balalpoulo.com',
+        'x-forwarded-proto': 'https',
+      },
+      protocol: 'http',
+    },
+    (err, opts) => {
+      assert.equal(err, null);
+      assert.equal(opts.origin, true);
+    }
+  );
+
+  // Untrusted cross-origin request is rejected with 403 Forbidden (never a 500 server error)
+  delegate(
+    { headers: { origin: 'https://evil.example.com', host: 'tutor-api.balalpoulo.com' }, protocol: 'https' },
+    (err) => {
+      assert.ok(err instanceof Error);
+      assert.equal(err.statusCode, 403);
+      assert.equal(err.code, 'CORS_NOT_ALLOWED');
+    }
   );
 });

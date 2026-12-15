@@ -167,7 +167,7 @@ In Railway → `professor-owl-api` → **Variables**, set:
 | `DB_SSL_REJECT_UNAUTHORIZED` | `false` | Accepts Railway MySQL's self-signed CA |
 | `APP_PUBLIC_URL` | `https://tutor.balalpoulo.com` | Used in email & Stripe return links |
 | `API_PUBLIC_URL` | `https://tutor-api.balalpoulo.com` | Active custom API domain |
-| `CORS_ORIGIN` | `https://tutor.balalpoulo.com,https://professor-owl.pages.dev,http://localhost:4200,capacitor://localhost,http://localhost,https://localhost` | Comma-separated allowed origins |
+| `CORS_ORIGIN` | `https://tutor.balalpoulo.com,https://tutor-api.balalpoulo.com,https://professor-owl.pages.dev,http://localhost:4200,capacitor://localhost,http://localhost,https://localhost` | Comma-separated allowed origins (`APP_PUBLIC_URL`, `API_PUBLIC_URL`, and same-origin requests are also auto-allowed) |
 | `TTS_CACHE_DIR` | `/data/tts-cache` | Stored on persistent Railway Volume |
 | `PUBLIC_VIDEOS_DIR` | `/data/videos` | Stored on persistent Railway Volume |
 | `GEMINI_API_KEY` | *(secret)* | Powers homework analysis, stories, quizzes, reading eval |

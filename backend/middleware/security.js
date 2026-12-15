@@ -25,6 +25,89 @@ export function getClientIp(req) {
 }
 
 /**
+ * Normalizes an HTTP or custom-scheme origin string (strips trailing slashes/paths, lowercases).
+ */
+export function normalizeOrigin(raw) {
+  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed || trimmed === '*') return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.origin && parsed.origin !== 'null') {
+      return parsed.origin.toLowerCase();
+    }
+    if (parsed.protocol && parsed.host) {
+      return `${parsed.protocol}//${parsed.host}`.toLowerCase();
+    }
+  } catch {
+    // Fall back to lowercased trimmed origin string
+  }
+  return trimmed.toLowerCase();
+}
+
+/**
+ * Builds the normalized Set of allowed origins from CORS_ORIGIN plus APP_PUBLIC_URL,
+ * API_PUBLIC_URL, and RAILWAY_PUBLIC_DOMAIN so same-host API/app requests never fail CORS.
+ */
+export function buildAllowedOrigins(env = process.env) {
+  const rawList = (
+    env.CORS_ORIGIN ||
+    'http://localhost:4200,capacitor://localhost,http://localhost,https://localhost'
+  )
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (env.APP_PUBLIC_URL) rawList.push(env.APP_PUBLIC_URL);
+  if (env.API_PUBLIC_URL) rawList.push(env.API_PUBLIC_URL);
+  if (env.RAILWAY_PUBLIC_DOMAIN) {
+    const domain = String(env.RAILWAY_PUBLIC_DOMAIN).trim();
+    if (domain) {
+      rawList.push(domain.includes('://') ? domain : `https://${domain}`);
+    }
+  }
+
+  return new Set(rawList.map(normalizeOrigin).filter(Boolean));
+}
+
+/**
+ * Express `cors(...)` options delegate:
+ * - Allows requests without an Origin header, configured CORS_ORIGIN entries,
+ *   APP_PUBLIC_URL, API_PUBLIC_URL, RAILWAY_PUBLIC_DOMAIN, and same-origin requests
+ *   whose Origin matches the incoming Host / X-Forwarded-Host header.
+ * - Rejects untrusted cross-origin requests with 403 Forbidden (instead of an unhandled 500 error).
+ */
+export function createCorsOptionsDelegate(allowedOrigins = buildAllowedOrigins()) {
+  return function corsOptionsDelegate(req, cb) {
+    const rawOrigin = req?.headers?.origin;
+    if (!rawOrigin) {
+      return cb(null, { origin: true, credentials: true });
+    }
+
+    const normalizedOrigin = normalizeOrigin(rawOrigin);
+    const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '')
+      .split(',')[0]
+      .trim();
+    const proto = String(req?.headers?.['x-forwarded-proto'] || req?.protocol || 'http')
+      .split(',')[0]
+      .trim();
+    const selfOrigin = host ? normalizeOrigin(`${proto}://${host}`) : '';
+
+    if (
+      allowedOrigins.has('*') ||
+      allowedOrigins.has(normalizedOrigin) ||
+      (selfOrigin && normalizedOrigin === selfOrigin)
+    ) {
+      return cb(null, { origin: true, credentials: true });
+    }
+
+    const err = new Error(`CORS blocked for origin: ${rawOrigin}`);
+    err.statusCode = 403;
+    err.code = 'CORS_NOT_ALLOWED';
+    return cb(err);
+  };
+}
+
+/**
  * Creates a lightweight in-memory rate-limiting Express middleware.
  */
 export function createRateLimiter({

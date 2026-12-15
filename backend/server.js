@@ -9,7 +9,12 @@ import pool, { testDbConnection } from './config/mysql.js';
 import { syncCuratedMathConcepts } from './database/seedContent.js';
 import { getJwtSecret, requireAdmin, requireAuth } from './middleware/auth.js';
 import { requireActiveSubscription, requireFeature } from './middleware/featureGate.js';
-import { createRateLimiter, securityHeaders } from './middleware/security.js';
+import {
+  buildAllowedOrigins,
+  createCorsOptionsDelegate,
+  createRateLimiter,
+  securityHeaders,
+} from './middleware/security.js';
 import { ensureBillingTable } from './services/billingService.js';
 import { ensureEmailTables, startEmailScheduler } from './services/emailScheduler.js';
 import { inferErrorSource, logAppError } from './services/errorLogger.js';
@@ -59,27 +64,8 @@ const globalApiLimiter = createRateLimiter({
   message: 'Too many requests right now. Please wait a few seconds and try again.',
 });
 
-const allowedOrigins = new Set(
-  (
-    process.env.CORS_ORIGIN ||
-    'http://localhost:4200,capacitor://localhost,http://localhost,https://localhost'
-  )
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean)
-);
-
-app.use(
-  cors({
-    origin(origin, cb) {
-      if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
-        return cb(null, true);
-      }
-      return cb(new Error(`CORS blocked for origin: ${origin}`));
-    },
-    credentials: true,
-  })
-);
+const allowedOrigins = buildAllowedOrigins(process.env);
+app.use(cors(createCorsOptionsDelegate(allowedOrigins)));
 // Stripe webhook must receive raw bytes BEFORE express.json() parses the body
 app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), stripeWebhookHandler);
 
