@@ -19,9 +19,11 @@ import {
   computeNextReviewIntervalDays,
 } from '../data/quranHifzSurahs.js';
 import { requireParentPin, resolveOwnedStudent } from '../middleware/auth.js';
+import { requireFeature } from '../middleware/featureGate.js';
 import { ensureAuthHygieneSchema } from './auth.js';
 import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { evaluateHifzRecitation } from '../services/hifzEvaluator.js';
+import { getPlatformConfig } from '../services/platformConfig.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -791,10 +793,22 @@ router.post('/hifz/ayat-complete', async (req, res, next) => {
  * COPPA-safe transient AI evaluation of a child's Quran ayat recitation against verified Arabic text.
  * Uploaded audio is deleted immediately in `finally`.
  */
-router.post('/hifz/evaluate', audioUpload.single('audio'), async (req, res, next) => {
+router.post(
+  '/hifz/evaluate',
+  requireFeature('ai_hifz_recitation_check'),
+  audioUpload.single('audio'),
+  async (req, res, next) => {
   const uploadedPath = req.file?.path;
   try {
     await ensureIslamicTables();
+    const platformConfig = await getPlatformConfig();
+    if (platformConfig?.modules?.ai_hifz_recitation_check?.enabled === false) {
+      return res.status(403).json({
+        error: 'AI Hifz Recitation Check is currently hidden by the administrator.',
+        code: 'MODULE_DISABLED',
+        moduleKey: 'ai_hifz_recitation_check',
+      });
+    }
     if (!req.file) {
       return res.status(400).json({ error: 'Please record your recitation first before checking.' });
     }

@@ -176,10 +176,10 @@ export const ARABIC_ALPHABET = [
     exampleWord: { arabic: 'رُمَّان', transliteration: 'Rumman', meaning: 'Pomegranate', emoji: '🍎' },
   },
   {
-    id: 'zay',
+    id: 'zaa',
     order: 11,
     letter: 'ز',
-    name: 'Zay',
+    name: 'Zaa',
     arabicName: 'زَاي',
     transliteration: 'z',
     soundGuide: 'Like Ra with ONE dot on top — buzzing "z" like "zebra"!',

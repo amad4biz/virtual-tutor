@@ -28,6 +28,7 @@ import {
 import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { IslamicService } from '../../core/services/islamic.service';
+import { PlatformConfigService } from '../../core/services/platform-config.service';
 import { ReadingService } from '../../core/services/reading.service';
 import { TeacherExplainerService } from '../../core/services/teacher-explainer.service';
 import { VoiceService } from '../../core/services/voice.service';
@@ -52,6 +53,7 @@ interface AlphabetQuizRound {
 })
 export class IslamicHubComponent implements OnInit, OnDestroy {
   private readonly islamicService = inject(IslamicService);
+  private readonly platformConfig = inject(PlatformConfigService);
   private readonly readingService = inject(ReadingService);
   private readonly dashboardService = inject(DashboardService);
   private readonly celebrationService = inject(CelebrationService);
@@ -93,6 +95,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly hifzEvaluation = signal<HifzEvaluationResult | null>(null);
   readonly micError = signal<string | null>(null);
   readonly isSpeakingArabic = signal<boolean>(false);
+  readonly showHifzRecitationCheck = computed<boolean>(() =>
+    this.platformConfig.isModuleEnabled('ai_hifz_recitation_check')
+  );
 
   // ---- Arabic Blending & Reading (Qaida) Studio state ----
   readonly selectedQaidaLevelId = signal<string>('qaida-1-joining');
@@ -324,6 +329,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.platformConfig.ensureConfigLoaded().subscribe();
     const studentId = this.activeStudent()?.id || 0;
     if (studentId > 0 && studentId !== this.lastLoadedStudentId) {
       this.lastLoadedStudentId = studentId;
@@ -779,6 +785,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.qaidaMicError.set(null);
     if (this.isRecordingSelf()) {
       this.stopSelfRecording();
+      return;
+    }
+    if (mode === 'ai' && !this.showHifzRecitationCheck()) {
       return;
     }
     this.stopAudioPlayback();

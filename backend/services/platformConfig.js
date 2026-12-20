@@ -95,6 +95,16 @@ export const MODULE_DEFINITIONS = [
     defaultAccess: 'paid',
   },
   {
+    key: 'ai_hifz_recitation_check',
+    label: 'AI Hifz Recitation Check',
+    category: 'ai',
+    route: '/islam',
+    icon: '🎙️',
+    description: 'Show or hide the "Check My Recitation (AI)" button in Daily Hifz Quran memorization (local Record & Hear Myself remains available).',
+    defaultEnabled: true,
+    defaultAccess: 'free',
+  },
+  {
     key: 'elevenlabs_voice',
     label: 'ElevenLabs Natural Voice',
     category: 'ai',
@@ -273,6 +283,7 @@ export async function updatePlatformConfig(patch = {}, updatedBy = null) {
     paymentsEnabled: next.paymentsEnabled,
     enforcePaywall: next.enforcePaywall,
     requireApprovalWhenFree: next.requireApprovalWhenFree,
+    islamicAccessMode: next.islamicAccessMode,
     trialDays: next.trialDays,
     modules: next.modules,
   };

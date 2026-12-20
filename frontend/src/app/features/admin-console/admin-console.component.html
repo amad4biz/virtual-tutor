@@ -681,6 +681,13 @@
                     <span class="badge badge-blue">
                       {{ islamicAccessMode() === 'admin_only' ? '🛡️ Admin Invite Only' : '🙋 Family Opt-In' }}
                     </span>
+                    <span
+                      class="badge"
+                      [class.badge-green]="isModuleEnabled('ai_hifz_recitation_check')"
+                      [class.badge-coral]="!isModuleEnabled('ai_hifz_recitation_check')"
+                    >
+                      {{ isModuleEnabled('ai_hifz_recitation_check') ? '🤖 Hifz AI Check: Shown' : '🙈 Hifz AI Check: Hidden' }}
+                    </span>
                   }
                 </div>
                 <p class="muted feature-desc">
@@ -700,6 +707,16 @@
 
               <div class="feature-controls">
                 @if (mod.key === 'islamic_studies') {
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-outline]="isModuleEnabled('ai_hifz_recitation_check')"
+                    [class.btn-primary]="!isModuleEnabled('ai_hifz_recitation_check')"
+                    [disabled]="isSavingConfig()"
+                    (click)="toggleHifzRecitationCheck()"
+                  >
+                    {{ isModuleEnabled('ai_hifz_recitation_check') ? '🙈 Hide Hifz AI Check' : '🤖 Show Hifz AI Check' }}
+                  </button>
                   <div class="tier-segment" role="group" aria-label="Islamic Studies visibility mode">
                     <button
                       type="button"
@@ -786,6 +803,13 @@
                     <span class="badge badge-blue">
                       {{ islamicAccessMode() === 'admin_only' ? '🛡️ Admin Invite Only' : '🙋 Family Opt-In' }}
                     </span>
+                    <span
+                      class="badge"
+                      [class.badge-green]="isModuleEnabled('ai_hifz_recitation_check')"
+                      [class.badge-coral]="!isModuleEnabled('ai_hifz_recitation_check')"
+                    >
+                      {{ isModuleEnabled('ai_hifz_recitation_check') ? '🤖 Hifz AI Check: Shown' : '🙈 Hifz AI Check: Hidden' }}
+                    </span>
                   }
                 </div>
                 <p class="muted feature-desc">
@@ -805,6 +829,16 @@
 
               <div class="feature-controls">
                 @if (mod.key === 'islamic_studies') {
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-outline]="isModuleEnabled('ai_hifz_recitation_check')"
+                    [class.btn-primary]="!isModuleEnabled('ai_hifz_recitation_check')"
+                    [disabled]="isSavingConfig()"
+                    (click)="toggleHifzRecitationCheck()"
+                  >
+                    {{ isModuleEnabled('ai_hifz_recitation_check') ? '🙈 Hide Hifz AI Check' : '🤖 Show Hifz AI Check' }}
+                  </button>
                   <div class="tier-segment" role="group" aria-label="Islamic Studies visibility mode">
                     <button
                       type="button"

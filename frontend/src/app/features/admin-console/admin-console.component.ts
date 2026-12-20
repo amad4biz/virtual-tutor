@@ -420,11 +420,28 @@ export class AdminConsoleComponent implements OnInit {
   toggleModuleEnabled(def: ModuleDefinition): void {
     if (this.isSavingConfig()) return;
     const nextEnabled = !this.isModuleEnabled(def.key);
+    const notice =
+      def.key === 'ai_hifz_recitation_check'
+        ? nextEnabled
+          ? '🤖 Shown "Check My Recitation (AI)" button in Daily Hifz Memorization.'
+          : '🙈 Hidden "Check My Recitation (AI)" button in Daily Hifz Memorization.'
+        : nextEnabled
+          ? `✅ Enabled ${def.label}.`
+          : `⏸️ Disabled ${def.label} for non-admin families.`;
     this.savePlatformConfig(
       { modules: { [def.key]: { enabled: nextEnabled } } },
+      notice
+    );
+  }
+
+  toggleHifzRecitationCheck(): void {
+    if (this.isSavingConfig()) return;
+    const nextEnabled = !this.isModuleEnabled('ai_hifz_recitation_check');
+    this.savePlatformConfig(
+      { modules: { ai_hifz_recitation_check: { enabled: nextEnabled } } },
       nextEnabled
-        ? `✅ Enabled ${def.label}.`
-        : `⏸️ Disabled ${def.label} for non-admin families.`
+        ? '🤖 Shown "Check My Recitation (AI)" button in Daily Hifz Memorization.'
+        : '🙈 Hidden "Check My Recitation (AI)" button in Daily Hifz Memorization.'
     );
   }
 

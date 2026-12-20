@@ -760,6 +760,22 @@ test('Islamic Studies per-family opt-in hides module by default and allows opted
 
   const defCfg = getDefaultPlatformConfig();
   assert.equal(defCfg.islamicAccessMode, 'self_opt_in');
+  assert.equal(defCfg.modules.ai_hifz_recitation_check.enabled, true);
+  assert.equal(defCfg.modules.ai_hifz_recitation_check.access, 'free');
+
+  const hiddenRecitationCfg = sanitizePlatformConfigPatch(defCfg, {
+    modules: { ai_hifz_recitation_check: { enabled: false } },
+  });
+  assert.equal(hiddenRecitationCfg.modules.ai_hifz_recitation_check.enabled, false);
+  const blockedEval = evaluateFeatureAccess({
+    config: hiddenRecitationCfg,
+    moduleKey: 'ai_hifz_recitation_check',
+    role: 'parent',
+    isEntitled: true,
+  });
+  assert.equal(blockedEval.allowed, false);
+  assert.equal(blockedEval.code, 'MODULE_DISABLED');
+
   const adminOnlyCfg = sanitizePlatformConfigPatch(defCfg, { islamicAccessMode: 'admin_only' });
   assert.equal(adminOnlyCfg.islamicAccessMode, 'admin_only');
   const fallbackCfg = sanitizePlatformConfigPatch(adminOnlyCfg, { islamicAccessMode: 'invalid' });

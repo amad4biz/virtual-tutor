@@ -24,6 +24,7 @@ const DEFAULT_CONFIG: PlatformFeatureConfig = {
     ai_homework_scan: { enabled: true, access: 'paid' },
     ai_story_maker: { enabled: true, access: 'paid' },
     ai_mini_lesson: { enabled: true, access: 'paid' },
+    ai_hifz_recitation_check: { enabled: true, access: 'free' },
     elevenlabs_voice: { enabled: true, access: 'free' },
   },
   definitions: [],

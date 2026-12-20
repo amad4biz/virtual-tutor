@@ -308,7 +308,9 @@
                 <div class="heart-box">
                   <span class="heart-icon" aria-hidden="true">❤️</span>
                   <strong>Recite Ayat {{ ayah.number }} from memory!</strong>
-                  <p class="muted">Use the Listen or Record &amp; Compare buttons below to check yourself.</p>
+                  <p class="muted">
+                    {{ showHifzRecitationCheck() ? 'Use the Listen or Record & Compare buttons below to check yourself.' : 'Use Listen or Record & Hear Myself below to check yourself.' }}
+                  </p>
                 </div>
               }
 
@@ -403,22 +405,24 @@
             <!-- Local Mic Practice + AI Recitation Check + Mark Memorized CTA -->
             <div class="ayah-footer-actions">
               <div class="self-record-box">
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  [class.btn-primary]="!(isRecordingSelf() && recordingMode() === 'ai')"
-                  [class.btn-danger]="isRecordingSelf() && recordingMode() === 'ai'"
-                  [disabled]="isCheckingRecitation() || (isRecordingSelf() && recordingMode() === 'self')"
-                  (click)="toggleSelfRecording('ai')"
-                >
-                  @if (isCheckingRecitation()) {
-                    ✨ Checking Recitation...
-                  } @else if (isRecordingSelf() && recordingMode() === 'ai') {
-                    ⏹️ Stop &amp; Check with AI
-                  } @else {
-                    🤖 Check My Recitation (AI)
-                  }
-                </button>
+                @if (showHifzRecitationCheck()) {
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-primary]="!(isRecordingSelf() && recordingMode() === 'ai')"
+                    [class.btn-danger]="isRecordingSelf() && recordingMode() === 'ai'"
+                    [disabled]="isCheckingRecitation() || (isRecordingSelf() && recordingMode() === 'self')"
+                    (click)="toggleSelfRecording('ai')"
+                  >
+                    @if (isCheckingRecitation()) {
+                      ✨ Checking Recitation...
+                    } @else if (isRecordingSelf() && recordingMode() === 'ai') {
+                      ⏹️ Stop &amp; Check with AI
+                    } @else {
+                      🤖 Check My Recitation (AI)
+                    }
+                  </button>
+                }
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"
@@ -452,7 +456,7 @@
             </div>
 
             <!-- AI Recitation Word-by-Word Feedback Card -->
-            @if (hifzEvaluation(); as evalRes) {
+            @if (showHifzRecitationCheck() && hifzEvaluation(); as evalRes) {
               <div class="ai-eval-card" [class.ai-eval-passed]="evalRes.passed">
                 <div class="ai-eval-head">
                   <strong>🤖 AI Recitation Feedback</strong>
