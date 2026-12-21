@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 import {
   FinanceCompleteResponse,
   FinanceLessonsResponse,
+  FinancePracticeDrill,
   FinanceScenario,
 } from '../models/tutor.models';
 import { DashboardService } from './dashboard.service';
@@ -29,6 +30,17 @@ export class FinanceService {
       '/api/finance/fresh-scenarios',
       { studentId, lessonSlug }
     );
+  }
+
+  startPracticeDrill(
+    studentId: number,
+    drillSlug: string
+  ): Observable<{ drill: FinancePracticeDrill; scenarios: FinanceScenario[]; isFreshSet: boolean }> {
+    return this.http.post<{
+      drill: FinancePracticeDrill;
+      scenarios: FinanceScenario[];
+      isFreshSet: boolean;
+    }>('/api/finance/practice-drill', { studentId, drillSlug });
   }
 
   completeLesson(payload: {

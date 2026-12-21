@@ -1,0 +1,273 @@
+/**
+ * Additional Grade 6 Money Smarts Lessons (3 modules)
+ */
+
+export const FINANCE_EXTRA_GRADE_6 = [
+  {
+    slug: 'g6-credit-and-debt-basics',
+    gradeLevel: 6,
+    emoji: '💳',
+    skillTag: 'Credit & Debt',
+    title: 'Credit Cards, Minimum Payments & Debt Traps',
+    summary: 'Understand how credit cards differ from debit cards and why paying in full beats interest charges!',
+    storyboard: [
+      {
+        sceneNumber: 1,
+        clipKey: 'owl_intro_whiteboard',
+        narration: 'A DEBIT card spends money you already have. A CREDIT card is a short-term loan from a bank—if you pay the FULL statement balance on time, you pay $0 interest!',
+        onScreenText: 'Pay Credit Bill in Full on Time = $0 Interest! 💳',
+        visual: {
+          type: 'budget_profit',
+          items: [
+            { label: 'Charged ($100)', amount: 100, color: '#38bdf8' },
+            { label: 'Paid in Full ($100)', amount: 100, color: '#34d399' },
+          ],
+          caption: 'Paying the full balance by the due date avoids interest!',
+        },
+      },
+      {
+        sceneNumber: 2,
+        clipKey: 'whiteboard_step_demo',
+        narration: 'Watch out for the MINIMUM PAYMENT trap! Leaving an unpaid balance triggers high interest—often around 20% per year—making a $100 purchase snowball into costly debt!',
+        onScreenText: 'Unpaid Balance → High Interest Debt Trap ⚠️',
+        visual: {
+          type: 'budget_profit',
+          items: [
+            { label: 'Unpaid ($100)', amount: 100, color: '#fbbf24' },
+            { label: '+ Interest ($20)', amount: 20, color: '#f87171' },
+            { label: 'Now Owed ($120)', amount: 120, color: '#f87171' },
+          ],
+          caption: 'High-interest debt is compound interest working AGAINST you!',
+        },
+      },
+      {
+        sceneNumber: 3,
+        clipKey: 'owl_celebrate_recap',
+        narration: 'Paying bills on time builds a strong reputation called CREDITWORTHINESS for adulthood! Let us master three credit & debt scenarios!',
+        onScreenText: 'Charge Only What You Can Pay in Full! 🛡️',
+        visual: {
+          type: 'money_jars',
+          saveAmount: 60,
+          spendAmount: 30,
+          shareAmount: 10,
+          label: 'Strong savings protect you from high-interest debt!',
+        },
+      },
+    ],
+    scenarios: [
+      {
+        label: 'Pay in Full vs. Carry Balance',
+        question: 'A shopper charges $200 on a credit card. Option A pays all $200 by the due date ($0 fee). Option B leaves $200 unpaid for a period and gets charged 10% interest. How much MORE does Option B cost?',
+        visualModelText: 'Option A: $200   |   Option B: $200 + 10% of $200',
+        choices: ['$10 more', '$20 more', '$40 more', '$0 more'],
+        correctChoice: '$20 more',
+        hint: 'Find 10% of $200!',
+        celebrationExplanation: 'Spot on! Carrying that balance costs $20 extra in interest!',
+      },
+      {
+        label: 'Debit vs. Credit',
+        question: 'What is the key difference between a debit card and a credit card?',
+        visualModelText: 'Debit = Your Bank Balance  |  Credit = Borrowed Bill',
+        choices: [
+          'Debit spends your existing bank cash; credit borrows money you must repay',
+          'Credit cards give unlimited free cash with no bill',
+          'Debit cards always charge 25% interest',
+          'There is zero difference between them',
+        ],
+        correctChoice: 'Debit spends your existing bank cash; credit borrows money you must repay',
+        hint: 'Which card pulls from your checking account vs. sending a monthly loan bill?',
+        celebrationExplanation: 'Crystal clear! Knowing debit vs. credit prevents expensive mistakes!',
+      },
+      {
+        label: 'Remaining Balance',
+        question: 'A credit card statement shows $150 spent. If someone only pays the $30 minimum payment, how much unpaid debt remains to get hit with interest?',
+        visualModelText: '$150 Statement  −  $30 Paid  =  ? Unpaid',
+        choices: ['$30', '$110', '$120', '$180'],
+        correctChoice: '$120',
+        hint: 'Subtract $30 from $150!',
+        celebrationExplanation: 'Sharp catch! $120 remains unpaid and starts accruing interest!',
+      },
+    ],
+  },
+  {
+    slug: 'g6-investing-basics',
+    gradeLevel: 6,
+    emoji: '📈',
+    skillTag: 'Investing & Risk',
+    title: 'Investing Basics: Risk, Reward & Diversification',
+    summary: 'Learn what owning shares of businesses means, how risk relates to reward, and why we diversify!',
+    storyboard: [
+      {
+        sceneNumber: 1,
+        clipKey: 'owl_intro_whiteboard',
+        narration: 'Savings accounts keep short-term cash super safe. INVESTING means buying tiny ownership slices of real companies—called STOCKS—to grow wealth over many years!',
+        onScreenText: 'Savings = Short-Term Safety  |  Investing = Long-Term Growth 📈',
+        visual: {
+          type: 'budget_profit',
+          items: [
+            { label: 'Invested ($200)', amount: 200, color: '#38bdf8' },
+            { label: '+10% Gain ($20)', amount: 20, color: '#34d399' },
+            { label: 'New Value ($220)', amount: 220, color: '#34d399' },
+          ],
+          caption: 'A $200 investment gaining 10% grows to $220!',
+        },
+      },
+      {
+        sceneNumber: 2,
+        clipKey: 'whiteboard_step_demo',
+        narration: 'Unlike a savings account, investments can go UP or DOWN in any single year—that is called RISK. Higher potential growth usually comes with more ups and downs!',
+        onScreenText: 'Don’t Put All Your Eggs in One Basket! 🧺',
+        visual: {
+          type: 'money_jars',
+          saveAmount: 40,
+          spendAmount: 30,
+          shareAmount: 30,
+          label: 'Diversification spreads money across many companies!',
+        },
+      },
+      {
+        sceneNumber: 3,
+        clipKey: 'owl_celebrate_recap',
+        narration: 'DIVERSIFICATION—owning a basket of many companies instead of just one—protects you if one company stumbles! Let us solve three investing scenarios!',
+        onScreenText: 'Diversify + Think Long-Term! 🌟',
+        visual: {
+          type: 'budget_profit',
+          items: [
+            { label: 'Tech Co', amount: 50, color: '#38bdf8' },
+            { label: 'Food Co', amount: 50, color: '#34d399' },
+            { label: 'Health Co', amount: 50, color: '#fbbf24' },
+            { label: 'Energy Co', amount: 50, color: '#34d399' },
+          ],
+          caption: 'Spreading $200 across many sectors lowers single-company risk!',
+        },
+      },
+    ],
+    scenarios: [
+      {
+        label: 'Investment Gain',
+        question: 'Priya invests $200 in a diversified index fund. Over the year, her investment grows by 10%. What is her account worth now?',
+        visualModelText: '$200  +  10% of $200 ($20)  =  ?',
+        choices: ['$202', '$210', '$220', '$240'],
+        correctChoice: '$220',
+        hint: '10% of $200 is $20. Add $200 + $20!',
+        celebrationExplanation: 'Growth in action! $200 + $20 = $220!',
+      },
+      {
+        label: 'Why Diversify?',
+        question: 'What does DIVERSIFICATION mean when investing money?',
+        visualModelText: '1 Company Basket  vs  Many Companies Basket 🧺',
+        choices: [
+          'Spreading investments across many different companies to reduce risk',
+          'Putting 100% of your life savings into one trendy company',
+          'Spending all your cash on lottery tickets',
+          'Hiding coins under three different pillows',
+        ],
+        correctChoice: 'Spreading investments across many different companies to reduce risk',
+        hint: 'Think of the saying "Don’t put all your eggs in one basket!"',
+        celebrationExplanation: 'Investor wisdom! Diversification cushions you if any single company drops!',
+      },
+      {
+        label: 'Right Tool for the Job',
+        question: 'Diego needs $150 next month to pay for summer soccer camp. Where should he keep that $150?',
+        visualModelText: 'Needed in 30 days: Safety > Short-Term Swings',
+        choices: [
+          'In a safe savings account so the $150 cannot drop right before camp',
+          'In a super risky single stock that could drop 40% next week',
+          'Lend it to a stranger online who promises triple money',
+          'Spend it on snacks and hope to win a contest',
+        ],
+        correctChoice: 'In a safe savings account so the $150 cannot drop right before camp',
+        hint: 'Short-term money you need soon belongs somewhere safe and steady!',
+        celebrationExplanation: 'Smart match! Short-term goals belong in safe savings; investing is for multi-year goals!',
+      },
+    ],
+  },
+  {
+    slug: 'g6-scams-and-smart-online-spending',
+    gradeLevel: 6,
+    emoji: '🛡️',
+    skillTag: 'Digital Safety',
+    title: 'Spotting Scams, Subscriptions & Online Traps',
+    summary: 'Calculate the hidden yearly cost of monthly subscriptions and recognize online money scams fast!',
+    storyboard: [
+      {
+        sceneNumber: 1,
+        clipKey: 'owl_intro_whiteboard',
+        narration: 'Online apps love tiny-sounding monthly fees like "$8 a month"—yet 12 months times $8 is $96 a year! Always multiply monthly subscriptions by 12 to see the real annual cost!',
+        onScreenText: 'Annual Cost = Monthly Fee × 12 Months 💻',
+        visual: {
+          type: 'budget_profit',
+          items: [
+            { label: '1 Month ($8)', amount: 8, color: '#38bdf8' },
+            { label: '1 Full Year ($96!)', amount: 96, color: '#f87171' },
+          ],
+          caption: '$8/month × 12 months = $96/year!',
+        },
+      },
+      {
+        sceneNumber: 2,
+        clipKey: 'whiteboard_step_demo',
+        narration: 'Watch out for "FREE shipping" tricks and in-app coin packs too! Always add item price PLUS shipping and fees before comparing two online sellers.',
+        onScreenText: 'True Price = Item + Shipping + Fees 📦',
+        visual: {
+          type: 'budget_profit',
+          items: [
+            { label: 'Site A ($18+$7 ship)', amount: 25, color: '#fbbf24' },
+            { label: 'Site B ($22+$0 ship)', amount: 22, color: '#34d399' },
+          ],
+          caption: 'Site B ($22 total) actually beats Site A ($25 total) by $3!',
+        },
+      },
+      {
+        sceneNumber: 3,
+        clipKey: 'owl_celebrate_recap',
+        narration: 'And remember the #1 scam shield: if a message says "Send $20 or your password to unlock a $500 prize," STOP—real prizes never ask for passwords or upfront fees!',
+        onScreenText: 'If It Sounds Too Good to Be True, Pause & Ask a Parent! 🛡️',
+        visual: {
+          type: 'needs_vs_wants',
+          highlightSide: 'needs',
+          label: 'Protect passwords, personal info, and hard-earned money!',
+        },
+      },
+    ],
+    scenarios: [
+      {
+        label: 'Subscription Math',
+        question: 'A gaming pass costs $9 per month. If you forget to cancel it for a whole year (12 months), how much money did it actually cost?',
+        visualModelText: '12 months  ×  $9/month  =  ?',
+        choices: ['$21', '$90', '$108', '$120'],
+        correctChoice: '$108',
+        hint: 'Multiply 12 × $9 (10 × $9 = $90, plus 2 × $9 = $18)!',
+        celebrationExplanation: 'Eye-opening math! $9/month adds up to $108 per year!',
+      },
+      {
+        label: 'True Checkout Total',
+        question: 'Shop A lists headphones for $19 plus $8 shipping. Shop B lists the exact same headphones for $24 with FREE shipping. Which shop costs LESS overall?',
+        visualModelText: 'Shop A: $19 + $8 = $27   |   Shop B: $24 + $0 = $24',
+        choices: [
+          'Shop B at $24 total (saves $3)',
+          'Shop A at $19 total',
+          'Both cost $24 total',
+          'Shop A saves $5',
+        ],
+        correctChoice: 'Shop B at $24 total (saves $3)',
+        hint: 'Add $19 + $8 shipping for Shop A first!',
+        celebrationExplanation: 'No hidden-fee tricks! $24 total beats $27 total by $3!',
+      },
+      {
+        label: 'Spot the Scam',
+        question: 'A pop-up message says: "CONGRATS! Send $15 and your account password in the next 5 minutes to claim $1,000!" What is the smartest move?',
+        visualModelText: 'Urgent Timer + Upfront Fee + Password Request = 🚩 SCAM!',
+        choices: [
+          'Close it immediately and tell a trusted adult — it is a scam',
+          'Send the $15 quickly before the 5-minute timer ends',
+          'Type in your password to test if it is real',
+          'Forward it to ten friends',
+        ],
+        correctChoice: 'Close it immediately and tell a trusted adult — it is a scam',
+        hint: 'Fake urgency + asking for money/passwords are classic scam red flags!',
+        celebrationExplanation: 'Cyber-safe superstar! Never share passwords or pay upfront fees for "prizes"!',
+      },
+    ],
+  },
+];

@@ -1,46 +1,13 @@
 /**
- * Dynamic Personal Finance ("Money Smarts") Scenario Generator — All 14 K-6 Lessons
- * Generates 3 fresh, mathematically verified real-life money scenarios per call.
+ * Dynamic Personal Finance ("Money Smarts") Scenario & Practice Drill Generator — All 35 K-6 Lessons
+ * Generates fresh, mathematically verified real-life money scenarios & 10-question practice drills.
  * Guarantees 4 unique choices, exact integer-cent math, and zero ambiguous coin wording.
  */
-
-const KIDS = ['Maya', 'Leo', 'Aliou', 'Kadiatou', 'Sam', 'Nia', 'Elena', 'Diego', 'Sofia', 'Marcus', 'Zara', 'Omar', 'Priya', 'Noah'];
-
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function pick(arr) {
-  return arr[randInt(0, arr.length - 1)];
-}
-
-function shuffle(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function uniqueMoneyChoices(correct, { min = 1, step = 1, prefix = '$', suffix = '', decimals = 0 } = {}) {
-  const fmt = (n) => `${prefix}${decimals > 0 ? n.toFixed(decimals) : Math.round(n)}${suffix}`;
-  const correctStr = fmt(correct);
-  const set = new Set([correctStr]);
-  const offsets = shuffle([-3, -2, -1, 1, 2, 3, 4, -4, 5, -5]);
-
-  for (const off of offsets) {
-    if (set.size >= 4) break;
-    const cand = Number((correct + off * step).toFixed(decimals));
-    if (cand >= min) set.add(fmt(cand));
-  }
-  let bump = 1;
-  while (set.size < 4) {
-    set.add(fmt(Number((correct + bump * step).toFixed(decimals))));
-    bump++;
-  }
-  return { choices: shuffle([...set]), correctChoice: correctStr };
-}
+import { FINANCE_GENERATORS_GRADE_0_1 } from './financeGenerators/grade0-1.js';
+import { FINANCE_GENERATORS_GRADE_2_3 } from './financeGenerators/grade2-3.js';
+import { FINANCE_GENERATORS_GRADE_4_5 } from './financeGenerators/grade4-5.js';
+import { FINANCE_GENERATORS_GRADE_6 } from './financeGenerators/grade6.js';
+import { KIDS, pick, randInt, shuffle, uniqueMoneyChoices } from './financeGenerators/helpers.js';
 
 const FINANCE_GENERATORS = {
   // ==================== GRADE 0 (K) ====================
@@ -678,6 +645,11 @@ const FINANCE_GENERATORS = {
       },
     ];
   },
+
+  ...FINANCE_GENERATORS_GRADE_0_1,
+  ...FINANCE_GENERATORS_GRADE_2_3,
+  ...FINANCE_GENERATORS_GRADE_4_5,
+  ...FINANCE_GENERATORS_GRADE_6,
 };
 
 export function generateFreshFinanceScenarios(lessonSlug, gradeLevel = 3) {
@@ -696,3 +668,388 @@ export function generateFreshFinanceScenarios(lessonSlug, gradeLevel = 3) {
 }
 
 export const SUPPORTED_FINANCE_GENERATOR_SLUGS = Object.keys(FINANCE_GENERATORS);
+
+export const FINANCE_PRACTICE_DRILLS = [
+  // Kindergarten (Grade 0)
+  {
+    slug: 'practice-k-coin-spotter',
+    gradeLevel: 0,
+    emoji: '🪙',
+    skillTag: 'Coins & Piggy Bank',
+    title: 'Coin & Value Spotter',
+    summary: '10 quick questions on pennies, nickels, dimes, quarters, and growing your piggy bank!',
+    questionCount: 10,
+    sourceSlugs: ['k-coins-and-dollars', 'k-spend-or-save'],
+  },
+  {
+    slug: 'practice-k-needs-and-earning',
+    gradeLevel: 0,
+    emoji: '🍎',
+    skillTag: 'Needs & Jobs',
+    title: 'Needs, Wants & Helpers',
+    summary: 'Sort everyday Needs vs. fun Wants and see how community helpers earn money!',
+    questionCount: 10,
+    sourceSlugs: ['k-needs-vs-wants', 'k-where-money-comes-from'],
+  },
+  {
+    slug: 'practice-k-save-and-share',
+    gradeLevel: 0,
+    emoji: '❤️',
+    skillTag: 'Save & Share',
+    title: 'Save & Share Heart Drill',
+    summary: 'Practice saving coins for bigger goals and sharing kindly from your Share jar!',
+    questionCount: 10,
+    sourceSlugs: ['k-spend-or-save', 'k-sharing-and-giving', 'k-where-money-comes-from'],
+  },
+  {
+    slug: 'practice-k-mega-mix',
+    gradeLevel: 0,
+    emoji: '⚡',
+    skillTag: 'All K Skills',
+    title: 'Kindergarten Money Mega Mix',
+    summary: '10-question randomized challenge mixing every Kindergarten Money Smarts skill!',
+    questionCount: 10,
+    sourceSlugs: [
+      'k-coins-and-dollars',
+      'k-needs-vs-wants',
+      'k-where-money-comes-from',
+      'k-spend-or-save',
+      'k-sharing-and-giving',
+    ],
+  },
+
+  // Grade 1
+  {
+    slug: 'practice-g1-coin-counter',
+    gradeLevel: 1,
+    emoji: '🪙',
+    skillTag: 'Coins & Trades',
+    title: 'Coin Counter & Fair Trades',
+    summary: 'Skip-count mixed coins and make fair trades between pennies, nickels, dimes & quarters!',
+    questionCount: 10,
+    sourceSlugs: ['g1-counting-pennies-nickels-dimes', 'g1-coin-trades'],
+  },
+  {
+    slug: 'practice-g1-store-tags',
+    gradeLevel: 1,
+    emoji: '🏷️',
+    skillTag: 'Price Tags',
+    title: 'Store Price Tag Challenge',
+    summary: 'Read ¢ and $ store tags, compare prices, and check how much money is left!',
+    questionCount: 10,
+    sourceSlugs: ['g1-price-tags', 'g1-counting-pennies-nickels-dimes'],
+  },
+  {
+    slug: 'practice-g1-chores-and-piggy',
+    gradeLevel: 1,
+    emoji: '🐷',
+    skillTag: 'Chores & Saving',
+    title: 'Chores & Piggy Bank Goals',
+    summary: 'Add up weekly chore charts and count how many dollars remain to reach your goal!',
+    questionCount: 10,
+    sourceSlugs: ['g1-piggy-bank-saving', 'g1-earning-with-chores'],
+  },
+  {
+    slug: 'practice-g1-mega-mix',
+    gradeLevel: 1,
+    emoji: '⚡',
+    skillTag: 'All Grade 1 Skills',
+    title: '1st Grade Money Mega Mix',
+    summary: '10-question randomized challenge across all 5 Grade 1 Money Smarts skills!',
+    questionCount: 10,
+    sourceSlugs: [
+      'g1-counting-pennies-nickels-dimes',
+      'g1-piggy-bank-saving',
+      'g1-coin-trades',
+      'g1-price-tags',
+      'g1-earning-with-chores',
+    ],
+  },
+
+  // Grade 2
+  {
+    slug: 'practice-g2-dollars-and-quarters',
+    gradeLevel: 2,
+    emoji: '💵',
+    skillTag: '$1.00 & Wallets',
+    title: 'Make $1.00 & Wallet Totals',
+    summary: 'Count quarters to $1.00, make change from $1.00, and combine dollar bills with coins!',
+    questionCount: 10,
+    sourceSlugs: ['g2-quarters-and-one-dollar', 'g2-bills-and-coins-together'],
+  },
+  {
+    slug: 'practice-g2-smart-shopper',
+    gradeLevel: 2,
+    emoji: '🛍️',
+    skillTag: 'Smart Shopping',
+    title: 'Smart Shopper & Needs Budget',
+    summary: 'Compare store prices, check 3-pack bundles, and cover must-have Needs first!',
+    questionCount: 10,
+    sourceSlugs: ['g2-smart-shopper-prices', 'g2-needs-wants-budget'],
+  },
+  {
+    slug: 'practice-g2-goal-tracker',
+    gradeLevel: 2,
+    emoji: '📈',
+    skillTag: 'Goal Charts',
+    title: 'Weekly Goal Chart Sprint',
+    summary: 'Track multi-week savings charts, gift boosts, and Needs-first spending plans!',
+    questionCount: 10,
+    sourceSlugs: ['g2-saving-for-a-goal', 'g2-needs-wants-budget'],
+  },
+  {
+    slug: 'practice-g2-mega-mix',
+    gradeLevel: 2,
+    emoji: '⚡',
+    skillTag: 'All Grade 2 Skills',
+    title: '2nd Grade Money Mega Mix',
+    summary: '10-question randomized challenge across all 5 Grade 2 Money Smarts skills!',
+    questionCount: 10,
+    sourceSlugs: [
+      'g2-quarters-and-one-dollar',
+      'g2-smart-shopper-prices',
+      'g2-bills-and-coins-together',
+      'g2-needs-wants-budget',
+      'g2-saving-for-a-goal',
+    ],
+  },
+
+  // Grade 3
+  {
+    slug: 'practice-g3-change-and-deals',
+    gradeLevel: 3,
+    emoji: '🧾',
+    skillTag: 'Change & Deals',
+    title: 'Cashier Change & Store Deals',
+    summary: 'Make exact change from $5, $10, and $20 bills and divide multi-pack store deals!',
+    questionCount: 10,
+    sourceSlugs: ['g3-making-change', 'g3-comparing-deals'],
+  },
+  {
+    slug: 'practice-g3-jars-and-income',
+    gradeLevel: 3,
+    emoji: '🏺',
+    skillTag: 'Jars & Earning',
+    title: '3 Money Jars & Earning Sprint',
+    summary: 'Split Save, Spend & Share jars and calculate income from weekend helper jobs!',
+    questionCount: 10,
+    sourceSlugs: ['g3-three-money-jars', 'g3-earning-money'],
+  },
+  {
+    slug: 'practice-g3-community-giving',
+    gradeLevel: 3,
+    emoji: '🤝',
+    skillTag: 'Giving & Goals',
+    title: 'Fundraisers & Matching Gifts',
+    summary: 'Solve 1-to-1 matching donations, food-drive budgets, and 3-jar kindness goals!',
+    questionCount: 10,
+    sourceSlugs: ['g3-giving-and-donating', 'g3-three-money-jars'],
+  },
+  {
+    slug: 'practice-g3-mega-mix',
+    gradeLevel: 3,
+    emoji: '⚡',
+    skillTag: 'All Grade 3 Skills',
+    title: '3rd Grade Money Mega Mix',
+    summary: '10-question randomized challenge across all 5 Grade 3 Money Smarts skills!',
+    questionCount: 10,
+    sourceSlugs: [
+      'g3-three-money-jars',
+      'g3-earning-money',
+      'g3-making-change',
+      'g3-comparing-deals',
+      'g3-giving-and-donating',
+    ],
+  },
+
+  // Grade 4
+  {
+    slug: 'practice-g4-budget-and-leaks',
+    gradeLevel: 4,
+    emoji: '📋',
+    skillTag: 'Budgets & Leaks',
+    title: 'Budget Check & Leak Finder',
+    summary: 'Balance weekly budgets, fix over-budget wishlists, and plug sneaky snack leaks!',
+    questionCount: 10,
+    sourceSlugs: ['g4-weekly-kid-budget', 'g4-spending-plan-tracker'],
+  },
+  {
+    slug: 'practice-g4-profit-and-tax',
+    gradeLevel: 4,
+    emoji: '🍋',
+    skillTag: 'Profit, Tax & Tip',
+    title: 'Entrepreneur Profit, Tax & Tip',
+    summary: 'Calculate business profit vs. loss, register sales tax, and friendly diner tips!',
+    questionCount: 10,
+    sourceSlugs: ['g4-lemonade-stand-profit', 'g4-tax-and-tips-basics'],
+  },
+  {
+    slug: 'practice-g4-bank-ledger',
+    gradeLevel: 4,
+    emoji: '🏛️',
+    skillTag: 'Bank Ledger',
+    title: 'Bank Balance & Ledger Drill',
+    summary: 'Track bank deposits, debit card withdrawals, and weekly spending notebooks!',
+    questionCount: 10,
+    sourceSlugs: ['g4-banking-basics', 'g4-spending-plan-tracker'],
+  },
+  {
+    slug: 'practice-g4-mega-mix',
+    gradeLevel: 4,
+    emoji: '⚡',
+    skillTag: 'All Grade 4 Skills',
+    title: '4th Grade Money Mega Mix',
+    summary: '10-question randomized challenge across all 5 Grade 4 Money Smarts skills!',
+    questionCount: 10,
+    sourceSlugs: [
+      'g4-weekly-kid-budget',
+      'g4-lemonade-stand-profit',
+      'g4-tax-and-tips-basics',
+      'g4-spending-plan-tracker',
+      'g4-banking-basics',
+    ],
+  },
+
+  // Grade 5
+  {
+    slug: 'practice-g5-deals-tax-tip',
+    gradeLevel: 5,
+    emoji: '🧮',
+    skillTag: 'Percent & Deals',
+    title: 'Discounts, Unit Price, Tax & Tip',
+    summary: 'Master unit prices, % off sales, 5% sales tax, and 15%–20% restaurant tips!',
+    questionCount: 10,
+    sourceSlugs: ['g5-discounts-unit-prices', 'g5-percent-tips-and-tax'],
+  },
+  {
+    slug: 'practice-g5-interest-and-loans',
+    gradeLevel: 5,
+    emoji: '⚖️',
+    skillTag: 'Interest vs. Loans',
+    title: 'Savings Interest vs. Borrowing Cost',
+    summary: 'Compare simple interest earned in savings accounts against extra borrowing fees!',
+    questionCount: 10,
+    sourceSlugs: ['g5-savings-simple-interest', 'g5-cost-of-borrowing'],
+  },
+  {
+    slug: 'practice-g5-50-30-20-planner',
+    gradeLevel: 5,
+    emoji: '📊',
+    skillTag: '50 / 30 / 20 Rule',
+    title: '50/30/20 Wishlist Planner',
+    summary: 'Compute 30% Wants & 20% Savings slices, rank wishlists, and spot fake deals!',
+    questionCount: 10,
+    sourceSlugs: ['g5-wishlist-budget', 'g5-discounts-unit-prices'],
+  },
+  {
+    slug: 'practice-g5-mega-mix',
+    gradeLevel: 5,
+    emoji: '⚡',
+    skillTag: 'All Grade 5 Skills',
+    title: '5th Grade Money Mega Mix',
+    summary: '10-question randomized challenge across all 5 Grade 5 Money Smarts skills!',
+    questionCount: 10,
+    sourceSlugs: [
+      'g5-discounts-unit-prices',
+      'g5-savings-simple-interest',
+      'g5-percent-tips-and-tax',
+      'g5-wishlist-budget',
+      'g5-cost-of-borrowing',
+    ],
+  },
+
+  // Grade 6
+  {
+    slug: 'practice-g6-compounding-and-investing',
+    gradeLevel: 6,
+    emoji: '📈',
+    skillTag: 'Compounding & Stocks',
+    title: 'Compounding & Investing Lab',
+    summary: 'Calculate multi-year compound interest, % investment gains, and diversification!',
+    questionCount: 10,
+    sourceSlugs: ['g6-compound-interest-superpower', 'g6-investing-basics'],
+  },
+  {
+    slug: 'practice-g6-credit-and-tradeoffs',
+    gradeLevel: 6,
+    emoji: '💳',
+    skillTag: 'Credit & Goals',
+    title: 'Credit, Debt & Opportunity Cost',
+    summary: 'Spot credit card interest traps, unpaid balances, opportunity cost & SMART goals!',
+    questionCount: 10,
+    sourceSlugs: ['g6-credit-and-debt-basics', 'g6-opportunity-cost-goals'],
+  },
+  {
+    slug: 'practice-g6-digital-smart-spender',
+    gradeLevel: 6,
+    emoji: '🛡️',
+    skillTag: 'Digital Smarts',
+    title: 'Subscriptions, Shipping & Scam Shield',
+    summary: 'Compute 12-month subscription costs, shipping totals, and online scam red flags!',
+    questionCount: 10,
+    sourceSlugs: ['g6-scams-and-smart-online-spending', 'g6-credit-and-debt-basics'],
+  },
+  {
+    slug: 'practice-g6-mega-mix',
+    gradeLevel: 6,
+    emoji: '⚡',
+    skillTag: 'All Grade 6 Skills',
+    title: '6th Grade Money Mega Mix',
+    summary: '10-question randomized challenge across all 5 Grade 6 Money Smarts skills!',
+    questionCount: 10,
+    sourceSlugs: [
+      'g6-compound-interest-superpower',
+      'g6-opportunity-cost-goals',
+      'g6-credit-and-debt-basics',
+      'g6-investing-basics',
+      'g6-scams-and-smart-online-spending',
+    ],
+  },
+];
+
+export function getFinancePracticeDrillsByGrade(gradeLevel) {
+  const safeGrade = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
+  return FINANCE_PRACTICE_DRILLS.filter((d) => d.gradeLevel === safeGrade);
+}
+
+export function getFinancePracticeDrillBySlug(slug) {
+  return FINANCE_PRACTICE_DRILLS.find((d) => d.slug === slug) || null;
+}
+
+export function generateFinancePracticeDrillQuestions(drillSlug, gradeLevel = 3, count = 10) {
+  const targetCount = Math.max(3, Math.min(20, Number(count || 10)));
+  const drill = getFinancePracticeDrillBySlug(drillSlug);
+  const safeGrade = drill ? drill.gradeLevel : Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
+  const fallbackDrills = getFinancePracticeDrillsByGrade(safeGrade);
+  const sourceSlugs =
+    drill?.sourceSlugs?.length > 0
+      ? drill.sourceSlugs
+      : fallbackDrills[fallbackDrills.length - 1]?.sourceSlugs || ['g3-three-money-jars'];
+
+  const collected = [];
+  const seenQuestions = new Set();
+
+  for (let round = 0; round < 14 && collected.length < targetCount; round++) {
+    const order = shuffle(sourceSlugs);
+    for (const slug of order) {
+      if (collected.length >= targetCount) break;
+      const batch = shuffle(generateFreshFinanceScenarios(slug, safeGrade));
+      for (const item of batch) {
+        if (collected.length >= targetCount) break;
+        if (!seenQuestions.has(item.question)) {
+          seenQuestions.add(item.question);
+          collected.push(item);
+        }
+      }
+    }
+  }
+
+  // Fallback fill if targetCount exceeds distinct pool
+  while (collected.length < targetCount) {
+    const slug = pick(sourceSlugs);
+    const batch = generateFreshFinanceScenarios(slug, safeGrade);
+    collected.push(pick(batch));
+  }
+
+  return shuffle(collected).slice(0, targetCount);
+}

@@ -6,7 +6,13 @@ import {
   getFinanceLessonsByGrade,
 } from '../data/financeCurriculum.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
-import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
+import {
+  FINANCE_PRACTICE_DRILLS,
+  generateFinancePracticeDrillQuestions,
+  generateFreshFinanceScenarios,
+  getFinancePracticeDrillBySlug,
+  getFinancePracticeDrillsByGrade,
+} from '../services/financeProblemGenerator.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
 
 const router = express.Router();
@@ -51,6 +57,16 @@ router.get('/lessons', async (req, res, next) => {
       };
     });
 
+    const practiceDrills = getFinancePracticeDrillsByGrade(safeGrade).map((drill) => {
+      const stats = historyMap.get(drill.slug);
+      return {
+        ...drill,
+        completedCount: stats ? Number(stats.attempts) : 0,
+        bestScore: stats ? Number(stats.best_score) : null,
+        lastCompletedAt: stats ? stats.last_completed_at : null,
+      };
+    });
+
     const [[totals]] = await pool.query(
       `SELECT COUNT(*) AS totalRuns,
               COUNT(DISTINCT lesson_slug) AS uniqueLessons,
@@ -64,10 +80,12 @@ router.get('/lessons', async (req, res, next) => {
       studentId: student.id,
       gradeLevel: safeGrade,
       lessons: enriched,
+      practiceDrills,
       summary: {
         totalRuns: Number(totals?.totalRuns || 0),
         uniqueLessonsCompleted: Number(totals?.uniqueLessons || 0),
         totalCatalogLessons: FINANCE_LESSONS.length,
+        totalCatalogDrills: FINANCE_PRACTICE_DRILLS.length,
         totalFinanceStars: Number(totals?.totalStars || 0),
       },
     });
@@ -77,26 +95,64 @@ router.get('/lessons', async (req, res, next) => {
 });
 
 /**
+ * POST /api/finance/practice-drill
+ * Generates a fresh randomized 10-question Money Smarts Practice Drill for the student's grade.
+ */
+router.post('/practice-drill', async (req, res, next) => {
+  try {
+    const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
+    const slug = String(req.body.drillSlug || '').trim();
+    const drill = getFinancePracticeDrillBySlug(slug);
+    if (!drill) {
+      return res.status(404).json({ error: `Money Smarts practice drill "${slug}" was not found.` });
+    }
+    if (Number(drill.gradeLevel) !== Number(student.grade_level)) {
+      return res.status(403).json({
+        error: 'This Money Smarts practice drill belongs to a different grade level.',
+      });
+    }
+
+    const scenarios = generateFinancePracticeDrillQuestions(
+      drill.slug,
+      drill.gradeLevel,
+      drill.questionCount || 10
+    );
+
+    return res.json({
+      drill,
+      scenarios,
+      isFreshSet: true,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
  * POST /api/finance/fresh-scenarios
- * Generates 3 brand-new real-life scenarios for a Money Smarts lesson on demand.
+ * Generates brand-new real-life scenarios for a Money Smarts lesson or 10-question practice drill.
  */
 router.post('/fresh-scenarios', async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const slug = String(req.body.lessonSlug || '').trim();
     const lesson = getFinanceLessonBySlug(slug);
-    if (!lesson) {
+    const drill = lesson ? null : getFinancePracticeDrillBySlug(slug);
+    const target = lesson || drill;
+    if (!target) {
       return res.status(404).json({ error: `Personal Finance lesson "${slug}" was not found.` });
     }
-    if (Number(lesson.gradeLevel) !== Number(student.grade_level)) {
+    if (Number(target.gradeLevel) !== Number(student.grade_level)) {
       return res.status(403).json({
         error: 'This Money Smarts lesson belongs to a different grade level.',
       });
     }
 
-    const scenarios = generateFreshFinanceScenarios(lesson.slug, lesson.gradeLevel);
+    const scenarios = drill
+      ? generateFinancePracticeDrillQuestions(drill.slug, drill.gradeLevel, drill.questionCount || 10)
+      : generateFreshFinanceScenarios(lesson.slug, lesson.gradeLevel);
     return res.json({
-      lessonSlug: lesson.slug,
+      lessonSlug: target.slug,
       scenarios,
       isFreshSet: true,
     });
@@ -107,30 +163,35 @@ router.post('/fresh-scenarios', async (req, res, next) => {
 
 /**
  * POST /api/finance/complete
- * Saves a completed Personal Finance lesson, awards stars, and evaluates Money Smarts badges.
+ * Saves a completed Personal Finance lesson or practice drill, awards stars, and evaluates badges.
  */
 router.post('/complete', async (req, res, next) => {
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const slug = String(req.body.lessonSlug || '').trim();
     const lesson = getFinanceLessonBySlug(slug);
-    if (!lesson) {
+    const drill = lesson ? null : getFinancePracticeDrillBySlug(slug);
+    const target = lesson || drill;
+    if (!target) {
       return res.status(404).json({ error: `Personal Finance lesson "${slug}" was not found.` });
     }
-    if (Number(lesson.gradeLevel) !== Number(student.grade_level)) {
+    if (Number(target.gradeLevel) !== Number(student.grade_level)) {
       return res.status(403).json({
         error: 'This Money Smarts lesson belongs to a different grade level.',
       });
     }
 
+    const defaultQuestions = drill ? drill.questionCount || 10 : lesson.scenarios.length || 3;
     const totalQuestions = Math.max(
       1,
-      Math.min(10, Number(req.body.totalQuestions || lesson.scenarios.length || 3))
+      Math.min(20, Number(req.body.totalQuestions || defaultQuestions))
     );
     const scoreCorrect = Math.max(0, Math.min(totalQuestions, Number(req.body.scoreCorrect || 0)));
 
-    // Award 2 stars per correct scenario + 2 bonus stars for finishing the lesson
-    const starsEarned = Math.max(2, scoreCorrect * 2 + (scoreCorrect === totalQuestions ? 2 : 1));
+    // Award balanced stars: 3-question lessons give 2★/correct + bonus; 10-question drills give 1★/correct + bonus
+    const starsEarned = drill
+      ? Math.max(3, scoreCorrect + (scoreCorrect === totalQuestions ? 3 : 1))
+      : Math.max(2, scoreCorrect * 2 + (scoreCorrect === totalQuestions ? 2 : 1));
 
     const [insertRes] = await pool.query(
       `INSERT INTO finance_sessions (
@@ -139,9 +200,9 @@ router.post('/complete', async (req, res, next) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         student.id,
-        lesson.slug,
-        lesson.title,
-        lesson.gradeLevel,
+        target.slug,
+        target.title,
+        target.gradeLevel,
         scoreCorrect,
         totalQuestions,
         starsEarned,
@@ -156,8 +217,8 @@ router.post('/complete', async (req, res, next) => {
 
     return res.status(201).json({
       financeSessionId: insertRes.insertId,
-      lessonSlug: lesson.slug,
-      lessonTitle: lesson.title,
+      lessonSlug: target.slug,
+      lessonTitle: target.title,
       scoreCorrect,
       totalQuestions,
       starsEarned,

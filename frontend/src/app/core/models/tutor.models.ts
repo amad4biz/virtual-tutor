@@ -480,14 +480,29 @@ export interface FinanceLesson {
   lastCompletedAt: string | null;
 }
 
+export interface FinancePracticeDrill {
+  slug: string;
+  gradeLevel: number;
+  emoji: string;
+  skillTag: string;
+  title: string;
+  summary: string;
+  questionCount: number;
+  completedCount: number;
+  bestScore: number | null;
+  lastCompletedAt: string | null;
+}
+
 export interface FinanceLessonsResponse {
   studentId: number;
   gradeLevel: number;
   lessons: FinanceLesson[];
+  practiceDrills?: FinancePracticeDrill[];
   summary: {
     totalRuns: number;
     uniqueLessonsCompleted: number;
     totalCatalogLessons: number;
+    totalCatalogDrills?: number;
     totalFinanceStars: number;
   };
 }

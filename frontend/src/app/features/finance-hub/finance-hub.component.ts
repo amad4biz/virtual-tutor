@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   BadgeSummary,
   FinanceLesson,
+  FinancePracticeDrill,
   FinanceScenario,
   FlowStoryboardScene,
   formatGradeLabel,
@@ -47,10 +48,12 @@ export class FinanceHubComponent implements OnDestroy {
 
   readonly activeStudent = this.dashboardService.activeStudent;
 
-  // Top hub tab: 'lessons' or 'jars_lab'
-  readonly hubTab = signal<'lessons' | 'jars_lab'>('lessons');
+  // Top hub tab: 'lessons', 'drills', or 'jars_lab'
+  readonly hubTab = signal<'lessons' | 'drills' | 'jars_lab'>('lessons');
 
   readonly lessons = signal<FinanceLesson[]>([]);
+  readonly practiceDrills = signal<FinancePracticeDrill[]>([]);
+  readonly startingDrillSlug = signal<string | null>(null);
   readonly totalCompletedRuns = signal<number>(0);
   readonly uniqueCompletedCount = signal<number>(0);
   readonly loadingLessons = signal<boolean>(false);
@@ -65,6 +68,10 @@ export class FinanceHubComponent implements OnDestroy {
   readonly currentSlideIndex = signal<number>(0);
   readonly isPlayingLesson = signal<boolean>(false);
   readonly slowLessonVoice = signal<boolean>(false);
+
+  readonly activeLessonIsDrill = computed<boolean>(
+    () => (this.activeLesson()?.storyboard?.length || 0) === 0
+  );
 
   readonly currentSlide = computed<FlowStoryboardScene | null>(() => {
     const lesson = this.activeLesson();
@@ -176,6 +183,7 @@ export class FinanceHubComponent implements OnDestroy {
         if (seq !== this.lessonsLoadSeq) return;
         this.loadingLessons.set(false);
         this.lessons.set(res.lessons || []);
+        this.practiceDrills.set(res.practiceDrills || []);
         this.totalCompletedRuns.set(res.summary?.totalRuns || 0);
         this.uniqueCompletedCount.set(res.summary?.uniqueLessonsCompleted || 0);
       },
@@ -192,7 +200,7 @@ export class FinanceHubComponent implements OnDestroy {
   startLesson(lesson: FinanceLesson): void {
     this.stopLessonAudio();
     this.activeLesson.set(lesson);
-    this.lessonStage.set('learn');
+    this.lessonStage.set(lesson.storyboard?.length ? 'learn' : 'practice');
     this.currentSlideIndex.set(0);
     this.currentScenarioIndex.set(0);
     this.selectedChoice.set(null);
@@ -204,6 +212,41 @@ export class FinanceHubComponent implements OnDestroy {
     this.lessonFinished.set(false);
     this.starsEarned.set(null);
     this.newlyUnlockedBadges.set([]);
+  }
+
+  startPracticeDrill(drill: FinancePracticeDrill): void {
+    const studentId = this.activeStudent().id;
+    if (!studentId || this.startingDrillSlug()) return;
+
+    this.startingDrillSlug.set(drill.slug);
+    this.errorMessage.set(null);
+
+    this.financeService.startPracticeDrill(studentId, drill.slug).subscribe({
+      next: (res) => {
+        this.startingDrillSlug.set(null);
+        const drillAsLesson: FinanceLesson = {
+          slug: drill.slug,
+          gradeLevel: drill.gradeLevel,
+          emoji: drill.emoji,
+          skillTag: drill.skillTag,
+          title: drill.title,
+          summary: drill.summary,
+          storyboard: [],
+          scenarios: res.scenarios || [],
+          isFreshSet: true,
+          completedCount: drill.completedCount,
+          bestScore: drill.bestScore,
+          lastCompletedAt: drill.lastCompletedAt,
+        };
+        this.startLesson(drillAsLesson);
+      },
+      error: (err) => {
+        this.startingDrillSlug.set(null);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not start that practice drill right now. Please try again!'
+        );
+      },
+    });
   }
 
   closeLesson(): void {

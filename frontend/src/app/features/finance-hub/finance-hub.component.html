@@ -8,35 +8,42 @@
     <div class="lesson-runner">
       <div class="runner-topbar">
         <button type="button" class="btn btn-outline" (click)="closeLesson()">
-          ← All Money Lessons
+          {{ activeLessonIsDrill() ? '← All Practice Drills' : '← All Money Lessons' }}
         </button>
         <div class="runner-title">
-          <span class="badge badge-green">{{ lesson.emoji }} {{ gradeLabel(lesson.gradeLevel) }}</span>
+          <span class="badge badge-green">
+            {{ lesson.emoji }} {{ gradeLabel(lesson.gradeLevel) }}
+            @if (activeLessonIsDrill()) {
+              <span>• ⚡ Practice Drill</span>
+            }
+          </span>
           <h1>{{ lesson.title }}</h1>
         </div>
       </div>
 
-      <!-- 2-Step Mode Switcher -->
-      <div class="stage-tabs" role="tablist" aria-label="Money Lesson Steps">
-        <button
-          type="button"
-          role="tab"
-          class="stage-tab"
-          [class.active]="lessonStage() === 'learn'"
-          (click)="setLessonStage('learn')"
-        >
-          🎧 1. Illustrated Lesson Slides
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="stage-tab"
-          [class.active]="lessonStage() === 'practice'"
-          (click)="setLessonStage('practice')"
-        >
-          💡 2. Real-Life Money Scenarios ({{ lesson.scenarios.length }})
-        </button>
-      </div>
+      <!-- 2-Step Mode Switcher (hidden for direct Practice Drills) -->
+      @if (!activeLessonIsDrill()) {
+        <div class="stage-tabs" role="tablist" aria-label="Money Lesson Steps">
+          <button
+            type="button"
+            role="tab"
+            class="stage-tab"
+            [class.active]="lessonStage() === 'learn'"
+            (click)="setLessonStage('learn')"
+          >
+            🎧 1. Illustrated Lesson Slides
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="stage-tab"
+            [class.active]="lessonStage() === 'practice'"
+            (click)="setLessonStage('practice')"
+          >
+            💡 2. Real-Life Money Scenarios ({{ lesson.scenarios.length }})
+          </button>
+        </div>
+      }
 
       <!-- STEP 1: ILLUSTRATED AUDIO CHALKBOARD -->
       @if (lessonStage() === 'learn' && currentSlide()) {
@@ -310,7 +317,7 @@
       </div>
     </div>
 
-    <!-- Clean 2-Tab Hub Switcher -->
+    <!-- Clean 3-Tab Hub Switcher -->
     <div class="hub-tabs" role="tablist" aria-label="Money Smarts Modes">
       <button
         type="button"
@@ -319,7 +326,16 @@
         [class.active]="hubTab() === 'lessons'"
         (click)="hubTab.set('lessons')"
       >
-        📚 {{ gradeLabel(activeStudent().gradeLevel) }} Money Lessons
+        📚 {{ gradeLabel(activeStudent().gradeLevel) }} Lessons ({{ lessons().length }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="hub-tab"
+        [class.active]="hubTab() === 'drills'"
+        (click)="hubTab.set('drills')"
+      >
+        ⚡ Practice Drills ({{ practiceDrills().length }})
       </button>
       <button
         type="button"
@@ -328,7 +344,7 @@
         [class.active]="hubTab() === 'jars_lab'"
         (click)="hubTab.set('jars_lab')"
       >
-        🐷 My 3 Money Jars &amp; Goal Lab
+        🐷 3 Money Jars Lab
       </button>
     </div>
 
@@ -391,7 +407,66 @@
       </div>
     }
 
-    <!-- TAB 2: INTERACTIVE 3 MONEY JARS & GOAL PLANNER + LEMONADE STAND LAB -->
+    <!-- TAB 2: GRADE-CALIBRATED 10-QUESTION PRACTICE DRILLS -->
+    @if (hubTab() === 'drills') {
+      <div class="card lessons-card">
+        <div class="lessons-head">
+          <div>
+            <h2>⚡ {{ gradeLabel(activeStudent().gradeLevel) }} Money Practice Drills</h2>
+            <p class="muted">
+              10 fresh randomized real-world money questions per drill — unlimited practice with zero repeats!
+            </p>
+          </div>
+          <span class="badge badge-gold">
+            🎓 {{ gradeLabel(activeStudent().gradeLevel) }}
+          </span>
+        </div>
+
+        @if (loadingLessons()) {
+          <p class="muted">Loading Money Smarts practice drills...</p>
+        } @else {
+          <div class="lessons-grid">
+            @for (drill of practiceDrills(); track drill.slug) {
+              <article class="lesson-tile">
+                <div class="tile-top">
+                  <span class="tile-emoji" aria-hidden="true">{{ drill.emoji }}</span>
+                  <div class="tile-badges">
+                    <span class="badge badge-blue">{{ drill.skillTag }}</span>
+                    @if (drill.completedCount > 0) {
+                      <span class="badge badge-green">
+                        ✅ Best: {{ drill.bestScore }}/{{ drill.questionCount }}
+                      </span>
+                    } @else {
+                      <span class="badge badge-gold">⚡ {{ drill.questionCount }} Questions</span>
+                    }
+                  </div>
+                </div>
+
+                <h3>{{ drill.title }}</h3>
+                <p class="tile-summary">{{ drill.summary }}</p>
+
+                <button
+                  type="button"
+                  class="btn btn-teal btn-lg btn-block"
+                  [disabled]="startingDrillSlug() === drill.slug"
+                  (click)="startPracticeDrill(drill)"
+                >
+                  @if (startingDrillSlug() === drill.slug) {
+                    <span>Building Fresh Drill...</span>
+                  } @else if (drill.completedCount > 0) {
+                    <span>🔄 New {{ drill.questionCount }}-Question Drill</span>
+                  } @else {
+                    <span>⚡ Start {{ drill.questionCount }}-Question Drill</span>
+                  }
+                </button>
+              </article>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 3: INTERACTIVE 3 MONEY JARS & GOAL PLANNER + LEMONADE STAND LAB -->
     @if (hubTab() === 'jars_lab') {
       <div class="card lab-card">
         <div class="lab-head">

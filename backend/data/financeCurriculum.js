@@ -1,11 +1,15 @@
 /**
- * K-6 Personal Finance ("Money Smarts") Curriculum — 14 Modules (2 per grade K..6)
+ * K-6 Personal Finance ("Money Smarts") Curriculum — 35 Modules (5 per grade K..6)
  * Each module includes:
  *  - 3 Illustrated Audio Chalkboard slides with typed `visual` specs
  *  - 3 Real-World Kid Money Scenarios / Problems with hints & explanations
  */
+import { FINANCE_EXTRA_GRADE_0_1 } from './financeExtra/grade0-1.js';
+import { FINANCE_EXTRA_GRADE_2_3 } from './financeExtra/grade2-3.js';
+import { FINANCE_EXTRA_GRADE_4_5 } from './financeExtra/grade4-5.js';
+import { FINANCE_EXTRA_GRADE_6 } from './financeExtra/grade6.js';
 
-export const FINANCE_LESSONS = [
+const BASE_FINANCE_LESSONS = [
   // ==================== KINDERGARTEN (Grade 0) ====================
   {
     slug: 'k-coins-and-dollars',
@@ -905,6 +909,19 @@ export const FINANCE_LESSONS = [
     ],
   },
 ];
+
+const ALL_RAW_LESSONS = [
+  ...BASE_FINANCE_LESSONS,
+  ...FINANCE_EXTRA_GRADE_0_1,
+  ...FINANCE_EXTRA_GRADE_2_3,
+  ...FINANCE_EXTRA_GRADE_4_5,
+  ...FINANCE_EXTRA_GRADE_6,
+];
+
+// Order cleanly by gradeLevel (0..6) while preserving declaration order within each grade
+export const FINANCE_LESSONS = [0, 1, 2, 3, 4, 5, 6].flatMap((g) =>
+  ALL_RAW_LESSONS.filter((l) => l.gradeLevel === g)
+);
 
 export function getFinanceLessonsByGrade(gradeLevel) {
   const safeGrade = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));

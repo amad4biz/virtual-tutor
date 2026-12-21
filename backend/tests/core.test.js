@@ -49,6 +49,7 @@ import { inferErrorSource, redactSensitiveText } from '../services/errorLogger.j
 import { ARABIC_ALPHABET } from '../data/arabicAlphabet.js';
 import { ARABIC_READING_LEVELS } from '../data/arabicReadingLessons.js';
 import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
+import { FINANCE_LESSONS } from '../data/financeCurriculum.js';
 import { CURATED_MATH_CONCEPTS, getStoryboardForConcept } from '../data/mathConcepts.js';
 import {
   QURAN_HIFZ_SURAHS,
@@ -56,7 +57,12 @@ import {
   buildDailyHifzMission,
   computeNextReviewIntervalDays,
 } from '../data/quranHifzSurahs.js';
-import { generateFreshFinanceScenarios } from '../services/financeProblemGenerator.js';
+import {
+  FINANCE_PRACTICE_DRILLS,
+  SUPPORTED_FINANCE_GENERATOR_SLUGS,
+  generateFinancePracticeDrillQuestions,
+  generateFreshFinanceScenarios,
+} from '../services/financeProblemGenerator.js';
 import { buildArabicWordBreakdown, normalizeArabicToken } from '../services/hifzEvaluator.js';
 import { buildFallbackLesson } from '../services/teacherExplainer.js';
 import {
@@ -1105,4 +1111,73 @@ test('CORS policy allows API_PUBLIC_URL, APP_PUBLIC_URL, same-origin requests, a
       assert.equal(err.code, 'CORS_NOT_ALLOWED');
     }
   );
+});
+
+test('Money Smarts curriculum provides 35 lessons (5/grade), 35 scenario generators, and 28 10-question practice drills (4/grade)', () => {
+  assert.equal(FINANCE_LESSONS.length, 35);
+  assert.equal(SUPPORTED_FINANCE_GENERATOR_SLUGS.length, 35);
+  assert.equal(FINANCE_PRACTICE_DRILLS.length, 28);
+
+  const lessonsByGrade = new Map();
+  const seenLessonSlugs = new Set();
+
+  for (const lesson of FINANCE_LESSONS) {
+    assert.ok(!seenLessonSlugs.has(lesson.slug), `Duplicate finance lesson slug: ${lesson.slug}`);
+    seenLessonSlugs.add(lesson.slug);
+    lessonsByGrade.set(lesson.gradeLevel, (lessonsByGrade.get(lesson.gradeLevel) || 0) + 1);
+    assert.equal(lesson.storyboard.length, 3, `Expected 3 slides for ${lesson.slug}`);
+    assert.equal(lesson.scenarios.length, 3, `Expected 3 scenarios for ${lesson.slug}`);
+    assert.ok(
+      SUPPORTED_FINANCE_GENERATOR_SLUGS.includes(lesson.slug),
+      `Missing scenario generator for ${lesson.slug}`
+    );
+
+    for (let run = 0; run < 3; run++) {
+      const fresh = generateFreshFinanceScenarios(lesson.slug, lesson.gradeLevel);
+      assert.equal(fresh.length, 3, `Expected 3 fresh scenarios for ${lesson.slug}`);
+      for (const s of fresh) {
+        assert.ok(
+          s.question && !s.question.includes('NaN') && !s.question.includes('undefined'),
+          `Invalid scenario question in ${lesson.slug}`
+        );
+        assert.equal(s.choices.length, 4, `Expected 4 choices in ${lesson.slug}`);
+        assert.equal(new Set(s.choices).size, 4, `Duplicate choices in ${lesson.slug}`);
+        assert.ok(
+          s.choices.includes(s.correctChoice),
+          `correctChoice missing from choices in ${lesson.slug}`
+        );
+      }
+    }
+  }
+
+  for (let g = 0; g <= 6; g++) {
+    assert.equal(lessonsByGrade.get(g), 5, `Expected 5 finance lessons for Grade ${g}`);
+  }
+
+  const drillsByGrade = new Map();
+  const seenDrillSlugs = new Set();
+
+  for (const drill of FINANCE_PRACTICE_DRILLS) {
+    assert.ok(!seenDrillSlugs.has(drill.slug), `Duplicate finance drill slug: ${drill.slug}`);
+    seenDrillSlugs.add(drill.slug);
+    drillsByGrade.set(drill.gradeLevel, (drillsByGrade.get(drill.gradeLevel) || 0) + 1);
+    for (const src of drill.sourceSlugs) {
+      assert.ok(seenLessonSlugs.has(src), `Drill ${drill.slug} references unknown lesson ${src}`);
+    }
+    const questions = generateFinancePracticeDrillQuestions(
+      drill.slug,
+      drill.gradeLevel,
+      drill.questionCount
+    );
+    assert.equal(questions.length, 10, `Expected 10 questions for drill ${drill.slug}`);
+    for (const q of questions) {
+      assert.equal(q.choices.length, 4, `Expected 4 choices in drill ${drill.slug}`);
+      assert.equal(new Set(q.choices).size, 4, `Duplicate choices in drill ${drill.slug}`);
+      assert.ok(q.choices.includes(q.correctChoice), `correctChoice missing in drill ${drill.slug}`);
+    }
+  }
+
+  for (let g = 0; g <= 6; g++) {
+    assert.equal(drillsByGrade.get(g), 4, `Expected 4 finance practice drills for Grade ${g}`);
+  }
 });
