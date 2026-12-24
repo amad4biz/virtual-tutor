@@ -500,9 +500,9 @@ const GRADE_WORD_TARGETS = {
   1: '38 to 55 words using friendly Grade 1 sentences',
   2: '50 to 72 words using clear Grade 2 sentences',
   3: '65 to 90 words using engaging Grade 3 vocabulary',
-  4: '80 to 105 words with vivid Grade 4 details',
-  5: '95 to 120 words with rich Grade 5 vocabulary',
-  6: '110 to 135 words with thoughtful Grade 6 vocabulary',
+  4: '100 to 130 words (6-8 sentences) with vivid Grade 4 details',
+  5: '120 to 155 words (7-9 sentences) with rich Grade 5 vocabulary',
+  6: '140 to 175 words (8-11 sentences) with thoughtful Grade 6 vocabulary',
 };
 
 /**

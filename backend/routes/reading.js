@@ -66,19 +66,19 @@ const STARTER_PASSAGES = [
     id: 'g4-tide-pool',
     gradeLevel: 4,
     title: 'Secret Life in the Tide Pool',
-    text: 'When the ocean waves retreat at low tide, rocky pools reveal tiny worlds. Orange sea stars cling tightly to smooth stones while hermit crabs scuttle beneath swaying seaweed.',
+    text: 'When the ocean waves retreat at low tide, rocky pools along the coast reveal miniature underwater worlds. Bright orange sea stars cling tightly to smooth stones using hundreds of tiny tube feet so crashing surf cannot wash them away. Beneath ribbons of swaying green seaweed, clever hermit crabs scuttle sideways, searching for larger empty shells to turn into new homes. Near the sunlit surface, pale green sea anemones wave their soft tentacles to trap drifting snacks, then fold into jelly-like domes whenever a shadow passes overhead. Exploring a tide pool gently—looking closely without disturbing its fragile residents—shows how remarkably ocean animals adapt to surviving between sea and shore.',
   },
   {
     id: 'g5-telescope-roof',
     gradeLevel: 5,
     title: 'Stargazing Through the Brass Telescope',
-    text: 'Elena adjusted the brass lens carefully until Saturn floated into crisp focus. Its icy rings shimmered like silver dust across the dark velvet sky.',
+    text: 'After the summer sun dipped beneath the neighborhood rooftops, Elena carried her grandfather’s polished brass telescope out onto the flat wooden deck. She checked her laminated star chart, aligned the slender finder scope with a steady golden point low in the southern sky, and turned the focusing knob a millimeter at a time. Suddenly, a blurry speck sharpened into the unmistakable globe of Saturn! Its wide, icy rings shimmered like silver dust suspended across dark velvet, while a tiny pinpoint beside the planet revealed Titan, Saturn’s largest moon. Elena sketched the tilted rings carefully in her observation notebook, marveling that the starlight reaching her eye had traveled across hundreds of millions of miles of silent space just to greet her on a clear Friday night.',
   },
   {
     id: 'g6-renewable-wind',
     gradeLevel: 6,
     title: 'Harvesting the Prairie Wind',
-    text: 'Across the open prairie, sleek white wind turbines turn steadily against the horizon. Each sweeping rotation transforms invisible air currents into clean electricity for nearby towns.',
+    text: 'Across the wide, sunlit expanse of the Great Plains, rows of sleek white wind turbines rise more than two hundred feet above the waving prairie grass. Even on calm-feeling afternoons, steady air currents sweep across the open flatlands and push against each turbine’s sculpted aerodynamic blades—shaped much like the wings of an airplane. As the rotor turns, a gearbox inside the elevated housing accelerates the motion to spin an electrical generator, transforming invisible kinetic energy from moving air into clean electricity without burning fossil fuels or releasing smoke. Underground cables gather power from dozens of neighboring turbines and carry it to substations that light homes, schools, and farms miles away. Because farmers can still graze cattle and grow crops right up to the base of each tower, wind farms allow rural communities to harvest both food and renewable energy from the very same land.',
   },
 ];
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
 
+import { CURATED_STORIES } from '../database/seedContent.js';
 import {
   requireOwner,
   requireParentPin,
@@ -1235,4 +1236,24 @@ test('teacher role resolution, engagement classification, and student classroomG
   });
   assert.equal(mapped.classroomGroup, 'Reading Group A');
   assert.equal(mapped.name, 'Amina');
+});
+
+test('Grades 4, 5, and 6 curated reading passages meet upper-elementary word counts and have 3 valid questions each', () => {
+  const minWordsByGrade = { 4: 95, 5: 115, 6: 135 };
+  for (const grade of [4, 5, 6]) {
+    const stories = CURATED_STORIES.filter((s) => s.gradeLevel === grade);
+    assert.equal(stories.length, 4, `Expected 4 curated stories for Grade ${grade}`);
+    for (const story of stories) {
+      const wordCount = story.text.trim().split(/\s+/).filter(Boolean).length;
+      assert.ok(
+        wordCount >= minWordsByGrade[grade],
+        `Grade ${grade} story "${story.slug}" has ${wordCount} words (expected >= ${minWordsByGrade[grade]})`
+      );
+      assert.equal(story.questions.length, 3, `Expected 3 questions for "${story.slug}"`);
+      for (const q of story.questions) {
+        assert.equal(q.choices.length, 4, `Expected 4 choices in "${story.slug}"`);
+        assert.ok(q.choices.includes(q.correctChoice), `correctChoice missing in "${story.slug}"`);
+      }
+    }
+  }
 });
