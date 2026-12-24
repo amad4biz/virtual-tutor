@@ -37,29 +37,6 @@ export type IslamicTab = 'hifz' | 'alphabet' | 'qaida' | 'lessons' | 'duas';
 export type RecallStage = 'read' | 'peek' | 'heart';
 export type LessonCategoryFilter = 'all' | 'stories' | 'foundations' | 'character';
 
-export function computeArabicWordWeights(words: string[]): number[] {
-  return words.map((w) => {
-    const baseLetters = (w.match(/[\u0621-\u064A\u0671]/g) || []).length;
-    const maddMarks = (w.match(/[اويٰآٓ]/g) || []).length;
-    const shaddas = (w.match(/\u0651/g) || []).length;
-    const waqfMarks = (w.match(/[ۚۖۗۘۙۛ]/g) || []).length;
-    return Math.max(1.2, baseLetters + maddMarks * 0.65 + shaddas * 0.55 + waqfMarks * 1.6);
-  });
-}
-
-export function resolveActiveWordIndex(progressRatio: number, weights: number[]): number {
-  if (!weights.length || !Number.isFinite(progressRatio)) return -1;
-  const norm = Math.max(0, Math.min(0.9999, (progressRatio - 0.04) / 0.92));
-  const total = weights.reduce((sum, w) => sum + w, 0);
-  if (total <= 0) return 0;
-  let acc = 0;
-  for (let i = 0; i < weights.length; i++) {
-    acc += weights[i];
-    if (norm <= acc / total) return i;
-  }
-  return weights.length - 1;
-}
-
 interface AlphabetQuizRound {
   target: ArabicLetterItem;
   choices: ArabicLetterItem[];
@@ -112,8 +89,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly isChaining = signal<boolean>(false);
   readonly isPlayingFullSurah = signal<boolean>(false);
   readonly activeChainIndex = signal<number>(-1);
-  readonly activeWordIndex = signal<number>(-1);
-  readonly activeTranslitWordIndex = signal<number>(-1);
+  readonly tappedWordIndex = signal<number>(-1);
+  readonly tappedWordText = signal<string>('');
+  readonly tappedWordRepeatStep = signal<number>(0);
   readonly audioProgressPct = signal<number>(0);
   readonly isSavingHifz = signal<boolean>(false);
 
@@ -341,13 +319,6 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     const text = this.currentAyah()?.arabic || '';
     return text.split(/\s+/).filter(Boolean);
   });
-  readonly currentTranslitWords = computed<string[]>(() => {
-    const text = this.currentAyah()?.transliteration || '';
-    return text.split(/\s+/).filter(Boolean);
-  });
-  private readonly currentAyahWordWeights = computed<number[]>(() =>
-    computeArabicWordWeights(this.currentAyahWords())
-  );
 
   readonly selectedLetter = computed<ArabicLetterItem | null>(() => {
     const list = this.overview()?.alphabet || [];
@@ -368,7 +339,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   private arabicAudioEl: HTMLAudioElement | null = null;
   private readonly arabicAudioCache = new Map<string, string>();
   private blendSequenceToken = 0;
+  private wordTapToken = 0;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  private wordRepeatTimer: ReturnType<typeof setTimeout> | null = null;
   private audioRafId: number | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private recordedChunks: Blob[] = [];
@@ -836,6 +809,96 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     });
   }
 
+  isArabicWordToken(token: string): boolean {
+    return /[\u0621-\u064A\u0671]/.test(String(token || ''));
+  }
+
+  tapAyahWord(index: number, word: string): void {
+    const clean = String(word || '').trim();
+    if (!clean || !this.isArabicWordToken(clean)) return;
+
+    this.stopAudioPlayback();
+    this.stopArabicAudio();
+    const myToken = ++this.wordTapToken;
+
+    this.tappedWordIndex.set(index);
+    this.tappedWordText.set(clean);
+    this.tappedWordRepeatStep.set(1);
+
+    const playBlobTwice = (blobUrl: string) => {
+      if (this.wordTapToken !== myToken) return;
+      const playPass = (pass: number) => {
+        if (this.wordTapToken !== myToken) return;
+        this.tappedWordRepeatStep.set(pass);
+        this.stopArabicAudio();
+        const audio = new Audio(blobUrl);
+        audio.playbackRate = Math.min(1, Math.max(0.75, this.playbackSpeed()));
+        this.arabicAudioEl = audio;
+        this.isSpeakingArabic.set(true);
+
+        audio.onended = () => {
+          this.isSpeakingArabic.set(false);
+          if (this.wordTapToken !== myToken) return;
+          if (pass < 2) {
+            this.wordRepeatTimer = setTimeout(() => playPass(2), 550);
+          } else {
+            this.tappedWordRepeatStep.set(0);
+          }
+        };
+        audio.onerror = () => {
+          this.isSpeakingArabic.set(false);
+          this.tappedWordRepeatStep.set(0);
+          this.speakArabicBrowserFallback(clean, '');
+        };
+        audio.play().catch(() => {
+          this.isSpeakingArabic.set(false);
+          this.tappedWordRepeatStep.set(0);
+          this.speakArabicBrowserFallback(clean, '');
+        });
+      };
+      playPass(1);
+    };
+
+    const cachedUrl = this.arabicAudioCache.get(clean);
+    if (cachedUrl) {
+      playBlobTwice(cachedUrl);
+      return;
+    }
+
+    this.isSpeakingArabic.set(true);
+    this.islamicService.synthesizeArabicSpeech(clean).subscribe({
+      next: (blob) => {
+        if (this.wordTapToken !== myToken) return;
+        if (!blob || blob.size < 100) {
+          this.isSpeakingArabic.set(false);
+          this.tappedWordRepeatStep.set(0);
+          this.speakArabicBrowserFallback(clean, '');
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        this.arabicAudioCache.set(clean, url);
+        playBlobTwice(url);
+      },
+      error: () => {
+        if (this.wordTapToken !== myToken) return;
+        this.isSpeakingArabic.set(false);
+        this.tappedWordRepeatStep.set(0);
+        this.speakArabicBrowserFallback(clean, '');
+      },
+    });
+  }
+
+  private clearTappedWordState(): void {
+    this.wordTapToken += 1;
+    if (this.wordRepeatTimer) {
+      clearTimeout(this.wordRepeatTimer);
+      this.wordRepeatTimer = null;
+    }
+    this.tappedWordIndex.set(-1);
+    this.tappedWordText.set('');
+    this.tappedWordRepeatStep.set(0);
+  }
+
   private startAudioProgressTracker(audio: HTMLAudioElement): void {
     this.stopAudioProgressTracker();
     const tick = () => {
@@ -844,13 +907,6 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       if (Number.isFinite(dur) && dur > 0) {
         const ratio = Math.max(0, Math.min(1, audio.currentTime / dur));
         this.audioProgressPct.set(Math.round(ratio * 100));
-        const weights = this.currentAyahWordWeights();
-        this.activeWordIndex.set(resolveActiveWordIndex(ratio, weights));
-        const tWords = this.currentTranslitWords();
-        if (tWords.length > 0) {
-          const tWeights = tWords.map((w) => Math.max(1.5, w.replace(/[^a-zA-Z]/g, '').length));
-          this.activeTranslitWordIndex.set(resolveActiveWordIndex(ratio, tWeights));
-        }
       }
       this.audioRafId = requestAnimationFrame(tick);
     };
@@ -866,12 +922,12 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   private resetWordHighlight(): void {
     this.stopAudioProgressTracker();
-    this.activeWordIndex.set(-1);
-    this.activeTranslitWordIndex.set(-1);
     this.audioProgressPct.set(0);
   }
 
   private playSingleAudio(url: string, onEnded: () => void): void {
+    this.clearTappedWordState();
+    this.stopArabicAudio();
     this.stopAudioProgressTracker();
     if (this.audioEl) {
       this.audioEl.pause();
@@ -882,8 +938,6 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     audio.playbackRate = this.playbackSpeed();
     this.audioEl = audio;
     this.isPlayingAudio.set(true);
-    this.activeWordIndex.set(0);
-    this.activeTranslitWordIndex.set(0);
     this.audioProgressPct.set(0);
 
     audio.onended = () => {
@@ -910,6 +964,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   }
 
   stopAudioPlayback(): void {
+    this.clearTappedWordState();
     this.resetWordHighlight();
     if (this.pauseTimer) {
       clearTimeout(this.pauseTimer);

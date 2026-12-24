@@ -291,15 +291,37 @@
             <!-- Main Arabic Display Stage -->
             <div class="ayah-stage">
               @if (recallStage() === 'read') {
-                <p class="arabic-verse" dir="rtl">
+                <p class="muted peek-hint">👆 Tap any Arabic word to highlight &amp; hear it repeated!</p>
+                <div class="arabic-verse" dir="rtl" role="group" aria-label="Tap any Arabic word to hear how to pronounce it">
                   @for (word of currentAyahWords(); track $index) {
-                    <span
-                      class="ayah-word"
-                      [class.reading-now]="isPlayingAudio() && activeWordIndex() === $index"
-                      [class.spoken]="isPlayingAudio() && activeWordIndex() > $index"
-                    >{{ word }}</span>{{ $last ? '' : ' ' }}
+                    @if (isArabicWordToken(word)) {
+                      <button
+                        type="button"
+                        class="ayah-word-btn"
+                        [class.tapped-now]="tappedWordIndex() === $index"
+                        (click)="tapAyahWord($index, word)"
+                      >{{ word }}</button>{{ $last ? '' : ' ' }}
+                    } @else {
+                      <span class="ayah-waqf">{{ word }}</span>{{ $last ? '' : ' ' }}
+                    }
                   }
-                </p>
+                </div>
+                @if (tappedWordText()) {
+                  <div class="tapped-word-bar" role="status">
+                    <span class="tapped-word-ar" dir="rtl">{{ tappedWordText() }}</span>
+                    @if (tappedWordRepeatStep() > 0) {
+                      <span class="muted">🔊 Repeating ({{ tappedWordRepeatStep() }}/2)…</span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-xs"
+                        (click)="tapAyahWord(tappedWordIndex(), tappedWordText())"
+                      >
+                        🔁 Repeat Again
+                      </button>
+                    }
+                  </div>
+                }
               } @else if (recallStage() === 'peek') {
                 <p class="muted peek-hint">Tap any blurred word to peek if you need a clue!</p>
                 <div class="peek-words" dir="rtl">
@@ -308,7 +330,6 @@
                       type="button"
                       class="peek-word-btn"
                       [class.revealed]="isWordRevealed($index)"
-                      [class.reading-now]="isPlayingAudio() && activeWordIndex() === $index"
                       (click)="toggleWordReveal($index)"
                     >
                       {{ word }}
@@ -326,14 +347,7 @@
               }
 
               @if (showTransliteration() && recallStage() !== 'heart') {
-                <p class="translit-line">
-                  @for (tw of currentTranslitWords(); track $index) {
-                    <span
-                      class="translit-word"
-                      [class.reading-now]="isPlayingAudio() && activeTranslitWordIndex() === $index"
-                    >{{ tw }}</span>{{ $last ? '' : ' ' }}
-                  }
-                </p>
+                <p class="translit-line">{{ ayah.transliteration }}</p>
               }
               <p class="english-meaning">“{{ ayah.english }}”</p>
 
