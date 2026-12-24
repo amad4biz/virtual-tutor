@@ -183,9 +183,10 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly unreadLessonsCount = computed<number>(
     () => this.visibleLessons().filter((l) => !l.completed).length
   );
-  readonly isActiveLessonStory = computed<boolean>(
-    () => this.activeLesson()?.category === 'Inspiring Story'
-  );
+  readonly isActiveLessonStory = computed<boolean>(() => {
+    const lesson = this.activeLesson();
+    return Boolean(lesson && (lesson.category === 'Inspiring Story' || lesson.readingStory));
+  });
   readonly activeStoryReadingText = computed<string>(() => {
     const lesson = this.activeLesson();
     if (!lesson || lesson.slides.length === 0) return '';
@@ -1743,7 +1744,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.stopArabicAudio();
     this.selectedLessonSlug.set(lesson.slug);
     this.lessonSlideIndex.set(0);
-    this.storyFullView.set(lesson.category === 'Inspiring Story');
+    this.storyFullView.set(lesson.category === 'Inspiring Story' || Boolean(lesson.readingStory));
     this.storyRulerEnabled.set(false);
     this.storyActiveSentenceIndex.set(0);
     this.activeStoryWordDef.set(null);

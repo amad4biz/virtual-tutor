@@ -1027,6 +1027,7 @@ export interface IslamicLesson {
   maxGrade: number;
   emoji: string;
   category: string;
+  readingStory?: boolean;
   title: string;
   summary: string;
   moralTakeaway?: string;

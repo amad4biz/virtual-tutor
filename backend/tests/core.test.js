@@ -1323,3 +1323,28 @@ test('Teach Me First curated Islamic mini-lessons cover every step of Salah, 5 D
     assert.ok(pillarsText.includes(pillar), `Five Pillars mini-lesson should cover ${pillar}`);
   }
 });
+
+test('Character-building reading stories provide 8 read-aloud Akhlaq/Adab stories with moral takeaways and 3 questions each', () => {
+  const charStories = ISLAMIC_LESSONS.filter((l) => l.readingStory === true);
+  assert.equal(charStories.length, 8);
+  for (const story of charStories) {
+    assert.ok(
+      story.category.includes('Character') || story.category.includes('Manners'),
+      `Expected Character/Manners category on ${story.slug}`
+    );
+    assert.ok(story.moralTakeaway && story.moralTakeaway.length > 20, `Missing moralTakeaway in ${story.slug}`);
+    assert.equal(story.slides.length, 4, `Expected 4 story parts in ${story.slug}`);
+    const totalWords = story.slides
+      .map((s) => s.body)
+      .join(' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+    assert.ok(totalWords >= 120, `Story ${story.slug} has ${totalWords} words (expected >= 120)`);
+    assert.equal(story.questions.length, 3, `Expected 3 questions in ${story.slug}`);
+    for (const q of story.questions) {
+      assert.equal(q.choices.length, 4);
+      assert.ok(q.choices.includes(q.correctChoice));
+    }
+  }
+});
