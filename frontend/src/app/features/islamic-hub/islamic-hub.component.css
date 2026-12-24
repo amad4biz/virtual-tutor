@@ -1058,6 +1058,53 @@
     grid-column: 1 / -1;
     width: 100%;
   }
+
+  .islam-tabs,
+  .islam-cat-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .islam-tabs::-webkit-scrollbar,
+  .islam-cat-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .islam-tabs .tab-btn,
+  .islam-cat-pills .cat-mini-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.86rem;
+  }
+
+  .islam-reading-topbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .islam-topbar-left .badge {
+    display: none;
+  }
+
+  .islam-topbar-title {
+    font-size: 1.05rem;
+  }
+
+  .islam-helper-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  .islam-helper-buttons .btn-tool {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ---- AI Hifz Recitation Feedback ---- */

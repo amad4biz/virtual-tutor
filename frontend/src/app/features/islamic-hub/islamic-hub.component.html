@@ -1299,7 +1299,7 @@
                   [disabled]="isRecordingStory()"
                   (click)="setLessonCategoryFilter('all')"
                 >
-                  ✨ All ({{ lessonFilterCounts().all }})
+                  All ({{ lessonFilterCounts().all }})
                 </button>
                 <button
                   type="button"
@@ -1360,7 +1360,7 @@
                 >
                   @for (item of visibleLessons(); track item.slug) {
                     <option [value]="item.slug">
-                      {{ item.completed ? '✅ Read • ' : '✨ New • ' }}{{ item.category === 'Inspiring Story' ? 'Story' : item.category }} — {{ item.title }}
+                      {{ item.completed ? '✅ ' : '' }}{{ item.title }}{{ lessonCategoryFilter() === 'all' ? ' — ' + (item.category === 'Inspiring Story' ? 'Story' : item.category) : '' }}
                     </option>
                   }
                 </select>
