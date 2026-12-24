@@ -626,6 +626,27 @@
           </div>
 
           <div class="meta-pill">
+            <span class="meta-label">Public Teacher Sign-Up</span>
+            <button
+              type="button"
+              class="btn btn-sm"
+              [class.btn-teal]="teacherSignupEnabled()"
+              [class.btn-outline]="!teacherSignupEnabled()"
+              [disabled]="isSavingConfig()"
+              (click)="toggleTeacherSignupEnabled()"
+            >
+              {{ teacherSignupEnabled() ? '👩‍🏫 Teacher Sign-Up: ON' : '🔒 Teacher Sign-Up: HIDDEN' }}
+            </button>
+            <small class="muted">
+              {{
+                teacherSignupEnabled()
+                  ? 'Visible on the Landing Page & Create Account tab.'
+                  : 'Hidden from public signup — only Admin/Owner can add teachers.'
+              }}
+            </small>
+          </div>
+
+          <div class="meta-pill">
             <span class="meta-label">Stripe Readiness</span>
             <strong>{{ data.stripeStatus?.configured ? '✅ Keys Configured' : '⚙️ Not Configured Yet' }}</strong>
             <small class="muted">

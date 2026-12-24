@@ -273,6 +273,12 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     }
 
     const platformConfig = await getPlatformConfig();
+    if (accountType === 'teacher' && !platformConfig.teacherSignupEnabled) {
+      return res.status(403).json({
+        code: 'TEACHER_SIGNUP_DISABLED',
+        error: 'Public teacher sign-up is currently invite-only. Please contact the administrator to be added as a teacher.',
+      });
+    }
     const initialRole = resolveEffectiveRole({ email, role: accountType });
     const allowSelfOptIn =
       initialRole === 'owner' ||

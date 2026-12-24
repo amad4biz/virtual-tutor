@@ -336,6 +336,13 @@ test('platformConfig sanitizes payments, trialDays, and per-module free/paid tog
   const on = sanitizePlatformConfigPatch(off, { paymentsEnabled: true });
   assert.equal(on.paymentsEnabled, true);
   assert.equal(on.enforcePaywall, true);
+
+  // Public teacher signup defaults OFF and can be toggled ON/OFF live
+  assert.equal(defaults.teacherSignupEnabled, false);
+  const teacherOn = sanitizePlatformConfigPatch(defaults, { teacherSignupEnabled: true });
+  assert.equal(teacherOn.teacherSignupEnabled, true);
+  const teacherOff = sanitizePlatformConfigPatch(teacherOn, { teacherSignupEnabled: false });
+  assert.equal(teacherOff.teacherSignupEnabled, false);
 });
 
 test('featureGate enforces disabled modules, paid paywall, and staff bypass', () => {

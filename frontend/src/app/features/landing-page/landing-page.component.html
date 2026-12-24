@@ -12,9 +12,11 @@
         <a class="btn btn-primary btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
           {{ paymentsEnabled() ? '✨ Start ' + trialDays() + '-Day Free Trial' : '✨ Create Free Family Account' }}
         </a>
-        <a class="btn btn-teal btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register', type: 'teacher' }">
-          👩‍🏫 Teacher Sign Up
-        </a>
+        @if (teacherSignupEnabled()) {
+          <a class="btn btn-teal btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register', type: 'teacher' }">
+            👩‍🏫 Teacher Sign Up
+          </a>
+        }
         <a class="btn btn-outline btn-lg" routerLink="/auth">
           🔑 Sign In
         </a>

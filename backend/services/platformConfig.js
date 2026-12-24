@@ -137,6 +137,7 @@ export function getDefaultPlatformConfig() {
     paymentsEnabled: envPaywall,
     enforcePaywall: envPaywall,
     requireApprovalWhenFree: true,
+    teacherSignupEnabled: false,
     islamicAccessMode: 'self_opt_in',
     trialDays: envTrialDays,
     modules,
@@ -165,6 +166,11 @@ export function sanitizePlatformConfigPatch(current, patch = {}) {
       : base.requireApprovalWhenFree !== undefined
       ? Boolean(base.requireApprovalWhenFree)
       : true;
+
+  const nextTeacherSignupEnabled =
+    patch.teacherSignupEnabled !== undefined
+      ? Boolean(patch.teacherSignupEnabled)
+      : Boolean(base.teacherSignupEnabled);
 
   const rawIslamicMode =
     patch.islamicAccessMode !== undefined
@@ -198,6 +204,7 @@ export function sanitizePlatformConfigPatch(current, patch = {}) {
     paymentsEnabled: nextPaymentsEnabled,
     enforcePaywall: nextEnforcePaywall,
     requireApprovalWhenFree: nextRequireApprovalWhenFree,
+    teacherSignupEnabled: nextTeacherSignupEnabled,
     islamicAccessMode: nextIslamicAccessMode,
     trialDays: nextTrialDays,
     modules: nextModules,
@@ -283,6 +290,7 @@ export async function updatePlatformConfig(patch = {}, updatedBy = null) {
     paymentsEnabled: next.paymentsEnabled,
     enforcePaywall: next.enforcePaywall,
     requireApprovalWhenFree: next.requireApprovalWhenFree,
+    teacherSignupEnabled: next.teacherSignupEnabled,
     islamicAccessMode: next.islamicAccessMode,
     trialDays: next.trialDays,
     modules: next.modules,

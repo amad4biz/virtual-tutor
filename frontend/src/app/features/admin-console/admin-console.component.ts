@@ -130,6 +130,9 @@ export class AdminConsoleComponent implements OnInit {
   readonly requireApprovalWhenFree = computed<boolean>(
     () => this.platformConfig()?.requireApprovalWhenFree !== false
   );
+  readonly teacherSignupEnabled = computed<boolean>(() =>
+    Boolean(this.platformConfig()?.teacherSignupEnabled)
+  );
   readonly islamicAccessMode = computed<'self_opt_in' | 'admin_only'>(() =>
     this.platformConfig()?.islamicAccessMode === 'admin_only' ? 'admin_only' : 'self_opt_in'
   );
@@ -262,6 +265,17 @@ export class AdminConsoleComponent implements OnInit {
       next
         ? '🛡️ Free-mode account approval gate is ON. New signups will wait for your approval before signing in.'
         : '🔓 Free-mode account approval gate is OFF. New signups can sign in immediately.'
+    );
+  }
+
+  toggleTeacherSignupEnabled(): void {
+    if (this.isSavingConfig()) return;
+    const next = !this.teacherSignupEnabled();
+    this.savePlatformConfig(
+      { teacherSignupEnabled: next },
+      next
+        ? '👩‍🏫 Public Teacher Sign-Up is now ON (visible on Landing Page & Sign-Up form).'
+        : '🔒 Public Teacher Sign-Up is now HIDDEN (invite-only via Admin Console).'
     );
   }
 
@@ -480,6 +494,7 @@ export class AdminConsoleComponent implements OnInit {
       paymentsEnabled?: boolean;
       enforcePaywall?: boolean;
       requireApprovalWhenFree?: boolean;
+      teacherSignupEnabled?: boolean;
       islamicAccessMode?: 'self_opt_in' | 'admin_only';
       trialDays?: number;
       modules?: Record<string, { enabled?: boolean; access?: ModuleAccessTier }>;

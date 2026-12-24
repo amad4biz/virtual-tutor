@@ -21,6 +21,7 @@ export class AuthPageComponent implements OnInit {
 
   readonly paymentsEnabled = this.platformConfig.paymentsEnabled;
   readonly requireApprovalWhenFree = this.platformConfig.requireApprovalWhenFree;
+  readonly teacherSignupEnabled = this.platformConfig.teacherSignupEnabled;
   readonly trialDays = this.platformConfig.trialDays;
 
   readonly enableDemoMode = environment.enableDemoMode;
@@ -84,7 +85,7 @@ export class AuthPageComponent implements OnInit {
       );
     } else if (tab === 'register' || type === 'teacher') {
       this.mode.set('register');
-      if (type === 'teacher') {
+      if (type === 'teacher' && this.teacherSignupEnabled()) {
         this.regAccountType.set('teacher');
       }
     }
@@ -224,7 +225,7 @@ export class AuthPageComponent implements OnInit {
     const email = this.regEmail().trim();
     const password = this.regPassword();
     const pinCode = this.regPinCode().trim();
-    const accountType = this.regAccountType();
+    const accountType = this.teacherSignupEnabled() ? this.regAccountType() : 'parent';
     const classroomName = this.regClassroomName().trim();
     const firstChildName = this.childName().trim();
 

@@ -243,43 +243,45 @@
               (ngModelChange)="honeypotWebsite.set($event)"
             />
           </div>
-          <!-- Account Type Selector (Parent vs Teacher) -->
-          <div>
-            <span class="field-label">Account Type</span>
-            <div class="mode-tabs" role="radiogroup" aria-label="Account Type" style="margin-bottom:0;">
-              <button
-                type="button"
-                class="mode-tab"
-                [class.active]="regAccountType() === 'parent'"
-                (click)="regAccountType.set('parent')"
-              >
-                👨‍👩‍👧 Parent / Family
-              </button>
-              <button
-                type="button"
-                class="mode-tab"
-                [class.active]="regAccountType() === 'teacher'"
-                (click)="regAccountType.set('teacher')"
-              >
-                👩‍🏫 Teacher / Classroom
-              </button>
-            </div>
-          </div>
-
-          @if (regAccountType() === 'teacher') {
+          <!-- Account Type Selector (Parent vs Teacher — shown only when enabled by Owner/Admin) -->
+          @if (teacherSignupEnabled()) {
             <div>
-              <label class="field-label" for="regClassroomName">Classroom or School Name (Optional)</label>
-              <input
-                id="regClassroomName"
-                name="regClassroomName"
-                type="text"
-                maxlength="120"
-                class="input-control"
-                placeholder="e.g., Ms. Rivera’s 3rd Grade — Room 204"
-                [ngModel]="regClassroomName()"
-                (ngModelChange)="regClassroomName.set($event)"
-              />
+              <span class="field-label">Account Type</span>
+              <div class="mode-tabs" role="radiogroup" aria-label="Account Type" style="margin-bottom:0;">
+                <button
+                  type="button"
+                  class="mode-tab"
+                  [class.active]="regAccountType() === 'parent'"
+                  (click)="regAccountType.set('parent')"
+                >
+                  👨‍👩‍👧 Parent / Family
+                </button>
+                <button
+                  type="button"
+                  class="mode-tab"
+                  [class.active]="regAccountType() === 'teacher'"
+                  (click)="regAccountType.set('teacher')"
+                >
+                  👩‍🏫 Teacher / Classroom
+                </button>
+              </div>
             </div>
+
+            @if (regAccountType() === 'teacher') {
+              <div>
+                <label class="field-label" for="regClassroomName">Classroom or School Name (Optional)</label>
+                <input
+                  id="regClassroomName"
+                  name="regClassroomName"
+                  type="text"
+                  maxlength="120"
+                  class="input-control"
+                  placeholder="e.g., Ms. Rivera’s 3rd Grade — Room 204"
+                  [ngModel]="regClassroomName()"
+                  (ngModelChange)="regClassroomName.set($event)"
+                />
+              </div>
+            }
           }
 
           <div class="two-col">

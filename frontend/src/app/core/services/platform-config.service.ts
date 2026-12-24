@@ -12,6 +12,7 @@ const DEFAULT_CONFIG: PlatformFeatureConfig = {
   paymentsEnabled: false,
   enforcePaywall: false,
   requireApprovalWhenFree: true,
+  teacherSignupEnabled: false,
   islamicAccessMode: 'self_opt_in',
   trialDays: 7,
   modules: {
@@ -49,6 +50,9 @@ export class PlatformConfigService {
   readonly paymentsEnabled = computed<boolean>(() => Boolean(this.config().paymentsEnabled));
   readonly requireApprovalWhenFree = computed<boolean>(
     () => !this.paymentsEnabled() && this.config().requireApprovalWhenFree !== false
+  );
+  readonly teacherSignupEnabled = computed<boolean>(() =>
+    Boolean(this.config().teacherSignupEnabled)
   );
   readonly islamicAccessMode = computed<IslamicAccessMode>(() =>
     this.config().islamicAccessMode === 'admin_only' ? 'admin_only' : 'self_opt_in'

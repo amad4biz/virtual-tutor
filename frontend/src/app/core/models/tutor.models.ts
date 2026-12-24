@@ -757,6 +757,7 @@ export interface PlatformFeatureConfig {
   paymentsEnabled: boolean;
   enforcePaywall: boolean;
   requireApprovalWhenFree?: boolean;
+  teacherSignupEnabled?: boolean;
   islamicAccessMode?: IslamicAccessMode;
   trialDays: number;
   modules: Record<string, ModuleFeatureState>;

@@ -14,6 +14,7 @@ export class LandingPageComponent {
   private readonly platformConfig = inject(PlatformConfigService);
 
   readonly paymentsEnabled = this.platformConfig.paymentsEnabled;
+  readonly teacherSignupEnabled = this.platformConfig.teacherSignupEnabled;
   readonly trialDays = this.platformConfig.trialDays;
   readonly openFaqIndex = signal<number | null>(0);
 
