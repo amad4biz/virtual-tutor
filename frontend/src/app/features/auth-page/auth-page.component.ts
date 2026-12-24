@@ -72,6 +72,7 @@ export class AuthPageComponent implements OnInit {
   ngOnInit(): void {
     const token = this.route.snapshot.queryParamMap.get('resetToken');
     const tab = this.route.snapshot.queryParamMap.get('tab');
+    const type = this.route.snapshot.queryParamMap.get('type');
     const verified = this.route.snapshot.queryParamMap.get('verified');
     if (token) {
       this.resetToken.set(token);
@@ -81,8 +82,11 @@ export class AuthPageComponent implements OnInit {
       this.successMessage.set(
         'Your email address is verified! Sign in below to continue to Tutor Balal.'
       );
-    } else if (tab === 'register') {
+    } else if (tab === 'register' || type === 'teacher') {
       this.mode.set('register');
+      if (type === 'teacher') {
+        this.regAccountType.set('teacher');
+      }
     }
   }
 

@@ -11,12 +11,118 @@
       </p>
     </div>
     <div class="header-actions">
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="showAddTeacherForm.set(!showAddTeacherForm())"
+      >
+        {{ showAddTeacherForm() ? '✖️ Close Teacher Form' : '👩‍🏫 Add Teacher' }}
+      </button>
       <button type="button" class="btn btn-outline" [disabled]="isLoading()" (click)="loadOverview()">
         🔄 Refresh
       </button>
       <a class="btn btn-outline" routerLink="/parents">← Parent Dashboard</a>
     </div>
   </div>
+
+  @if (showAddTeacherForm()) {
+    <form
+      class="card"
+      style="margin-bottom:18px;background:#f8fafc;border:2px solid #93c5fd;"
+      (ngSubmit)="createTeacherAccount()"
+    >
+      <h3 style="margin-top:0;">👩‍🏫 Create New Teacher Account</h3>
+      <p class="muted" style="margin-top:0;">
+        Admin-created teacher accounts are automatically verified and approved, and can add up to 35 students right away.
+      </p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+        <div>
+          <label class="meta-label" for="adminTeacherNameTop">Teacher Name</label>
+          <input
+            id="adminTeacherNameTop"
+            name="teacherName"
+            type="text"
+            class="input-control"
+            placeholder="e.g., Ms. Sarah Johnson"
+            [ngModel]="newTeacherName()"
+            (ngModelChange)="newTeacherName.set($event)"
+            required
+          />
+        </div>
+        <div>
+          <label class="meta-label" for="adminTeacherEmailTop">Teacher Email</label>
+          <input
+            id="adminTeacherEmailTop"
+            name="teacherEmail"
+            type="email"
+            class="input-control"
+            placeholder="teacher@school.edu"
+            [ngModel]="newTeacherEmail()"
+            (ngModelChange)="newTeacherEmail.set($event)"
+            required
+          />
+        </div>
+        <div>
+          <label class="meta-label" for="adminTeacherPasswordTop">Temporary Password (6+ chars)</label>
+          <input
+            id="adminTeacherPasswordTop"
+            name="teacherPassword"
+            type="password"
+            class="input-control"
+            placeholder="Min 6 characters"
+            [ngModel]="newTeacherPassword()"
+            (ngModelChange)="newTeacherPassword.set($event)"
+            required
+          />
+        </div>
+        <div>
+          <label class="meta-label" for="adminTeacherPinTop">4-Digit Teacher PIN</label>
+          <input
+            id="adminTeacherPinTop"
+            name="teacherPin"
+            type="text"
+            inputmode="numeric"
+            maxlength="4"
+            class="input-control"
+            placeholder="1234"
+            [ngModel]="newTeacherPin()"
+            (ngModelChange)="newTeacherPin.set($event)"
+            required
+          />
+        </div>
+        <div>
+          <label class="meta-label" for="adminTeacherClassroomTop">Classroom / School (Optional)</label>
+          <input
+            id="adminTeacherClassroomTop"
+            name="teacherClassroom"
+            type="text"
+            maxlength="120"
+            class="input-control"
+            placeholder="e.g., Grade 3 — Room 204"
+            [ngModel]="newTeacherClassroom()"
+            (ngModelChange)="newTeacherClassroom.set($event)"
+          />
+        </div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.9rem;cursor:pointer;">
+        <input
+          type="checkbox"
+          name="teacherComped"
+          [ngModel]="newTeacherComped()"
+          (ngModelChange)="newTeacherComped.set(!!$event)"
+        />
+        <span>🎁 Grant Free Pro Access (bypass subscription checkout)</span>
+      </label>
+      <div style="display:flex;gap:10px;margin-top:14px;">
+        <button type="submit" class="btn btn-success" [disabled]="isCreatingTeacher()">
+          {{ isCreatingTeacher() ? 'Creating...' : '✅ Create Teacher Account' }}
+        </button>
+        <button type="button" class="btn btn-outline" (click)="showAddTeacherForm.set(false)">
+          Cancel
+        </button>
+      </div>
+    </form>
+  }
 
   @if (errorMessage()) {
     <div class="alert alert-error" role="alert">
@@ -38,7 +144,9 @@
       <div class="card kpi-tile">
         <span class="kpi-label">Total Signups</span>
         <strong>{{ engagement().totalSignups }}</strong>
-        <small class="muted">+{{ engagement().signupsLast7d }} in last 7d • {{ data.platformStats.totalStudents }} kids</small>
+        <small class="muted">
+          +{{ engagement().signupsLast7d }} (7d) • {{ data.platformStats.totalTeachers || 0 }} teachers • {{ data.platformStats.totalStudents }} learners
+        </small>
       </div>
       <div class="card kpi-tile">
         <span class="kpi-label">Actively Using (7d)</span>
@@ -118,7 +226,7 @@
         [attr.aria-selected]="activeTab() === 'families'"
         (click)="selectTab('families')"
       >
-        👨‍👩‍👧 Families ({{ data.platformStats.totalFamilies }})
+        👨‍👩‍👧 Families &amp; 👩‍🏫 Teachers ({{ data.platformStats.totalFamilies }})
       </button>
     </nav>
 
@@ -361,6 +469,19 @@
 
                 @if (fam.role === 'parent' || fam.role === 'teacher') {
                   <div class="family-controls">
+                    <select
+                      class="input-control freq-select"
+                      [attr.aria-label]="'Account role for ' + fam.name"
+                      [ngModel]="fam.role"
+                      [disabled]="updatingRoleId() === fam.parentId"
+                      (ngModelChange)="changeUserRole(fam, $event)"
+                    >
+                      <option value="parent">👨‍👩‍👧 Parent</option>
+                      <option value="teacher">👩‍🏫 Teacher</option>
+                      @if (isOwner()) {
+                        <option value="admin">🛡️ Admin</option>
+                      }
+                    </select>
                     @if (!fam.subscription?.hasStripeSubscription) {
                       <button
                         type="button"

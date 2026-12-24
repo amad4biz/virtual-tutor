@@ -12,15 +12,18 @@
         <a class="btn btn-primary btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register' }">
           {{ paymentsEnabled() ? '✨ Start ' + trialDays() + '-Day Free Trial' : '✨ Create Free Family Account' }}
         </a>
+        <a class="btn btn-teal btn-lg" [routerLink]="['/auth']" [queryParams]="{ tab: 'register', type: 'teacher' }">
+          👩‍🏫 Teacher Sign Up
+        </a>
         <a class="btn btn-outline btn-lg" routerLink="/auth">
-          🔑 Parent Sign In
+          🔑 Sign In
         </a>
       </div>
 
       <div class="trust-strip">
         <span>✅ Built by a dad of two K–6 kids</span>
-        <span>✅ Up to 6 kids per family</span>
-        <span>✅ Parent-locked grades (K–6)</span>
+        <span>✅ Families (up to 6 kids) &amp; Classrooms (up to 35 students)</span>
+        <span>✅ PIN-locked grades (K–6)</span>
         <span><a routerLink="/about" style="font-weight:800;text-decoration:none;color:var(--primary);">💛 Read our story →</a></span>
       </div>
     </div>
