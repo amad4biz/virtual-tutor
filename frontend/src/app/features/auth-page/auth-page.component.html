@@ -443,11 +443,11 @@
 
           <button type="submit" class="btn btn-success btn-lg btn-block" [disabled]="isSubmitting()">
             @if (isSubmitting()) {
-              Creating {{ regAccountType() === 'teacher' ? 'Teacher' : 'Family' }} Account...
+              Creating Account...
             } @else if (paymentsEnabled()) {
-              ✅ Start {{ trialDays() }}-Day Free Trial &amp; Create {{ regAccountType() === 'teacher' ? 'Teacher' : 'Family' }} Account
+              ✅ Start {{ trialDays() }}-Day Free Trial
             } @else {
-              ✅ Create Free {{ regAccountType() === 'teacher' ? 'Teacher' : 'Family' }} Account
+              ✅ Create Free Account
             }
           </button>
         </form>
