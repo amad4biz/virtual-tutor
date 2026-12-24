@@ -273,8 +273,8 @@ test('parent progress email report escapes HTML and parses missed words & recipi
   assert.equal(missed.length, 1);
   assert.equal(missed[0].expectedWord, 'lantern');
 
-  const recipients = parseRecipientEmails('Parent1@Test.com, parent2@test.com, extra@test.com, bad');
-  assert.deepEqual(recipients, ['parent1@test.com', 'parent2@test.com']);
+  const recipients = parseRecipientEmails('Parent1@Test.com, parent2@test.com, extra@test.com, fourth@test.com, bad');
+  assert.deepEqual(recipients, ['parent1@test.com', 'parent2@test.com', 'extra@test.com']);
 
   const unsub = signUnsubscribeToken(7);
   assert.equal(verifyUnsubscribeToken(unsub), 7);

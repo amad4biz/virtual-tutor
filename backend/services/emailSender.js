@@ -10,7 +10,7 @@ const previewsDir = path.resolve(__dirname, '..', 'public', 'email-previews');
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Parses and validates up to 2 comma-separated recipient email addresses.
+ * Parses and validates up to 3 comma-separated recipient email addresses (primary + up to 2 extra).
  */
 export function parseRecipientEmails(raw, fallbackEmail = '') {
   const source = String(raw || '').trim() || String(fallbackEmail || '').trim();
@@ -19,7 +19,7 @@ export function parseRecipientEmails(raw, fallbackEmail = '') {
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-  const unique = [...new Set(candidates)].filter((e) => EMAIL_REGEX.test(e)).slice(0, 2);
+  const unique = [...new Set(candidates)].filter((e) => EMAIL_REGEX.test(e)).slice(0, 3);
   return unique;
 }
 

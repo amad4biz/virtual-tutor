@@ -161,12 +161,15 @@ export class ParentDashboardComponent implements OnInit {
   readonly isSavingReadingMode = signal<boolean>(false);
   readonly readingModeNotice = signal<string | null>(null);
 
-  // Simple 1-line Parent Progress Email Opt-In state
+  // Simple Parent/Teacher Progress Email Opt-In + up to 2 Extra Recipient Emails
   readonly emailOptIn = signal<boolean>(false);
   readonly emailFrequency = signal<Exclude<EmailUpdateFrequency, 'off'>>('weekly');
   readonly globalEmailEnabled = signal<boolean>(false);
   readonly isSavingEmailOptIn = signal<boolean>(false);
   readonly emailOptInNotice = signal<string | null>(null);
+  readonly extraRecipientEmails = signal<string[]>([]);
+  readonly newExtraEmailInput = signal<string>('');
+  readonly extraEmailError = signal<string | null>(null);
   private emailPrefsLoaded = false;
 
   // Family Subscription & Stripe Billing state
@@ -1053,11 +1056,57 @@ export class ParentDashboardComponent implements OnInit {
         this.globalEmailEnabled.set(Boolean(res.globalEmailEnabled));
         this.emailOptIn.set(Boolean(res.preferences.enabled));
         this.emailFrequency.set(res.preferences.frequency === 'daily' ? 'daily' : 'weekly');
+        this.hydrateExtraRecipientEmails(res.preferences.recipientEmails);
       },
       error: () => {
         // Non-blocking if backend hasn't restarted yet
       },
     });
+  }
+
+  private hydrateExtraRecipientEmails(rawRecipients: string | null | undefined): void {
+    const primary = String(this.parent()?.email || '').trim().toLowerCase();
+    const list = String(rawRecipients || '')
+      .split(/[,;\s]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter((e) => Boolean(e) && e !== primary);
+    this.extraRecipientEmails.set([...new Set(list)].slice(0, 2));
+  }
+
+  private buildRecipientEmailsString(extras: string[] = this.extraRecipientEmails()): string {
+    const primary = String(this.parent()?.email || '').trim().toLowerCase();
+    const all = [primary, ...extras].filter(Boolean);
+    return [...new Set(all)].slice(0, 3).join(', ');
+  }
+
+  addExtraRecipientEmail(): void {
+    this.extraEmailError.set(null);
+    const candidate = this.newExtraEmailInput().trim().toLowerCase();
+    const primary = String(this.parent()?.email || '').trim().toLowerCase();
+    const current = this.extraRecipientEmails();
+
+    if (!candidate || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)) {
+      this.extraEmailError.set('Please enter a valid email address.');
+      return;
+    }
+    if (candidate === primary || current.includes(candidate)) {
+      this.extraEmailError.set('That email is already receiving progress updates.');
+      return;
+    }
+    if (current.length >= 2) {
+      this.extraEmailError.set('You can add up to 2 extra email addresses.');
+      return;
+    }
+
+    const nextExtras = [...current, candidate];
+    this.newExtraEmailInput.set('');
+    this.saveParentEmailOptIn(true, this.emailFrequency(), nextExtras, 'Added email');
+  }
+
+  removeExtraRecipientEmail(emailToRemove: string): void {
+    this.extraEmailError.set(null);
+    const nextExtras = this.extraRecipientEmails().filter((e) => e !== emailToRemove);
+    this.saveParentEmailOptIn(this.emailOptIn(), this.emailFrequency(), nextExtras, 'Updated recipients');
   }
 
   toggleParentEmailOptIn(enabled: boolean): void {
@@ -1071,7 +1120,12 @@ export class ParentDashboardComponent implements OnInit {
     }
   }
 
-  private saveParentEmailOptIn(enabled: boolean, frequency: 'daily' | 'weekly'): void {
+  private saveParentEmailOptIn(
+    enabled: boolean,
+    frequency: 'daily' | 'weekly',
+    overrideExtras?: string[],
+    customNotice?: string
+  ): void {
     if (this.isSavingEmailOptIn()) return;
     this.isSavingEmailOptIn.set(true);
     this.emailOptInNotice.set(null);
@@ -1082,18 +1136,22 @@ export class ParentDashboardComponent implements OnInit {
         ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York'
         : 'America/New_York';
 
+    const recipientEmails = this.buildRecipientEmailsString(overrideExtras);
+
     this.dashboardService
       .saveEmailPreferences({
         enabled,
         frequency: enabled ? frequency : 'off',
         timezone,
+        recipientEmails,
       })
       .subscribe({
         next: (res) => {
           this.isSavingEmailOptIn.set(false);
           this.globalEmailEnabled.set(Boolean(res.globalEmailEnabled));
           this.emailOptIn.set(Boolean(res.preferences.enabled));
-          this.emailOptInNotice.set(enabled ? 'Subscribed' : 'Unsubscribed');
+          this.hydrateExtraRecipientEmails(res.preferences.recipientEmails);
+          this.emailOptInNotice.set(customNotice || (enabled ? 'Subscribed' : 'Unsubscribed'));
         },
         error: (err) => {
           this.isSavingEmailOptIn.set(false);

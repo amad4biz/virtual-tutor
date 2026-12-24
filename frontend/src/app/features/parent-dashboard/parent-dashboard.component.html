@@ -1465,39 +1465,93 @@
         </div>
       }
 
-      <!-- Simple 1-Line Parent Progress Email Opt-In -->
-      <div class="card email-optin-line">
-        <label class="email-optin-label">
-          <input
-            type="checkbox"
-            [checked]="emailOptIn()"
-            [disabled]="isSavingEmailOptIn()"
-            (change)="toggleParentEmailOptIn($any($event.target).checked)"
-          />
-          <span>
-            📧 Email me progress updates on how my kids are doing (sent to <strong>{{ parent()?.email }}</strong>)
-          </span>
-        </label>
-
-        <div class="email-optin-right">
-          @if (emailOptIn()) {
-            <select
-              aria-label="Email frequency"
-              class="input-control optin-freq-select"
-              [ngModel]="emailFrequency()"
+      <!-- Parent / Teacher Progress Email Opt-In + Up to 2 Extra Recipients -->
+      <div class="card email-optin-line" style="flex-direction:column;align-items:stretch;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <label class="email-optin-label">
+            <input
+              type="checkbox"
+              [checked]="emailOptIn()"
               [disabled]="isSavingEmailOptIn()"
-              (ngModelChange)="changeParentEmailFrequency($event)"
-            >
-              <option value="weekly">Weekly</option>
-              <option value="daily">Daily</option>
-            </select>
-          }
-          @if (emailOptIn() && !globalEmailEnabled()) {
-            <span class="badge badge-gold">⏸️ Paused by Admin</span>
-          } @else if (emailOptInNotice()) {
-            <span class="badge badge-green">✅ {{ emailOptInNotice() }}</span>
-          }
+              (change)="toggleParentEmailOptIn($any($event.target).checked)"
+            />
+            <span>
+              📧 Email progress updates on how {{ isTeacher() ? 'my students are' : 'my kids are' }} doing
+            </span>
+          </label>
+
+          <div class="email-optin-right">
+            @if (emailOptIn()) {
+              <select
+                aria-label="Email frequency"
+                class="input-control optin-freq-select"
+                [ngModel]="emailFrequency()"
+                [disabled]="isSavingEmailOptIn()"
+                (ngModelChange)="changeParentEmailFrequency($event)"
+              >
+                <option value="weekly">Weekly</option>
+                <option value="daily">Daily</option>
+              </select>
+            }
+            @if (emailOptIn() && !globalEmailEnabled()) {
+              <span class="badge badge-gold">⏸️ Paused by Admin</span>
+            } @else if (emailOptInNotice()) {
+              <span class="badge badge-green">✅ {{ emailOptInNotice() }}</span>
+            }
+          </div>
         </div>
+
+        @if (emailOptIn()) {
+          <div style="border-top:1px solid #e2e8f0;padding-top:10px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge badge-blue">📧 {{ parent()?.email }} (Primary)</span>
+              @for (extra of extraRecipientEmails(); track extra) {
+                <span class="badge badge-teal" style="display:inline-flex;align-items:center;gap:6px;">
+                  <span>📧 {{ extra }}</span>
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Remove ' + extra"
+                    [disabled]="isSavingEmailOptIn()"
+                    style="background:transparent;border:none;color:inherit;cursor:pointer;font-weight:800;padding:0 2px;"
+                    (click)="removeExtraRecipientEmail(extra)"
+                  >
+                    ✕
+                  </button>
+                </span>
+              }
+            </div>
+
+            @if (extraRecipientEmails().length < 2) {
+              <form
+                style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"
+                (ngSubmit)="addExtraRecipientEmail()"
+              >
+                <input
+                  type="email"
+                  name="newExtraEmail"
+                  class="input-control"
+                  style="flex:1;min-width:220px;"
+                  placeholder="Add extra email (co-parent, grandparent, tutor — up to 2)"
+                  [ngModel]="newExtraEmailInput()"
+                  (ngModelChange)="newExtraEmailInput.set($event)"
+                />
+                <button
+                  type="submit"
+                  class="btn btn-outline btn-sm"
+                  [disabled]="isSavingEmailOptIn()"
+                >
+                  ➕ Add Email ({{ extraRecipientEmails().length }}/2)
+                </button>
+              </form>
+            } @else {
+              <small class="muted">Maximum 2 extra recipient emails added (3 total including primary).</small>
+            }
+
+            @if (extraEmailError()) {
+              <small style="color:#b91c1c;font-weight:600;">⚠️ {{ extraEmailError() }}</small>
+            }
+          </div>
+        }
       </div>
 
       <div class="danger-zone">
