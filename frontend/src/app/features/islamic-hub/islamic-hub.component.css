@@ -279,6 +279,25 @@
   box-shadow: 0 4px 16px rgba(16, 185, 129, 0.2);
 }
 
+.ayah-stage.ayah-reciting {
+  border-color: #facc15;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.25);
+}
+
+.arabic-verse.verse-reciting {
+  background: #fef9c3;
+  border: 2px solid #facc15;
+  border-radius: 16px;
+  padding: 0.45rem 0.9rem;
+}
+
+.surah-card.surah-reciting {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
 .tapped-word-bar.combined-bar {
   background: #ecfdf5;
   border-color: #34d399;

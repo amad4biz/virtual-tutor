@@ -289,14 +289,20 @@
             </div>
 
             <!-- Main Arabic Display Stage -->
-            <div class="ayah-stage">
+            <div class="ayah-stage" [class.ayah-reciting]="isPlayingAudio()">
+              @if (isPlayingAudio() && !isCombiningAyah()) {
+                <span class="badge badge-gold reciting-pill">
+                  🔊 Reciting {{ mission.activeSurah.name }} • Ayat {{ ayah.number }}
+                </span>
+              }
               @if (recallStage() === 'read') {
                 <p class="muted peek-hint">
-                  👆 Tap each Arabic word one by one — when you finish, we’ll combine them and read the full Ayat!
+                  👆 Tap each Arabic word one by one — when you finish, we’ll combine them and repeat the full Ayat!
                 </p>
                 <div
                   class="arabic-verse"
                   [class.ayah-combined]="isCombiningAyah()"
+                  [class.verse-reciting]="isPlayingAudio() && !isCombiningAyah()"
                   dir="rtl"
                   role="group"
                   aria-label="Tap each Arabic word one by one to hear it and combine into the full Ayat"
@@ -317,7 +323,9 @@
                 </div>
                 @if (isCombiningAyah()) {
                   <div class="tapped-word-bar combined-bar" role="status">
-                    <strong>🎉 All {{ totalArabicWordCount() }} words combined! Listening to the full Ayat…</strong>
+                    <strong>
+                      🎉 All {{ totalArabicWordCount() }} words combined! Repeating the full Ayat ({{ combineRepeatStep() || 1 }}/2)…
+                    </strong>
                   </div>
                 } @else if (practicedWordCount() > 0) {
                   <div class="tapped-word-bar" role="status">
@@ -721,12 +729,14 @@
                     type="button"
                     class="surah-card"
                     [class.active]="s.surahNumber === mission.activeSurah.surahNumber"
+                    [class.surah-reciting]="s.surahNumber === mission.activeSurah.surahNumber && isPlayingAudio()"
                     [class.completed]="s.completed"
                     (click)="selectSurah(s.surahNumber)"
                   >
                     <div class="surah-card-top">
                       <span>
-                        {{ s.emoji }} <strong>#{{ s.surahNumber }} {{ s.name }}</strong>
+                        {{ s.surahNumber === mission.activeSurah.surahNumber && isPlayingAudio() ? '🔊' : s.emoji }}
+                        <strong>#{{ s.surahNumber }} {{ s.name }}</strong>
                       </span>
                       <span class="arabic-badge" dir="rtl">{{ s.arabicName }}</span>
                     </div>

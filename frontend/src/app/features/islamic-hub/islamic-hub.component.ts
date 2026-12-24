@@ -94,6 +94,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly tappedWordText = signal<string>('');
   readonly practicedWordIndices = signal<Set<number>>(new Set());
   readonly isCombiningAyah = signal<boolean>(false);
+  readonly combineRepeatStep = signal<number>(0);
   readonly audioProgressPct = signal<number>(0);
   readonly isSavingHifz = signal<boolean>(false);
 
@@ -852,30 +853,40 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.tappedWordIndex.set(index);
     this.tappedWordText.set(clean);
 
-    // Track this word as practiced; if all words were already done previously, start a fresh pass
+    // Track this word as practiced; if all words were already completed, start a fresh pass
     const totalWords = this.totalArabicWordCount();
     const prevSet = this.practicedWordIndices();
-    const nextSet = prevSet.size >= totalWords && !prevSet.has(index) ? new Set<number>() : new Set(prevSet);
+    const nextSet = prevSet.size >= totalWords ? new Set<number>() : new Set(prevSet);
     nextSet.add(index);
     this.practicedWordIndices.set(nextSet);
 
     const shouldCombineAfterWord = Boolean(ayah?.audioUrl) && totalWords > 0 && nextSet.size >= totalWords;
 
-    const triggerCombineIfReady = () => {
-      if (this.wordTapToken !== myToken || !shouldCombineAfterWord || !ayah?.audioUrl) return;
-      this.wordRepeatTimer = setTimeout(() => {
-        if (this.wordTapToken !== myToken) return;
-        this.isCombiningAyah.set(true);
-        this.tappedWordIndex.set(-1);
-        this.playSingleAudio(
-          ayah.audioUrl,
-          () => {
+    const playCombinedPass = (pass: number) => {
+      if (this.wordTapToken !== myToken || !ayah?.audioUrl) return;
+      this.isCombiningAyah.set(true);
+      this.combineRepeatStep.set(pass);
+      this.tappedWordIndex.set(-1);
+      this.playSingleAudio(
+        ayah.audioUrl,
+        () => {
+          if (this.wordTapToken !== myToken) return;
+          if (pass < 2) {
+            this.isPlayingAudio.set(false);
+            this.wordRepeatTimer = setTimeout(() => playCombinedPass(2), 750);
+          } else {
             this.isPlayingAudio.set(false);
             this.isCombiningAyah.set(false);
-          },
-          true
-        );
-      }, 550);
+            this.combineRepeatStep.set(0);
+          }
+        },
+        true
+      );
+    };
+
+    const triggerCombineIfReady = () => {
+      if (this.wordTapToken !== myToken || !shouldCombineAfterWord || !ayah?.audioUrl) return;
+      this.wordRepeatTimer = setTimeout(() => playCombinedPass(1), 550);
     };
 
     const playWordOnce = (blobUrl: string) => {
@@ -940,6 +951,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.tappedWordIndex.set(-1);
     this.tappedWordText.set('');
     this.isCombiningAyah.set(false);
+    this.combineRepeatStep.set(0);
     if (clearPracticed) {
       this.practicedWordIndices.set(new Set());
     }
