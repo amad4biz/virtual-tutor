@@ -551,6 +551,16 @@
                     </span>
                   }
                 </div>
+                <p class="muted" style="margin:0;font-size:.88rem;">
+                  🎧 <strong>Heard:</strong>
+                  @if (evalRes.heardArabic) {
+                    <span dir="rtl" style="font-family:'Noto Naskh Arabic',serif;font-size:1.15rem;color:#0f172a;margin-left:6px;">
+                      {{ evalRes.heardArabic }}
+                    </span>
+                  } @else {
+                    <span>(No Arabic speech detected — try speaking a little closer to the mic!)</span>
+                  }
+                </p>
                 <p class="ai-praise">{{ evalRes.encouragementMessage }}</p>
                 <p class="muted ai-tip">💡 <strong>Tip:</strong> {{ evalRes.tajweedTip }}</p>
               </div>
@@ -1209,6 +1219,16 @@
                         {{ qEval.accuracyPct }}% Match {{ qEval.passed ? '🌟' : '💪' }}
                       </span>
                     </div>
+                    <p class="muted" style="margin:0;font-size:.88rem;">
+                      🎧 <strong>Heard:</strong>
+                      @if (qEval.heardArabic) {
+                        <span dir="rtl" style="font-family:'Noto Naskh Arabic',serif;font-size:1.2rem;color:#0f172a;margin-left:6px;">
+                          {{ qEval.heardArabic }}
+                        </span>
+                      } @else {
+                        <span>(No Arabic speech detected — try speaking clearly near the mic!)</span>
+                      }
+                    </p>
                     <p class="ai-praise">{{ qEval.encouragementMessage }}</p>
                     <p class="muted ai-tip">💡 <strong>Tip:</strong> {{ qEval.tajweedTip }}</p>
                   </div>

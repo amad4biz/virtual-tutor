@@ -848,6 +848,7 @@ router.post(
     const evaluation = await evaluateHifzRecitation({
       audioBuffer,
       mimeType: req.file.mimetype || 'audio/webm',
+      mode: 'hifz',
       surahName: surah.name,
       ayahNumber: ayah.number,
       expectedArabic: ayah.arabic,
@@ -967,6 +968,7 @@ router.post('/qaida/evaluate', audioUpload.single('audio'), async (req, res, nex
     const evaluation = await evaluateHifzRecitation({
       audioBuffer,
       mimeType: req.file.mimetype || 'audio/webm',
+      mode: 'qaida',
       surahName: `${level.badge}: ${level.title}`,
       ayahNumber: 1,
       expectedArabic: word.arabic,

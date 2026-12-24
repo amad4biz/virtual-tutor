@@ -646,6 +646,25 @@ test('Hifz Arabic word breakdown normalizes Tashkeel and computes deterministic 
   const silent = buildArabicWordBreakdown('قُلْ هُوَ اللَّهُ أَحَدٌ', '', []);
   assert.equal(silent.accuracyPct, 0);
   assert.equal(silent.passed, false);
+
+  // Wrong words spoken must NOT pass even if Gemini omits needsPracticeWords
+  const wrongAyah = buildArabicWordBreakdown('قُلْ هُوَ اللَّهُ أَحَدٌ', 'سلام عليكم', []);
+  assert.equal(wrongAyah.accuracyPct, 0);
+  assert.equal(wrongAyah.passed, false);
+  assert.equal(wrongAyah.wordBreakdown[0].status, 'needs_practice');
+
+  // Partial recitation without explicit needsPracticeWords still detects skipped words
+  const omittedWords = buildArabicWordBreakdown('قُلْ هُوَ اللَّهُ أَحَدٌ', 'قل هو', []);
+  assert.equal(omittedWords.accuracyPct, 50);
+  assert.equal(omittedWords.passed, false);
+  assert.equal(omittedWords.wordBreakdown[2].status, 'skipped');
+  assert.equal(omittedWords.wordBreakdown[3].status, 'skipped');
+
+  // Single Qaida word mismatch fails cleanly
+  const wrongQaida = buildArabicWordBreakdown('كَتَبَ', 'قرأ', []);
+  assert.equal(wrongQaida.accuracyPct, 0);
+  assert.equal(wrongQaida.passed, false);
+  assert.equal(wrongQaida.wordBreakdown[0].status, 'needs_practice');
 });
 
 test('Teacher mini-lesson supports grounded Islamic Hifz, Arabic Letter, Arabic Reading, and Islamic Lesson modes', () => {
