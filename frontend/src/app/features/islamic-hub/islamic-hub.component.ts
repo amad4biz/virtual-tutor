@@ -91,7 +91,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly activeChainIndex = signal<number>(-1);
   readonly tappedWordIndex = signal<number>(-1);
   readonly tappedWordText = signal<string>('');
-  readonly tappedWordRepeatStep = signal<number>(0);
+  readonly practicedWordIndices = signal<Set<number>>(new Set());
+  readonly isCombiningAyah = signal<boolean>(false);
   readonly audioProgressPct = signal<number>(0);
   readonly isSavingHifz = signal<boolean>(false);
 
@@ -319,6 +320,10 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     const text = this.currentAyah()?.arabic || '';
     return text.split(/\s+/).filter(Boolean);
   });
+  readonly totalArabicWordCount = computed<number>(
+    () => this.currentAyahWords().filter((w) => this.isArabicWordToken(w)).length
+  );
+  readonly practicedWordCount = computed<number>(() => this.practicedWordIndices().size);
 
   readonly selectedLetter = computed<ArabicLetterItem | null>(() => {
     const list = this.overview()?.alphabet || [];
@@ -813,55 +818,78 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     return /[\u0621-\u064A\u0671]/.test(String(token || ''));
   }
 
+  resetPracticedWords(): void {
+    this.clearTappedWordState(true);
+    this.stopArabicAudio();
+  }
+
   tapAyahWord(index: number, word: string): void {
     const clean = String(word || '').trim();
     if (!clean || !this.isArabicWordToken(clean)) return;
 
-    this.stopAudioPlayback();
+    const ayah = this.currentAyah();
+    // Stop any running full-ayah audio without erasing already-practiced words in this Ayah
+    this.stopAudioPlayback(true);
     this.stopArabicAudio();
+    this.isCombiningAyah.set(false);
     const myToken = ++this.wordTapToken;
 
     this.tappedWordIndex.set(index);
     this.tappedWordText.set(clean);
-    this.tappedWordRepeatStep.set(1);
 
-    const playBlobTwice = (blobUrl: string) => {
-      if (this.wordTapToken !== myToken) return;
-      const playPass = (pass: number) => {
+    // Track this word as practiced; if all words were already done previously, start a fresh pass
+    const totalWords = this.totalArabicWordCount();
+    const prevSet = this.practicedWordIndices();
+    const nextSet = prevSet.size >= totalWords && !prevSet.has(index) ? new Set<number>() : new Set(prevSet);
+    nextSet.add(index);
+    this.practicedWordIndices.set(nextSet);
+
+    const shouldCombineAfterWord = Boolean(ayah?.audioUrl) && totalWords > 0 && nextSet.size >= totalWords;
+
+    const triggerCombineIfReady = () => {
+      if (this.wordTapToken !== myToken || !shouldCombineAfterWord || !ayah?.audioUrl) return;
+      this.wordRepeatTimer = setTimeout(() => {
         if (this.wordTapToken !== myToken) return;
-        this.tappedWordRepeatStep.set(pass);
-        this.stopArabicAudio();
-        const audio = new Audio(blobUrl);
-        audio.playbackRate = Math.min(1, Math.max(0.75, this.playbackSpeed()));
-        this.arabicAudioEl = audio;
-        this.isSpeakingArabic.set(true);
+        this.isCombiningAyah.set(true);
+        this.tappedWordIndex.set(-1);
+        this.playSingleAudio(
+          ayah.audioUrl,
+          () => {
+            this.isPlayingAudio.set(false);
+            this.isCombiningAyah.set(false);
+          },
+          true
+        );
+      }, 550);
+    };
 
-        audio.onended = () => {
-          this.isSpeakingArabic.set(false);
-          if (this.wordTapToken !== myToken) return;
-          if (pass < 2) {
-            this.wordRepeatTimer = setTimeout(() => playPass(2), 550);
-          } else {
-            this.tappedWordRepeatStep.set(0);
-          }
-        };
-        audio.onerror = () => {
-          this.isSpeakingArabic.set(false);
-          this.tappedWordRepeatStep.set(0);
-          this.speakArabicBrowserFallback(clean, '');
-        };
-        audio.play().catch(() => {
-          this.isSpeakingArabic.set(false);
-          this.tappedWordRepeatStep.set(0);
-          this.speakArabicBrowserFallback(clean, '');
-        });
+    const playWordOnce = (blobUrl: string) => {
+      if (this.wordTapToken !== myToken) return;
+      this.stopArabicAudio();
+      const audio = new Audio(blobUrl);
+      audio.playbackRate = Math.min(1, Math.max(0.75, this.playbackSpeed()));
+      this.arabicAudioEl = audio;
+      this.isSpeakingArabic.set(true);
+
+      audio.onended = () => {
+        this.isSpeakingArabic.set(false);
+        triggerCombineIfReady();
       };
-      playPass(1);
+      audio.onerror = () => {
+        this.isSpeakingArabic.set(false);
+        this.speakArabicBrowserFallback(clean, '');
+        triggerCombineIfReady();
+      };
+      audio.play().catch(() => {
+        this.isSpeakingArabic.set(false);
+        this.speakArabicBrowserFallback(clean, '');
+        triggerCombineIfReady();
+      });
     };
 
     const cachedUrl = this.arabicAudioCache.get(clean);
     if (cachedUrl) {
-      playBlobTwice(cachedUrl);
+      playWordOnce(cachedUrl);
       return;
     }
 
@@ -871,24 +899,24 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
         if (this.wordTapToken !== myToken) return;
         if (!blob || blob.size < 100) {
           this.isSpeakingArabic.set(false);
-          this.tappedWordRepeatStep.set(0);
           this.speakArabicBrowserFallback(clean, '');
+          triggerCombineIfReady();
           return;
         }
         const url = URL.createObjectURL(blob);
         this.arabicAudioCache.set(clean, url);
-        playBlobTwice(url);
+        playWordOnce(url);
       },
       error: () => {
         if (this.wordTapToken !== myToken) return;
         this.isSpeakingArabic.set(false);
-        this.tappedWordRepeatStep.set(0);
         this.speakArabicBrowserFallback(clean, '');
+        triggerCombineIfReady();
       },
     });
   }
 
-  private clearTappedWordState(): void {
+  private clearTappedWordState(clearPracticed = true): void {
     this.wordTapToken += 1;
     if (this.wordRepeatTimer) {
       clearTimeout(this.wordRepeatTimer);
@@ -896,7 +924,10 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     }
     this.tappedWordIndex.set(-1);
     this.tappedWordText.set('');
-    this.tappedWordRepeatStep.set(0);
+    this.isCombiningAyah.set(false);
+    if (clearPracticed) {
+      this.practicedWordIndices.set(new Set());
+    }
   }
 
   private startAudioProgressTracker(audio: HTMLAudioElement): void {
@@ -925,8 +956,10 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.audioProgressPct.set(0);
   }
 
-  private playSingleAudio(url: string, onEnded: () => void): void {
-    this.clearTappedWordState();
+  private playSingleAudio(url: string, onEnded: () => void, preserveCombinedState = false): void {
+    if (!preserveCombinedState) {
+      this.clearTappedWordState(false);
+    }
     this.stopArabicAudio();
     this.stopAudioProgressTracker();
     if (this.audioEl) {
@@ -950,6 +983,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       this.isTeacherPausing.set(false);
       this.isChaining.set(false);
       this.isPlayingFullSurah.set(false);
+      this.isCombiningAyah.set(false);
       this.errorMessage.set('Could not load recitation audio right now. Check your internet connection.');
     };
     audio
@@ -960,11 +994,12 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
         this.isPlayingAudio.set(false);
         this.isChaining.set(false);
         this.isPlayingFullSurah.set(false);
+        this.isCombiningAyah.set(false);
       });
   }
 
-  stopAudioPlayback(): void {
-    this.clearTappedWordState();
+  stopAudioPlayback(preservePracticed = false): void {
+    this.clearTappedWordState(!preservePracticed);
     this.resetWordHighlight();
     if (this.pauseTimer) {
       clearTimeout(this.pauseTimer);
@@ -980,6 +1015,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.isTeacherPausing.set(false);
     this.isChaining.set(false);
     this.isPlayingFullSurah.set(false);
+    this.isCombiningAyah.set(false);
     this.activeChainIndex.set(-1);
     this.currentRepeat.set(0);
   }

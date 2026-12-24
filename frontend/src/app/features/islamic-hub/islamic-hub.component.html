@@ -291,14 +291,23 @@
             <!-- Main Arabic Display Stage -->
             <div class="ayah-stage">
               @if (recallStage() === 'read') {
-                <p class="muted peek-hint">👆 Tap any Arabic word to highlight &amp; hear it repeated!</p>
-                <div class="arabic-verse" dir="rtl" role="group" aria-label="Tap any Arabic word to hear how to pronounce it">
+                <p class="muted peek-hint">
+                  👆 Tap each Arabic word one by one — when you finish, we’ll combine them and read the full Ayat!
+                </p>
+                <div
+                  class="arabic-verse"
+                  [class.ayah-combined]="isCombiningAyah()"
+                  dir="rtl"
+                  role="group"
+                  aria-label="Tap each Arabic word one by one to hear it and combine into the full Ayat"
+                >
                   @for (word of currentAyahWords(); track $index) {
                     @if (isArabicWordToken(word)) {
                       <button
                         type="button"
                         class="ayah-word-btn"
                         [class.tapped-now]="tappedWordIndex() === $index"
+                        [class.word-practiced]="practicedWordIndices().has($index) && tappedWordIndex() !== $index"
                         (click)="tapAyahWord($index, word)"
                       >{{ word }}</button>{{ $last ? '' : ' ' }}
                     } @else {
@@ -306,20 +315,34 @@
                     }
                   }
                 </div>
-                @if (tappedWordText()) {
+                @if (isCombiningAyah()) {
+                  <div class="tapped-word-bar combined-bar" role="status">
+                    <strong>🎉 All {{ totalArabicWordCount() }} words combined! Listening to the full Ayat…</strong>
+                  </div>
+                } @else if (practicedWordCount() > 0) {
                   <div class="tapped-word-bar" role="status">
-                    <span class="tapped-word-ar" dir="rtl">{{ tappedWordText() }}</span>
-                    @if (tappedWordRepeatStep() > 0) {
-                      <span class="muted">🔊 Repeating ({{ tappedWordRepeatStep() }}/2)…</span>
-                    } @else {
+                    @if (tappedWordText()) {
+                      <span class="tapped-word-ar" dir="rtl">{{ tappedWordText() }}</span>
+                    }
+                    <span class="muted">
+                      ✨ {{ practicedWordCount() }} / {{ totalArabicWordCount() }} words
+                    </span>
+                    @if (tappedWordText() && !isSpeakingArabic()) {
                       <button
                         type="button"
                         class="btn btn-outline btn-xs"
                         (click)="tapAyahWord(tappedWordIndex(), tappedWordText())"
                       >
-                        🔁 Repeat Again
+                        🔁 Repeat
                       </button>
                     }
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-xs"
+                      (click)="resetPracticedWords()"
+                    >
+                      🔄 Reset
+                    </button>
                   </div>
                 }
               } @else if (recallStage() === 'peek') {

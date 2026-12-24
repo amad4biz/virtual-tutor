@@ -265,6 +265,26 @@
   box-shadow: 0 3px 10px rgba(250, 204, 21, 0.35);
 }
 
+.ayah-word-btn.word-practiced {
+  background: #dcfce7;
+  color: #065f46;
+  border-color: #86efac;
+}
+
+.arabic-verse.ayah-combined {
+  background: #ecfdf5;
+  border: 2px solid #34d399;
+  border-radius: 16px;
+  padding: 0.45rem 0.9rem;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.2);
+}
+
+.tapped-word-bar.combined-bar {
+  background: #ecfdf5;
+  border-color: #34d399;
+  color: #065f46;
+}
+
 .ayah-waqf {
   display: inline;
   color: #64748b;
