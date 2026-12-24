@@ -37,6 +37,29 @@ export type IslamicTab = 'hifz' | 'alphabet' | 'qaida' | 'lessons' | 'duas';
 export type RecallStage = 'read' | 'peek' | 'heart';
 export type LessonCategoryFilter = 'all' | 'stories' | 'foundations' | 'character';
 
+export function computeArabicWordWeights(words: string[]): number[] {
+  return words.map((w) => {
+    const baseLetters = (w.match(/[\u0621-\u064A\u0671]/g) || []).length;
+    const maddMarks = (w.match(/[اويٰآٓ]/g) || []).length;
+    const shaddas = (w.match(/\u0651/g) || []).length;
+    const waqfMarks = (w.match(/[ۚۖۗۘۙۛ]/g) || []).length;
+    return Math.max(1.2, baseLetters + maddMarks * 0.65 + shaddas * 0.55 + waqfMarks * 1.6);
+  });
+}
+
+export function resolveActiveWordIndex(progressRatio: number, weights: number[]): number {
+  if (!weights.length || !Number.isFinite(progressRatio)) return -1;
+  const norm = Math.max(0, Math.min(0.9999, (progressRatio - 0.04) / 0.92));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  if (total <= 0) return 0;
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    acc += weights[i];
+    if (norm <= acc / total) return i;
+  }
+  return weights.length - 1;
+}
+
 interface AlphabetQuizRound {
   target: ArabicLetterItem;
   choices: ArabicLetterItem[];
@@ -87,7 +110,11 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly isPlayingAudio = signal<boolean>(false);
   readonly isTeacherPausing = signal<boolean>(false);
   readonly isChaining = signal<boolean>(false);
+  readonly isPlayingFullSurah = signal<boolean>(false);
   readonly activeChainIndex = signal<number>(-1);
+  readonly activeWordIndex = signal<number>(-1);
+  readonly activeTranslitWordIndex = signal<number>(-1);
+  readonly audioProgressPct = signal<number>(0);
   readonly isSavingHifz = signal<boolean>(false);
 
   // Local-only in-browser recording ("Record & Compare") + optional AI Recitation Check
@@ -314,6 +341,13 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     const text = this.currentAyah()?.arabic || '';
     return text.split(/\s+/).filter(Boolean);
   });
+  readonly currentTranslitWords = computed<string[]>(() => {
+    const text = this.currentAyah()?.transliteration || '';
+    return text.split(/\s+/).filter(Boolean);
+  });
+  private readonly currentAyahWordWeights = computed<number[]>(() =>
+    computeArabicWordWeights(this.currentAyahWords())
+  );
 
   readonly selectedLetter = computed<ArabicLetterItem | null>(() => {
     const list = this.overview()?.alphabet || [];
@@ -335,6 +369,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   private readonly arabicAudioCache = new Map<string, string>();
   private blendSequenceToken = 0;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  private audioRafId: number | null = null;
   private mediaRecorder: MediaRecorder | null = null;
   private recordedChunks: Blob[] = [];
   private storyMediaRecorder: MediaRecorder | null = null;
@@ -748,13 +783,50 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       this.isChaining.set(false);
       this.activeChainIndex.set(-1);
       this.isPlayingAudio.set(false);
+      this.resetWordHighlight();
       return;
     }
     this.activeChainIndex.set(idx);
     this.selectedAyahNumber.set(chain[idx].number);
+    this.scrollAyahPillIntoView(chain[idx].number);
     this.playSingleAudio(chain[idx].audioUrl, () => {
       this.pauseTimer = setTimeout(() => this.playChainIndex(chain, idx + 1), 650);
     });
+  }
+
+  playFullSurah(): void {
+    const allAyat = this.hifzMission()?.activeSurah.ayat || [];
+    if (allAyat.length === 0) return;
+    if (this.isPlayingFullSurah()) {
+      this.stopAudioPlayback();
+      return;
+    }
+    this.stopAudioPlayback();
+    this.isPlayingFullSurah.set(true);
+    this.playFullSurahIndex(allAyat, 0);
+  }
+
+  private playFullSurahIndex(allAyat: HifzAyahItem[], idx: number): void {
+    if (!this.isPlayingFullSurah() || idx >= allAyat.length) {
+      this.isPlayingFullSurah.set(false);
+      this.isPlayingAudio.set(false);
+      this.resetWordHighlight();
+      return;
+    }
+    this.selectedAyahNumber.set(allAyat[idx].number);
+    this.scrollAyahPillIntoView(allAyat[idx].number);
+    this.playSingleAudio(allAyat[idx].audioUrl, () => {
+      this.pauseTimer = setTimeout(() => this.playFullSurahIndex(allAyat, idx + 1), 500);
+    });
+  }
+
+  private scrollAyahPillIntoView(ayahNumber: number): void {
+    if (typeof document === 'undefined') return;
+    setTimeout(() => {
+      document
+        .getElementById(`ayah-pill-${ayahNumber}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }, 30);
   }
 
   playReviewAyah(item: HifzAyahItem): void {
@@ -764,7 +836,43 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     });
   }
 
+  private startAudioProgressTracker(audio: HTMLAudioElement): void {
+    this.stopAudioProgressTracker();
+    const tick = () => {
+      if (this.audioEl !== audio || audio.paused || audio.ended) return;
+      const dur = audio.duration;
+      if (Number.isFinite(dur) && dur > 0) {
+        const ratio = Math.max(0, Math.min(1, audio.currentTime / dur));
+        this.audioProgressPct.set(Math.round(ratio * 100));
+        const weights = this.currentAyahWordWeights();
+        this.activeWordIndex.set(resolveActiveWordIndex(ratio, weights));
+        const tWords = this.currentTranslitWords();
+        if (tWords.length > 0) {
+          const tWeights = tWords.map((w) => Math.max(1.5, w.replace(/[^a-zA-Z]/g, '').length));
+          this.activeTranslitWordIndex.set(resolveActiveWordIndex(ratio, tWeights));
+        }
+      }
+      this.audioRafId = requestAnimationFrame(tick);
+    };
+    this.audioRafId = requestAnimationFrame(tick);
+  }
+
+  private stopAudioProgressTracker(): void {
+    if (this.audioRafId !== null) {
+      cancelAnimationFrame(this.audioRafId);
+      this.audioRafId = null;
+    }
+  }
+
+  private resetWordHighlight(): void {
+    this.stopAudioProgressTracker();
+    this.activeWordIndex.set(-1);
+    this.activeTranslitWordIndex.set(-1);
+    this.audioProgressPct.set(0);
+  }
+
   private playSingleAudio(url: string, onEnded: () => void): void {
+    this.stopAudioProgressTracker();
     if (this.audioEl) {
       this.audioEl.pause();
       this.audioEl.onended = null;
@@ -774,23 +882,35 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     audio.playbackRate = this.playbackSpeed();
     this.audioEl = audio;
     this.isPlayingAudio.set(true);
+    this.activeWordIndex.set(0);
+    this.activeTranslitWordIndex.set(0);
+    this.audioProgressPct.set(0);
 
     audio.onended = () => {
+      this.resetWordHighlight();
       onEnded();
     };
     audio.onerror = () => {
+      this.resetWordHighlight();
       this.isPlayingAudio.set(false);
       this.isTeacherPausing.set(false);
       this.isChaining.set(false);
+      this.isPlayingFullSurah.set(false);
       this.errorMessage.set('Could not load recitation audio right now. Check your internet connection.');
     };
-    audio.play().catch(() => {
-      this.isPlayingAudio.set(false);
-      this.isChaining.set(false);
-    });
+    audio
+      .play()
+      .then(() => this.startAudioProgressTracker(audio))
+      .catch(() => {
+        this.resetWordHighlight();
+        this.isPlayingAudio.set(false);
+        this.isChaining.set(false);
+        this.isPlayingFullSurah.set(false);
+      });
   }
 
   stopAudioPlayback(): void {
+    this.resetWordHighlight();
     if (this.pauseTimer) {
       clearTimeout(this.pauseTimer);
       this.pauseTimer = null;
@@ -804,6 +924,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.isPlayingAudio.set(false);
     this.isTeacherPausing.set(false);
     this.isChaining.set(false);
+    this.isPlayingFullSurah.set(false);
     this.activeChainIndex.set(-1);
     this.currentRepeat.set(0);
   }

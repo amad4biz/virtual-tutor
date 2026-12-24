@@ -238,12 +238,14 @@
               @for (item of mission.activeSurah.ayat; track item.number) {
                 <button
                   type="button"
+                  [id]="'ayah-pill-' + item.number"
                   class="ayah-pill"
                   [class.active]="item.number === ayah.number"
+                  [class.playing]="item.number === ayah.number && isPlayingAudio()"
                   [class.memorized]="item.memorized"
                   (click)="selectAyah(item.number)"
                 >
-                  {{ item.memorized ? '⭐' : '' }} Ayat {{ item.number }}
+                  {{ item.number === ayah.number && isPlayingAudio() ? '🔊 ' : (item.memorized ? '⭐ ' : '') }}Ayat {{ item.number }}
                 </button>
               }
             </div>
@@ -289,7 +291,15 @@
             <!-- Main Arabic Display Stage -->
             <div class="ayah-stage">
               @if (recallStage() === 'read') {
-                <p class="arabic-verse" dir="rtl">{{ ayah.arabic }}</p>
+                <p class="arabic-verse" dir="rtl">
+                  @for (word of currentAyahWords(); track $index) {
+                    <span
+                      class="ayah-word"
+                      [class.reading-now]="isPlayingAudio() && activeWordIndex() === $index"
+                      [class.spoken]="isPlayingAudio() && activeWordIndex() > $index"
+                    >{{ word }}</span>{{ $last ? '' : ' ' }}
+                  }
+                </p>
               } @else if (recallStage() === 'peek') {
                 <p class="muted peek-hint">Tap any blurred word to peek if you need a clue!</p>
                 <div class="peek-words" dir="rtl">
@@ -298,6 +308,7 @@
                       type="button"
                       class="peek-word-btn"
                       [class.revealed]="isWordRevealed($index)"
+                      [class.reading-now]="isPlayingAudio() && activeWordIndex() === $index"
                       (click)="toggleWordReveal($index)"
                     >
                       {{ word }}
@@ -315,9 +326,26 @@
               }
 
               @if (showTransliteration() && recallStage() !== 'heart') {
-                <p class="translit-line">{{ ayah.transliteration }}</p>
+                <p class="translit-line">
+                  @for (tw of currentTranslitWords(); track $index) {
+                    <span
+                      class="translit-word"
+                      [class.reading-now]="isPlayingAudio() && activeTranslitWordIndex() === $index"
+                    >{{ tw }}</span>{{ $last ? '' : ' ' }}
+                  }
+                </p>
               }
               <p class="english-meaning">“{{ ayah.english }}”</p>
+
+              @if (isPlayingAudio() || isTeacherPausing()) {
+                <div class="ayah-progress-track" aria-hidden="true">
+                  <div
+                    class="ayah-progress-fill"
+                    [class.pausing]="isTeacherPausing()"
+                    [style.width.%]="isTeacherPausing() ? 100 : audioProgressPct()"
+                  ></div>
+                </div>
+              }
             </div>
 
             <!-- Muallim Repetition Loop Player -->
@@ -344,6 +372,16 @@
                     (click)="playChainTogether()"
                   >
                     {{ isChaining() ? '⏹️ Stop Chain' : '🔗 Connect Ayat 1–' + mission.chainAyat.length + ' Together' }}
+                  </button>
+                }
+
+                @if (mission.activeSurah.totalAyat > 1) {
+                  <button
+                    type="button"
+                    class="btn btn-outline"
+                    (click)="playFullSurah()"
+                  >
+                    {{ isPlayingFullSurah() ? '⏹️ Stop Surah' : '📖 Play Full Surah' }}
                   </button>
                 }
               </div>
@@ -1360,6 +1398,16 @@
 
               @if (!storyFullView()) {
                 <h3 class="islam-slide-subheading">{{ slide.title }}</h3>
+                @if (slide.imageUrl) {
+                  <figure class="salah-illustration-card">
+                    <img
+                      class="salah-illustration-img"
+                      [src]="slide.imageUrl"
+                      [alt]="slide.imageAlt || slide.title"
+                      loading="lazy"
+                    />
+                  </figure>
+                }
                 @if (slide.actionCue) {
                   <div class="lesson-action-cue">
                     <strong>🧍 What to Do:</strong> {{ slide.actionCue }}

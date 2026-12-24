@@ -1035,6 +1035,8 @@ export interface IslamicLesson {
     arabic: string;
     transliteration: string;
     body: string;
+    imageUrl?: string;
+    imageAlt?: string;
     actionCue?: string;
     quickChart?: Array<{
       emoji: string;

@@ -241,6 +241,49 @@
   margin: 0;
 }
 
+.ayah-word,
+.translit-word {
+  display: inline;
+  padding: 0.04em 0.18em;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ayah-word.reading-now,
+.translit-word.reading-now {
+  background: #fef08a;
+  color: #92400e;
+  box-shadow: 0 0 0 2px #facc15;
+}
+
+.ayah-word.spoken {
+  color: #0f766e;
+}
+
+.ayah-pill.playing {
+  box-shadow: 0 0 0 2px #facc15;
+}
+
+.ayah-progress-track {
+  width: 100%;
+  max-width: 460px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin-top: 0.25rem;
+}
+
+.ayah-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0d9488, #f59e0b);
+  transition: width 0.1s linear;
+}
+
+.ayah-progress-fill.pausing {
+  background: #14b8a6;
+}
+
 .peek-hint {
   margin: 0;
   font-size: 0.85rem;
@@ -2223,4 +2266,23 @@
 .islam-record-btn,
 .islam-quiz-launch-btn {
   min-width: 220px;
+}
+
+.salah-illustration-card {
+  margin: 0.25rem auto 0.65rem;
+  max-width: 520px;
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.salah-illustration-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  object-fit: cover;
 }
