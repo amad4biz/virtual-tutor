@@ -524,7 +524,221 @@ export function buildFallbackLesson({ mode, studentName, topicTitle, contextText
 }
 
 /**
- * Generates a warm, teacher-like spoken mini-lesson with 3 illustrated slides
+ * Complete, 100% verified built-in Teacher Mini-Lessons for core Islamic foundations
+ * (Salah step-by-step, 5 Daily Prayers, Wudu step-by-step, and the 5 Pillars of Islam)
+ * so every single pillar, prayer, and step is taught completely without truncation or AI omission.
+ */
+export function buildCuratedIslamicMiniLesson({ topicTitle = '', studentName = 'friend', simpler = false }) {
+  const t = String(topicTitle || '').toLowerCase();
+
+  // 1. How to Pray Salah (All 7 Complete Steps)
+  if (t.includes('how to pray') || (t.includes('salah') && (t.includes('what to do') || t.includes('step')))) {
+    return {
+      lessonTitle: simpler
+        ? 'Easy Step-by-Step Salah Guide (All 7 Steps)'
+        : 'Complete Salah Guide: All 7 Steps from Takbir to Salam',
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Let us walk calmly through every single step of Salah together, from raising our hands for Allahu Akbar all the way to turning right and left for Salam. Take your time on each slide and picture yourself standing peacefully on your prayer mat!`,
+      everydayAnalogy: '🕌 Praying Salah is like visiting your favorite peaceful garden—you walk slowly, never rush, and talk directly to Allah with a calm heart!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Step 1: Wudu, Qiblah & Opening Takbir',
+          detail: 'Make Wudu, face the Qiblah, make your intention (Niyyah) in your heart, raise both hands to your ears/shoulders, and say "Allahu Akbar".',
+          stepNarration: `Assalamu Alaikum ${studentName}! Step one: make Wudu, stand straight facing the Qiblah, make your intention in your heart, raise both hands up, and say Allahu Akbar!`,
+          visual: { type: 'word_chunks', chunks: ['Wudu & Qiblah', 'Niyyah', 'Allahu Akbar'], label: 'Step 1: Begin Salah peacefully!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Step 2: Standing (Qiyam) — Recite Al-Fatihah',
+          detail: 'Place your right hand over your left hand on your chest, look at your Sujud spot, and recite Surah Al-Fatihah (plus a short Surah in Rak‘ahs 1 & 2).',
+          stepNarration: 'Step two is Qiyam, standing calmly with your right hand over your left hand on your chest. Recite Surah Al-Fatihah, say Ameen, and in the first two rakahs add a short Surah like Al-Ikhlas!',
+          visual: { type: 'word_chunks', chunks: ['Right Over Left', 'Al-Fatihah', '+ Short Surah'], label: 'Step 2: Qiyam (Standing)' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Step 3: Bowing (Ruku‘)',
+          detail: 'Say "Allahu Akbar", bow with a straight, level back and hands firmly on your knees, and say "Subhana Rabbiyal-Azim" 3 times.',
+          stepNarration: 'Step three is Ruku. Say Allahu Akbar, bow with a flat straight back and your hands resting on your knees, and say Subhana Rabbiyal-Azim three times!',
+          visual: { type: 'word_chunks', chunks: ['Flat Back', 'Hands on Knees', 'Subhana Rabbiyal-Azim ×3'], label: 'Step 3: Ruku‘ (Bowing)' },
+        },
+        {
+          stepNumber: 4,
+          heading: 'Step 4: Rising Straight Up (I‘tidal)',
+          detail: 'Stand all the way back up straight saying "Sami‘Allahu liman hamidah", then calmly say "Rabbana wa lakal-hamd".',
+          stepNarration: 'Step four is rising all the way straight back up. As you rise say Sami Allahu liman hamidah, and when standing straight say Rabbana wa lakal-hamd!',
+          visual: { type: 'word_chunks', chunks: ['Stand Straight', 'Sami‘Allahu liman hamidah', 'Rabbana wa lakal-hamd'], label: 'Step 4: I‘tidal (Standing Straight)' },
+        },
+        {
+          stepNumber: 5,
+          heading: 'Step 5: Two Prostrations (Sujud) & Sitting Between',
+          detail: 'Say "Allahu Akbar", touch forehead+nose, palms, knees, and toes to the mat, and say "Subhana Rabbiyal-A‘la" ×3. Sit up saying "Rabbighfir li", then make a 2nd Sujud!',
+          stepNarration: 'Step five is Sujud! Say Allahu Akbar, touch your forehead, nose, palms, knees, and toes gently to the mat, and say Subhana Rabbiyal-Ala three times. Then sit up, say Rabbighfir li, and make a second Sujud to finish one full rakah!',
+          visual: { type: 'word_chunks', chunks: ['Sujud 1 (A‘la ×3)', 'Sit: Rabbighfir li', 'Sujud 2 (A‘la ×3)'], label: 'Step 5: 2 Sujuds = 1 Full Rak‘ah!' },
+        },
+        {
+          stepNumber: 6,
+          heading: 'Step 6: Sitting for Tashahhud & Salawat',
+          detail: 'Sit calmly after Rak‘ah 2 (recite At-Tahiyyat & Shahadah). In the final sitting at the end of prayer, also recite Salawat (Durood Ibrahim) upon Prophet Muhammad ﷺ.',
+          stepNarration: 'Step six is sitting calmly for Tashahhud with hands resting on your knees. After rakah two recite At-Tahiyyat and the Shahadah, and in the final sitting also send blessings upon Prophet Muhammad!',
+          visual: { type: 'word_chunks', chunks: ['At-Tahiyyat', 'Shahadah', 'Salawat (Final)'], label: 'Step 6: Tashahhud & Salawat' },
+        },
+        {
+          stepNumber: 7,
+          heading: 'Step 7: Ending Prayer with Peace (Salam)',
+          detail: 'Turn your head gently to the right saying "Assalamu Alaikum wa Rahmatullah", then turn left saying "Assalamu Alaikum wa Rahmatullah".',
+          stepNarration: 'Step seven finishes Salah with peace! Turn your head gently to the right and say Assalamu Alaikum wa Rahmatullah, then turn to the left and say it again. MashaAllah, you completed Salah!',
+          visual: { type: 'word_chunks', chunks: ['Look Right → Salam', 'Look Left → Salam', 'Make Dua 🤲'], label: 'Step 7: Finish with Peace!' },
+        },
+      ],
+      readyCheckLine: `MashaAllah, ${studentName}! You learned all 7 steps of Salah—tap "I’m Ready to Try" to explore the illustrated slides!`,
+    };
+  }
+
+  // 2. The 5 Daily Prayers & Rak'ahs
+  if (t.includes('5 daily prayers') || t.includes('five daily prayers') || t.includes('rak')) {
+    return {
+      lessonTitle: simpler
+        ? 'Easy Guide: The 5 Daily Prayers (2-4-4-3-4)'
+        : 'The 5 Daily Prayers, Rak‘ahs & How They Flow',
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Muslims pray 5 special times every day, totaling 17 Fard rakahs. Use the super-easy number code two, four, four, three, four to remember Fajr, Dhuhr, Asr, Maghrib, and Isha!`,
+      everydayAnalogy: '🖐️ Count the 5 daily prayers right on one hand—from the rosy dawn of Fajr to the starry night of Isha!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'The Magic Number Code: 2 - 4 - 4 - 3 - 4',
+          detail: 'Fajr (2), Dhuhr (4), Asr (4), Maghrib (3), and Isha (4) = 17 Fard rak‘ahs every day.',
+          stepNarration: `Assalamu Alaikum ${studentName}! Remember the five daily prayers with one easy code: two, four, four, three, four! Fajr two, Dhuhr four, Asr four, Maghrib three, and Isha four.`,
+          visual: { type: 'word_chunks', chunks: ['Fajr: 2', 'Dhuhr: 4', 'Asr: 4', 'Maghrib: 3', 'Isha: 4'], label: 'Code: 2 - 4 - 4 - 3 - 4 (17 total)' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Morning & Midday: Fajr (2) & Dhuhr (4)',
+          detail: 'Fajr (2 rak‘ahs) is prayed at dawn before sunrise (aloud). Dhuhr (4 rak‘ahs) is prayed in the early afternoon (quietly).',
+          stepNarration: 'First comes Fajr with two rakahs before sunrise, recited aloud. Then at midday comes Dhuhr with four rakahs, recited quietly to yourself.',
+          visual: { type: 'word_chunks', chunks: ['🌅 Fajr (2, Aloud)', '☀️ Dhuhr (4, Quiet)'], label: 'Dawn & Early Afternoon' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Afternoon, Sunset & Night: Asr (4), Maghrib (3), Isha (4)',
+          detail: 'Asr (4) is late afternoon (quiet). Maghrib (3) is right after sunset (only 3-rak‘ah prayer!). Isha (4) is the night prayer.',
+          stepNarration: 'Next is Asr in the late afternoon with four quiet rakahs. Right after sunset comes Maghrib, the only prayer with three rakahs! And at night we pray Isha with four rakahs.',
+          visual: { type: 'word_chunks', chunks: ['🌤️ Asr (4)', '🌇 Maghrib (3)', '🌙 Isha (4)'], label: 'Maghrib is the ONLY 3-rak‘ah prayer!' },
+        },
+        {
+          stepNumber: 4,
+          heading: 'How 2-, 3-, and 4-Rak‘ah Prayers Work',
+          detail: 'Rak‘ahs 1 & 2 always have Al-Fatihah + a short Surah. After Rak‘ah 2, ALWAYS sit for Tashahhud. In Rak‘ahs 3 & 4, recite ONLY Al-Fatihah!',
+          stepNarration: 'In every prayer, rakahs one and two have Al-Fatihah plus a short Surah, and you always sit for Tashahhud after rakah two. In rakahs three and four, stand up and recite only Al-Fatihah before your final sitting and Salam!',
+          visual: { type: 'word_chunks', chunks: ['R1–2: Fatihah + Surah', 'After R2: Sit', 'R3–4: Fatihah Only'], label: 'Works for 2, 3 & 4 Rak‘ahs!' },
+        },
+      ],
+      readyCheckLine: `MashaAllah, ${studentName}! Ready to test your 2-4-4-3-4 prayer superpowers?`,
+    };
+  }
+
+  // 3. How to Make Wudu (All Complete Steps + Dua After Wudu)
+  if (t.includes('wudu')) {
+    return {
+      lessonTitle: simpler
+        ? 'Easy Step-by-Step Wudu Guide'
+        : 'Complete Wudu Guide: All 7 Steps in Order',
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Before we pray Salah or hold the Quran, we refresh ourselves with Wudu. Remember two golden rules: always start with the right side first, and never waste water!`,
+      everydayAnalogy: '💧 Wudu is like washing away dust before meeting someone special—it leaves our hands, face, and heart fresh and ready to talk to Allah!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Step 1: Intention (Niyyah), Bismillah & Hands (×3)',
+          detail: 'Make your intention in your heart, say "Bismillah", and wash both hands up to the wrists 3 times (washing between your fingers, right hand first).',
+          stepNarration: `Assalamu Alaikum ${studentName}! Step one of Wudu: make your intention in your heart, say Bismillah, and wash both hands up to your wrists three times, getting between every finger.`,
+          visual: { type: 'word_chunks', chunks: ['Niyyah', 'Bismillah', 'Hands to Wrists ×3'], label: 'Step 1: Start clean & right side first!' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Steps 2 & 3: Rinse Mouth (×3) & Nose (×3)',
+          detail: 'Swish clean water in your mouth 3 times and spit it out. Then gently sniff a little water into your nose and blow it out 3 times using your left hand.',
+          stepNarration: 'Steps two and three: rinse your mouth three times, then gently sniff a tiny bit of water into your nose and blow it out three times.',
+          visual: { type: 'word_chunks', chunks: ['Rinse Mouth ×3', 'Rinse Nose ×3'], label: 'Steps 2–3: Fresh mouth & nose' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Steps 4 & 5: Wash Whole Face (×3) & Arms to Elbows (×3)',
+          detail: 'Wash your whole face from forehead to chin and ear to ear 3 times. Then wash your RIGHT arm from fingertips to elbow 3 times, then your LEFT arm 3 times.',
+          stepNarration: 'Steps four and five: wash your whole face three times. Next wash your right arm from your fingertips all the way to your elbow three times, then your left arm three times!',
+          visual: { type: 'word_chunks', chunks: ['Whole Face ×3', 'Right Arm ×3', 'Left Arm ×3'], label: 'Steps 4–5: Always right side first!' },
+        },
+        {
+          stepNumber: 4,
+          heading: 'Step 6: Wipe Head & Ears (×1)',
+          detail: 'With wet hands, wipe gently over your head from front to back and back to front ONCE, and wipe inside and behind both ears ONCE.',
+          stepNarration: 'Step six: wipe your head once with wet hands, and gently wipe inside and behind your ears once. Remember, head and ears are wiped just one time!',
+          visual: { type: 'word_chunks', chunks: ['Wipe Head ×1', 'Wipe Ears ×1'], label: 'Step 6: Just 1 gentle wipe!' },
+        },
+        {
+          stepNumber: 5,
+          heading: 'Step 7: Wash Feet to Ankles (×3) & Save Water!',
+          detail: 'Wash your RIGHT foot up to the ankle 3 times (including between toes), then your LEFT foot 3 times. Turn off the tap so no water is wasted, and say the Shahadah!',
+          stepNarration: 'Step seven: wash your right foot up to the ankle three times, then your left foot three times, washing between your toes. Turn off the tap to save water, and say Ash-hadu an la ilaha illallah! Your Wudu is complete!',
+          visual: { type: 'word_chunks', chunks: ['Right Foot ×3', 'Left Foot ×3', 'Save Water 💧'], label: 'Step 7: Wudu Complete!' },
+        },
+      ],
+      readyCheckLine: `MashaAllah, ${studentName}! You know all 7 steps of Wudu from Bismillah to feet—tap "I’m Ready to Try"!`,
+    };
+  }
+
+  // 4. The Five Pillars of Islam (All 5 Pillars Individually)
+  if (t.includes('five pillars') || t.includes('5 pillars')) {
+    return {
+      lessonTitle: simpler
+        ? 'Easy Guide: All 5 Pillars of Islam'
+        : 'All 5 Pillars of Islam (Complete Guide)',
+      teacherVoiceScript: `Assalamu Alaikum ${studentName}! Just like a strong house stands on sturdy pillars, Islam stands on 5 wonderful pillars: Shahadah, Salah, Zakah, Sawm, and Hajj. Let us meet all 5 pillars one by one!`,
+      everydayAnalogy: '🏛️ Picture a strong, sunny house held up by 5 sturdy pillars—each pillar keeps a Muslim’s faith, kindness, and worship standing tall!',
+      visualSteps: [
+        {
+          stepNumber: 1,
+          heading: 'Pillar 1: Shahadah (Declaration of Faith)',
+          detail: 'Believing in your heart and saying: "La ilaha illallah, Muhammadur Rasulullah" — There is no god worthy of worship except Allah, and Muhammad ﷺ is His Messenger.',
+          stepNarration: `Assalamu Alaikum ${studentName}! Pillar one is Shahadah, the foundation of Islam: believing in One Allah and that Prophet Muhammad is His final Messenger.`,
+          visual: { type: 'word_chunks', chunks: ['1. Shahadah', 'One Allah', 'Prophet Muhammad ﷺ'], label: 'Pillar 1: Faith in Allah' },
+        },
+        {
+          stepNumber: 2,
+          heading: 'Pillar 2: Salah (The 5 Daily Prayers)',
+          detail: 'Praying 5 times every day—Fajr, Dhuhr, Asr, Maghrib, and Isha—facing the Qiblah to thank Allah and keep our hearts peaceful.',
+          stepNarration: 'Pillar two is Salah: praying five short times every day—Fajr, Dhuhr, Asr, Maghrib, and Isha—to stay close to Allah.',
+          visual: { type: 'word_chunks', chunks: ['2. Salah', '5 Daily Prayers', 'Talk to Allah'], label: 'Pillar 2: Daily Connection' },
+        },
+        {
+          stepNumber: 3,
+          heading: 'Pillar 3: Zakah (Sharing Charity)',
+          detail: 'Sharing a portion of our blessings and wealth with people in need so neighbors and families around the world are cared for.',
+          stepNarration: 'Pillar three is Zakah: generously sharing charity with people in need so everyone in our community is helped and cared for.',
+          visual: { type: 'word_chunks', chunks: ['3. Zakah', 'Share Charity', 'Help Others 💛'], label: 'Pillar 3: Caring & Generosity' },
+        },
+        {
+          stepNumber: 4,
+          heading: 'Pillar 4: Sawm (Fasting in Ramadan)',
+          detail: 'Fasting from dawn to sunset during the blessed month of Ramadan (for grown-ups, while kids practice extra kindness, Quran, and helping!).',
+          stepNarration: 'Pillar four is Sawm: fasting during the blessed month of Ramadan to build patience, gratitude, and love for the Quran, followed by joyful Eid al-Fitr!',
+          visual: { type: 'word_chunks', chunks: ['4. Sawm', 'Month of Ramadan', 'Patience & Gratitude'], label: 'Pillar 4: Blessed Ramadan' },
+        },
+        {
+          stepNumber: 5,
+          heading: 'Pillar 5: Hajj (Pilgrimage to Makkah)',
+          detail: 'Traveling to the sacred Ka‘bah in Makkah at least once in a lifetime if a Muslim is healthy and able—uniting people from every country as one family!',
+          stepNarration: 'Pillar five is Hajj: visiting the sacred Kabah in Makkah once in a lifetime if able, where Muslims from all over the world stand together as one big family! Now you know all five pillars: Shahadah, Salah, Zakah, Sawm, and Hajj!',
+          visual: { type: 'word_chunks', chunks: ['5. Hajj', 'Ka‘bah in Makkah', 'Once in a Lifetime'], label: 'All 5: Shahadah · Salah · Zakah · Sawm · Hajj!' },
+        },
+      ],
+      readyCheckLine: `MashaAllah, ${studentName}! You know all 5 Pillars of Islam—tap "I’m Ready to Try" to take the quiz!`,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Generates a warm, teacher-like spoken mini-lesson with illustrated slides
  * BEFORE a student tackles a hard task. Never reveals the exact answer to their problem.
  */
 export async function generateTeacherMiniLesson({
@@ -537,6 +751,19 @@ export async function generateTeacherMiniLesson({
   parentId = null,
   studentId = null,
 }) {
+  // Always serve complete, verified built-in mini-lessons for core Islamic foundations
+  // (Salah, 5 Daily Prayers, Wudu, and 5 Pillars) so every single step/pillar is 100% complete.
+  if (mode === 'islamic_lesson') {
+    const curated = buildCuratedIslamicMiniLesson({ topicTitle, studentName, simpler });
+    if (curated) {
+      logAiUsage({ feature: 'teacher_explainer', model: 'curated', cacheHit: true, parentId, studentId });
+      return {
+        ...curated,
+        simpler,
+        source: 'curated',
+      };
+    }
+  }
   const safeGrade = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
   const effectiveGrade = simpler ? Math.max(0, safeGrade - 1) : safeGrade;
   const gradeLabel = effectiveGrade === 0 ? 'Kindergarten' : `Grade ${effectiveGrade}`;
@@ -621,7 +848,7 @@ Mode: ${mode}
 Topic: ${topicTitle || 'Learning Practice'}
 Context (strategy only—do NOT spoil!):
 """
-${String(contextText || '').slice(0, 600)}
+${String(contextText || '').slice(0, mode === 'islamic_lesson' ? 2400 : 600)}
 """
 ${modeInstructions[mode] || modeInstructions.math_concept}`;
 

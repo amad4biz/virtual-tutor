@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
 
+import { buildCuratedIslamicMiniLesson } from '../services/teacherExplainer.js';
 import { CURATED_STORIES } from '../database/seedContent.js';
 import {
   requireOwner,
@@ -1255,5 +1256,51 @@ test('Grades 4, 5, and 6 curated reading passages meet upper-elementary word cou
         assert.ok(q.choices.includes(q.correctChoice), `correctChoice missing in "${story.slug}"`);
       }
     }
+  }
+});
+
+test('Teach Me First curated Islamic mini-lessons cover every step of Salah, 5 Daily Prayers, Wudu, and 5 Pillars', () => {
+  const salah = buildCuratedIslamicMiniLesson({
+    topicTitle: 'How to Pray Salah: What to Do & What to Read',
+    studentName: 'Maya',
+  });
+  assert.ok(salah);
+  assert.equal(salah.visualSteps.length, 7);
+  const salahAllText = salah.visualSteps.map((s) => `${s.heading} ${s.detail}`).join(' ');
+  for (const term of ['Takbir', 'Qiyam', 'Ruku', 'I‘tidal', 'Sujud', 'Tashahhud', 'Salam']) {
+    assert.ok(salahAllText.includes(term), `Salah mini-lesson should cover ${term}`);
+  }
+
+  const daily = buildCuratedIslamicMiniLesson({
+    topicTitle: 'The 5 Daily Prayers & How Many Rak‘ahs',
+    studentName: 'Maya',
+  });
+  assert.ok(daily);
+  assert.equal(daily.visualSteps.length, 4);
+  const dailyText = daily.visualSteps.map((s) => `${s.heading} ${s.detail}`).join(' ');
+  for (const prayer of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
+    assert.ok(dailyText.includes(prayer), `5 Daily Prayers mini-lesson should cover ${prayer}`);
+  }
+
+  const wudu = buildCuratedIslamicMiniLesson({
+    topicTitle: 'How to Make Wudu (Step-by-Step)',
+    studentName: 'Maya',
+  });
+  assert.ok(wudu);
+  assert.equal(wudu.visualSteps.length, 5);
+  const wuduText = wudu.visualSteps.map((s) => `${s.heading} ${s.detail}`).join(' ');
+  for (const step of ['Bismillah', 'Hands', 'Mouth', 'Nose', 'Face', 'Elbows', 'Head', 'Ears', 'Feet']) {
+    assert.ok(wuduText.includes(step), `Wudu mini-lesson should cover ${step}`);
+  }
+
+  const pillars = buildCuratedIslamicMiniLesson({
+    topicTitle: 'The Five Pillars of Islam',
+    studentName: 'Maya',
+  });
+  assert.ok(pillars);
+  assert.equal(pillars.visualSteps.length, 5);
+  const pillarsText = pillars.visualSteps.map((s) => `${s.heading} ${s.detail}`).join(' ');
+  for (const pillar of ['Shahadah', 'Salah', 'Zakah', 'Sawm', 'Hajj']) {
+    assert.ok(pillarsText.includes(pillar), `Five Pillars mini-lesson should cover ${pillar}`);
   }
 });
