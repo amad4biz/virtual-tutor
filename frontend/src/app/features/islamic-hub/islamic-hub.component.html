@@ -652,8 +652,8 @@
                 <input
                   type="search"
                   class="input-control"
-                  style="min-width:210px;max-width:260px;"
-                  placeholder="🔍 Search Surah name or # (78–114)..."
+                  style="min-width:200px;max-width:250px;"
+                  placeholder="🔍 Search Surah or #..."
                   [ngModel]="surahSearchQuery()"
                   (ngModelChange)="surahSearchQuery.set($event)"
                 />
@@ -716,7 +716,7 @@
               </p>
             } @else {
               <div class="surah-grid">
-                @for (s of filteredSurahs(); track s.surahNumber) {
+                @for (s of displayedSurahs(); track s.surahNumber) {
                   <button
                     type="button"
                     class="surah-card"
@@ -744,6 +744,18 @@
                   </button>
                 }
               </div>
+
+              @if (filteredSurahs().length > 8 && !surahSearchQuery().trim() && surahFilterMode() === 'all') {
+                <div style="display:flex;justify-content:center;margin-top:14px;">
+                  <button
+                    type="button"
+                    class="btn btn-outline"
+                    (click)="showAllSurahs.set(!showAllSurahs())"
+                  >
+                    {{ showAllSurahs() ? '▲ Show Fewer Surahs' : '📚 Show All ' + filteredSurahs().length + ' Surahs ▼' }}
+                  </button>
+                </div>
+              }
             }
           </article>
         }

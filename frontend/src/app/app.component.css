@@ -459,10 +459,18 @@
 
   .header-inner {
     flex-wrap: nowrap;
+    gap: 6px;
+    padding: 8px 12px;
   }
 
   .desktop-nav {
     display: flex;
+  }
+
+  .nav-pill {
+    padding: 6px 5px;
+    font-size: 0.79rem;
+    gap: 2px;
   }
 
   .mobile-bottom-nav {

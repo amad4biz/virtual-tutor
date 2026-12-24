@@ -78,6 +78,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly surahSearchQuery = signal<string>('');
   readonly surahSortMode = signal<'ladder' | 'mushaf'>('ladder');
   readonly surahFilterMode = signal<'all' | 'in_progress' | 'completed'>('all');
+  readonly showAllSurahs = signal<boolean>(false);
 
   readonly repeatTarget = signal<number>(3); // 1, 3, 5, 7, or 0 for infinite
   readonly currentRepeat = signal<number>(0);
@@ -233,6 +234,19 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       list = [...list].sort((a, b) => a.order - b.order);
     }
     return list;
+  });
+  readonly displayedSurahs = computed(() => {
+    const list = this.filteredSurahs();
+    if (this.showAllSurahs() || this.surahSearchQuery().trim() || this.surahFilterMode() !== 'all') {
+      return list;
+    }
+    const top = list.slice(0, 8);
+    const activeNum = this.hifzMission()?.activeSurah?.surahNumber;
+    if (activeNum && !top.some((s) => s.surahNumber === activeNum)) {
+      const activeItem = list.find((s) => s.surahNumber === activeNum);
+      if (activeItem) return [activeItem, ...top.slice(0, 7)];
+    }
+    return top;
   });
   readonly parentAssignment = computed(() => this.overview()?.assignment || null);
   readonly isAssignmentLocked = computed<boolean>(() =>
