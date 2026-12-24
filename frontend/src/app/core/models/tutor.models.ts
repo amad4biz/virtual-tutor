@@ -1183,6 +1183,10 @@ export interface HifzEvaluationResult {
   wordBreakdown: HifzEvaluationWord[];
   tajweedTip: string;
   encouragementMessage: string;
+  autoMemorized?: boolean;
+  starsAwarded?: number;
+  surahCompletedNow?: boolean;
+  nextReviewInDays?: number | null;
 }
 
 export function formatGradeLabel(gradeLevel: number): string {

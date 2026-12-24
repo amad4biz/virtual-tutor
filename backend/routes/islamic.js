@@ -701,6 +701,76 @@ router.post('/alphabet/practice', async (req, res, next) => {
 });
 
 /**
+ * Shared helper to record an Ayat as memorized (or reviewed), schedule next Muraja'ah,
+ * and award stars (+15 first time, +8 review, +40 when completing the whole Surah).
+ */
+async function recordHifzAyatProgress({ studentId, surah, ayahNumber, repetitions = 3, isReview = false }) {
+  const [[existing]] = await pool.query(
+    `SELECT memorized, review_count FROM quran_hifz_progress
+     WHERE student_id = ? AND surah_number = ? AND ayah_number = ? LIMIT 1`,
+    [studentId, surah.surahNumber, ayahNumber]
+  );
+
+  const wasMemorized = Boolean(existing?.memorized);
+  const nextReviewCount = wasMemorized || isReview ? Number(existing?.review_count || 0) + 1 : 0;
+  const intervalDays = computeNextReviewIntervalDays(nextReviewCount);
+  const nextReviewAt = new Date(Date.now() + intervalDays * 24 * 3600 * 1000);
+
+  await pool.query(
+    `INSERT INTO quran_hifz_progress (
+       student_id, surah_number, ayah_number, memorized, repetitions, review_count,
+       memorized_at, last_reviewed_at, next_review_at
+     ) VALUES (?, ?, ?, TRUE, ?, ?, NOW(), NOW(), ?)
+     ON DUPLICATE KEY UPDATE
+       memorized = TRUE,
+       repetitions = repetitions + VALUES(repetitions),
+       review_count = VALUES(review_count),
+       memorized_at = COALESCE(memorized_at, NOW()),
+       last_reviewed_at = NOW(),
+       next_review_at = VALUES(next_review_at)`,
+    [studentId, surah.surahNumber, ayahNumber, repetitions, nextReviewCount, nextReviewAt]
+  );
+
+  // Check if this completed the entire Surah for the first time
+  const [surahRows] = await pool.query(
+    `SELECT COUNT(*) AS cnt FROM quran_hifz_progress
+     WHERE student_id = ? AND surah_number = ? AND memorized = TRUE`,
+    [studentId, surah.surahNumber]
+  );
+  const surahCompletedNow = !wasMemorized && Number(surahRows[0]?.cnt || 0) >= surah.ayat.length;
+
+  const starsAwarded = surahCompletedNow ? 40 : !wasMemorized ? 15 : 8;
+  const reward = await awardStarsAndCheckBadges(studentId, starsAwarded);
+
+  const [settings, [allHifzRows]] = await Promise.all([
+    getStudentIslamicSettings(studentId),
+    pool.query(
+      `SELECT surah_number, ayah_number, memorized, repetitions, review_count,
+              memorized_at, last_reviewed_at, next_review_at
+       FROM quran_hifz_progress
+       WHERE student_id = ?`,
+      [studentId]
+    ),
+  ]);
+
+  const mission = buildDailyHifzMission({
+    activeSurahNumber: settings.activeSurahNumber,
+    dailyAyatGoal: settings.dailyAyatGoal,
+    reciterId: settings.reciterId,
+    progressRows: allHifzRows,
+  });
+
+  return {
+    wasMemorized,
+    surahCompletedNow,
+    nextReviewInDays: intervalDays,
+    starsAwarded,
+    reward,
+    mission,
+  };
+}
+
+/**
  * POST /api/islamic/hifz/ayat-complete
  * Parent/Teacher PIN protected: records an ayat memorized (or spaced review completed),
  * schedules next Muraja'ah date, and awards stars (plus a Surah-completion bonus!).
@@ -719,69 +789,22 @@ router.post('/hifz/ayat-complete', requireParentPin, async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid Surah or Ayat number.' });
     }
 
-    const [[existing]] = await pool.query(
-      `SELECT memorized, review_count FROM quran_hifz_progress
-       WHERE student_id = ? AND surah_number = ? AND ayah_number = ? LIMIT 1`,
-      [student.id, surahNumber, ayahNumber]
-    );
-
-    const wasMemorized = Boolean(existing?.memorized);
-    const nextReviewCount = wasMemorized || isReview ? Number(existing?.review_count || 0) + 1 : 0;
-    const intervalDays = computeNextReviewIntervalDays(nextReviewCount);
-    const nextReviewAt = new Date(Date.now() + intervalDays * 24 * 3600 * 1000);
-
-    await pool.query(
-      `INSERT INTO quran_hifz_progress (
-         student_id, surah_number, ayah_number, memorized, repetitions, review_count,
-         memorized_at, last_reviewed_at, next_review_at
-       ) VALUES (?, ?, ?, TRUE, ?, ?, NOW(), NOW(), ?)
-       ON DUPLICATE KEY UPDATE
-         memorized = TRUE,
-         repetitions = repetitions + VALUES(repetitions),
-         review_count = VALUES(review_count),
-         memorized_at = COALESCE(memorized_at, NOW()),
-         last_reviewed_at = NOW(),
-         next_review_at = VALUES(next_review_at)`,
-      [student.id, surahNumber, ayahNumber, repetitions, nextReviewCount, nextReviewAt]
-    );
-
-    // Check if this completed the entire Surah for the first time
-    const [surahRows] = await pool.query(
-      `SELECT COUNT(*) AS cnt FROM quran_hifz_progress
-       WHERE student_id = ? AND surah_number = ? AND memorized = TRUE`,
-      [student.id, surahNumber]
-    );
-    const surahCompletedNow = !wasMemorized && Number(surahRows[0]?.cnt || 0) >= surah.ayat.length;
-
-    const starsAwarded = surahCompletedNow ? 40 : !wasMemorized ? 15 : 8;
-    const reward = await awardStarsAndCheckBadges(student.id, starsAwarded);
-
-    const [settings, [allHifzRows]] = await Promise.all([
-      getStudentIslamicSettings(student.id),
-      pool.query(
-        `SELECT surah_number, ayah_number, memorized, repetitions, review_count,
-                memorized_at, last_reviewed_at, next_review_at
-         FROM quran_hifz_progress
-         WHERE student_id = ?`,
-        [student.id]
-      ),
-    ]);
-
-    const mission = buildDailyHifzMission({
-      activeSurahNumber: settings.activeSurahNumber,
-      dailyAyatGoal: settings.dailyAyatGoal,
-      reciterId: settings.reciterId,
-      progressRows: allHifzRows,
+    const result = await recordHifzAyatProgress({
+      studentId: student.id,
+      surah,
+      ayahNumber,
+      repetitions,
+      isReview,
     });
 
     return res.json({
       surahNumber,
       ayahNumber,
-      surahCompletedNow,
-      nextReviewInDays: intervalDays,
-      starsAwarded,
-      reward,
-      mission,
+      surahCompletedNow: result.surahCompletedNow,
+      nextReviewInDays: result.nextReviewInDays,
+      starsAwarded: result.starsAwarded,
+      reward: result.reward,
+      mission: result.mission,
     });
   } catch (err) {
     return next(err);
@@ -859,10 +882,28 @@ router.post(
       studentId: student.id,
     });
 
+    // Award points & mark Ayat memorized automatically when AI recitation match is 90% or higher
+    let progressResult = null;
+    if (Number(evaluation.accuracyPct || 0) >= 90) {
+      progressResult = await recordHifzAyatProgress({
+        studentId: student.id,
+        surah,
+        ayahNumber,
+        repetitions: 1,
+        isReview: false,
+      });
+    }
+
     return res.json({
       surahNumber,
       ayahNumber,
       ...evaluation,
+      autoMemorized: Boolean(progressResult),
+      starsAwarded: progressResult?.starsAwarded || 0,
+      surahCompletedNow: Boolean(progressResult?.surahCompletedNow),
+      nextReviewInDays: progressResult?.nextReviewInDays || null,
+      reward: progressResult?.reward || null,
+      mission: progressResult?.mission || null,
     });
   } catch (err) {
     return next(err);

@@ -521,23 +521,6 @@
                   <small class="error-inline">{{ micError() }}</small>
                 }
               </div>
-
-              @if (isParentPinUnlocked()) {
-                <button
-                  type="button"
-                  class="btn btn-success btn-lg"
-                  [disabled]="isSavingHifz()"
-                  (click)="markCurrentAyahMemorized()"
-                >
-                  @if (isSavingHifz()) {
-                    Saving...
-                  } @else if (ayah.memorized) {
-                    ✅ Mark Practiced (+8 ⭐)
-                  } @else {
-                    ✅ Mark Ayat {{ ayah.number }} Memorized (+15 ⭐)
-                  }
-                </button>
-              }
             </div>
 
             <!-- AI Recitation Word-by-Word Feedback Card -->
@@ -545,9 +528,16 @@
               <div class="ai-eval-card" [class.ai-eval-passed]="evalRes.passed">
                 <div class="ai-eval-head">
                   <strong>🤖 AI Recitation Feedback</strong>
-                  <span class="badge" [class.badge-green]="evalRes.passed" [class.badge-gold]="!evalRes.passed">
-                    {{ evalRes.accuracyPct }}% Match {{ evalRes.passed ? '🌟' : '💪' }}
-                  </span>
+                  <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+                    <span class="badge" [class.badge-green]="evalRes.passed" [class.badge-gold]="!evalRes.passed">
+                      {{ evalRes.accuracyPct }}% Match {{ evalRes.passed ? '🌟' : '💪' }}
+                    </span>
+                    @if (evalRes.autoMemorized && evalRes.starsAwarded) {
+                      <span class="badge badge-green">
+                        ⭐ Ayat Saved! +{{ evalRes.starsAwarded }} ⭐
+                      </span>
+                    }
+                  </div>
                 </div>
                 <div class="ai-word-chips" dir="rtl">
                   @for (w of evalRes.wordBreakdown; track $index) {
@@ -573,6 +563,11 @@
                 </p>
                 <p class="ai-praise">{{ evalRes.encouragementMessage }}</p>
                 <p class="muted ai-tip">💡 <strong>Tip:</strong> {{ evalRes.tajweedTip }}</p>
+                @if (!evalRes.autoMemorized && evalRes.accuracyPct < 90) {
+                  <p class="muted" style="margin:0;font-size:.84rem;">
+                    🎯 Reach <strong>90% or higher</strong> match to earn your Hifz stars automatically!
+                  </p>
+                }
               </div>
             }
           </article>
@@ -597,16 +592,6 @@
                     </button>
                   </div>
                   <p class="arabic-mini" dir="rtl">{{ rev.arabic }}</p>
-                  @if (isParentPinUnlocked()) {
-                    <button
-                      type="button"
-                      class="btn btn-success btn-sm"
-                      [disabled]="isSavingHifz()"
-                      (click)="completeReviewAyah(rev)"
-                    >
-                      ✅ Mark Reviewed (+8 ⭐)
-                    </button>
-                  }
                 </div>
               }
             </div>

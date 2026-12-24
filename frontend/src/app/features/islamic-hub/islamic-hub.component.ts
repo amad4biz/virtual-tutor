@@ -1191,7 +1191,21 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
         next: (result) => {
           this.isCheckingRecitation.set(false);
           this.hifzEvaluation.set(result);
-          if (result.passed) {
+          if (result.autoMemorized && result.starsAwarded) {
+            this.dashboardService.loadStudents().subscribe();
+            this.loadOverview(studentId);
+            if (result.surahCompletedNow) {
+              this.celebrationService.celebrateBigWin({
+                title: `MashaAllah, ${this.activeStudent().name}!`,
+                subtitle: `${result.accuracyPct}% match — you completed ${ayah.surahName}! (+${result.starsAwarded} ⭐)`,
+                spokenPhrase: `MashaAllah ${this.activeStudent().name}! You completed the entire Surah!`,
+              });
+            } else {
+              this.celebrationService.celebrateQuickWin(
+                `MashaAllah, ${this.activeStudent().name}! ${result.accuracyPct}% match — Ayat ${ayah.number} saved (+${result.starsAwarded} ⭐)!`
+              );
+            }
+          } else if (result.passed) {
             this.celebrationService.celebrateQuickWin(
               `MashaAllah, ${this.activeStudent().name}! ${result.accuracyPct}% recitation match!`
             );
