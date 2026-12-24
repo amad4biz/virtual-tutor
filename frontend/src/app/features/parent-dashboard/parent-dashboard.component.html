@@ -694,7 +694,7 @@
                   [ngModel]="assignedSurahNumber()"
                   (ngModelChange)="assignedSurahNumber.set($event)"
                 >
-                  <option value="">— No specific Surah (Show all 10 Surahs) —</option>
+                  <option value="">— No specific Surah (Show all {{ islamData.hifz.surahs.length }} Surahs) —</option>
                   @for (s of islamData.hifz.surahs; track s.surahNumber) {
                     <option [value]="s.surahNumber">
                       {{ s.emoji }} {{ s.name }} ({{ s.memorizedCount }}/{{ s.totalAyat }} ayat{{ s.completed ? ' ✅' : '' }})
@@ -813,6 +813,38 @@
               </div>
             </div>
           </form>
+
+          @if (islamData.hifz.mission.activeSurah; as activeSurah) {
+            <div class="hifz-checkoff-box">
+              <div class="hifz-checkoff-head">
+                <strong>
+                  ⭐ Hifz Ayat Check-Off — {{ activeSurah.name }} ({{ activeSurah.memorizedCount }}/{{ activeSurah.totalAyat }})
+                </strong>
+                <span class="muted">Tap an Ayat once {{ activeStudent().name }} recites it from memory</span>
+              </div>
+              <div class="hifz-checkoff-pills">
+                @for (ayah of activeSurah.ayat; track ayah.number) {
+                  @let key = activeSurah.surahNumber + ':' + ayah.number;
+                  <button
+                    type="button"
+                    class="hifz-ayah-check-pill"
+                    [class.memorized]="ayah.memorized"
+                    [disabled]="markingAyatKey() !== null"
+                    (click)="markStudentAyatMemorized(activeSurah.surahNumber, ayah.number, !!ayah.memorized)"
+                    [title]="ayah.memorized ? 'Mark Ayat ' + ayah.number + ' reviewed (+8 stars)' : 'Mark Ayat ' + ayah.number + ' memorized (+15 stars)'"
+                  >
+                    @if (markingAyatKey() === key) {
+                      Saving...
+                    } @else if (ayah.memorized) {
+                      ⭐ Ayat {{ ayah.number }}
+                    } @else {
+                      ☐ Ayat {{ ayah.number }}
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
         </article>
       }
 

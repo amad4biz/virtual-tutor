@@ -25,6 +25,7 @@ import {
   WordDefinitionResult,
   WordReadStatus,
 } from '../../core/models/tutor.models';
+import { AuthService } from '../../core/services/auth.service';
 import { CelebrationService } from '../../core/services/celebration.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { IslamicService } from '../../core/services/islamic.service';
@@ -52,7 +53,9 @@ interface AlphabetQuizRound {
   styleUrl: './islamic-hub.component.css',
 })
 export class IslamicHubComponent implements OnInit, OnDestroy {
+  private readonly authService = inject(AuthService);
   private readonly islamicService = inject(IslamicService);
+  readonly isParentPinUnlocked = this.authService.parentPinUnlocked;
   private readonly platformConfig = inject(PlatformConfigService);
   private readonly readingService = inject(ReadingService);
   private readonly dashboardService = inject(DashboardService);
@@ -839,6 +842,24 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.stopArabicAudio();
   }
 
+  /**
+   * Restarts playback cleanly from the beginning of the current full Ayat
+   * (used by the Repeat button in the word-by-word bar).
+   */
+  replayCurrentAyahFromStart(): void {
+    const ayah = this.currentAyah();
+    if (!ayah?.audioUrl) return;
+    this.stopAudioPlayback(true);
+    this.stopArabicAudio();
+    this.tappedWordIndex.set(-1);
+    this.tappedWordText.set('');
+    this.currentRepeat.set(1);
+    this.playSingleAudio(ayah.audioUrl, () => {
+      this.isPlayingAudio.set(false);
+      this.currentRepeat.set(0);
+    });
+  }
+
   tapAyahWord(index: number, word: string): void {
     const clean = String(word || '').trim();
     if (!clean || !this.isArabicWordToken(clean)) return;
@@ -995,6 +1016,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       this.audioEl.onerror = null;
     }
     const audio = new Audio(url);
+    audio.currentTime = 0;
     audio.playbackRate = this.playbackSpeed();
     this.audioEl = audio;
     this.isPlayingAudio.set(true);

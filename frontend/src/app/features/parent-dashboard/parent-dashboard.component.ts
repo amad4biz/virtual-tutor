@@ -160,6 +160,7 @@ export class ParentDashboardComponent implements OnInit {
   // Edit active child read-aloud check mode state (Parent-only)
   readonly isSavingReadingMode = signal<boolean>(false);
   readonly readingModeNotice = signal<string | null>(null);
+  readonly markingAyatKey = signal<string | null>(null);
 
   // Simple Parent/Teacher Progress Email Opt-In + up to 2 Extra Recipient Emails
   readonly emailOptIn = signal<boolean>(false);
@@ -390,6 +391,43 @@ export class ParentDashboardComponent implements OnInit {
     this.assignedNote.set('');
     this.lockIslamicAssignment.set(false);
     this.saveIslamicAssignment();
+  }
+
+  markStudentAyatMemorized(surahNumber: number, ayahNumber: number, isReview: boolean): void {
+    const student = this.activeStudent();
+    if (!student?.id || this.markingAyatKey() !== null) return;
+
+    const key = `${surahNumber}:${ayahNumber}`;
+    this.markingAyatKey.set(key);
+    this.islamicAssignNotice.set(null);
+    this.errorMessage.set(null);
+
+    this.islamicService
+      .completeHifzAyat({
+        studentId: student.id,
+        surahNumber,
+        ayahNumber,
+        repetitions: 3,
+        isReview,
+      })
+      .subscribe({
+        next: (res) => {
+          this.markingAyatKey.set(null);
+          this.dashboardService.loadStudents().subscribe();
+          this.loadIslamicOverview(student.id);
+          this.islamicAssignNotice.set(
+            res.surahCompletedNow
+              ? `🏆 MashaAllah! Marked Ayat ${ayahNumber} memorized — ${student.name} completed the Surah (+${res.starsAwarded} ⭐)!`
+              : `✅ Marked Ayat ${ayahNumber} ${isReview ? 'reviewed' : 'memorized'} for ${student.name} (+${res.starsAwarded} ⭐).`
+          );
+        },
+        error: (err) => {
+          this.markingAyatKey.set(null);
+          this.errorMessage.set(
+            err?.error?.error || 'Could not update Hifz memorization status right now.'
+          );
+        },
+      });
   }
   pressDigit(digit: string): void {
     if (this.isVerifyingPin() || this.pinDigits().length >= 4) return;

@@ -335,13 +335,13 @@
                     <span class="muted">
                       ✨ {{ practicedWordCount() }} / {{ totalArabicWordCount() }} words
                     </span>
-                    @if (tappedWordText() && !isSpeakingArabic()) {
+                    @if (!isPlayingAudio() && !isSpeakingArabic()) {
                       <button
                         type="button"
                         class="btn btn-outline btn-xs"
-                        (click)="tapAyahWord(tappedWordIndex(), tappedWordText())"
+                        (click)="replayCurrentAyahFromStart()"
                       >
-                        🔁 Repeat
+                        🔁 Repeat Ayat
                       </button>
                     }
                     <button
@@ -522,20 +522,22 @@
                 }
               </div>
 
-              <button
-                type="button"
-                class="btn btn-success btn-lg"
-                [disabled]="isSavingHifz()"
-                (click)="markCurrentAyahMemorized()"
-              >
-                @if (isSavingHifz()) {
-                  Saving...
-                } @else if (ayah.memorized) {
-                  ✅ Mark Practiced (+8 ⭐)
-                } @else {
-                  ⭐ I Memorized Ayat {{ ayah.number }}! (+15 ⭐)
-                }
-              </button>
+              @if (isParentPinUnlocked()) {
+                <button
+                  type="button"
+                  class="btn btn-success btn-lg"
+                  [disabled]="isSavingHifz()"
+                  (click)="markCurrentAyahMemorized()"
+                >
+                  @if (isSavingHifz()) {
+                    Saving...
+                  } @else if (ayah.memorized) {
+                    ✅ Mark Practiced (+8 ⭐)
+                  } @else {
+                    ✅ Mark Ayat {{ ayah.number }} Memorized (+15 ⭐)
+                  }
+                </button>
+              }
             </div>
 
             <!-- AI Recitation Word-by-Word Feedback Card -->
@@ -595,14 +597,16 @@
                     </button>
                   </div>
                   <p class="arabic-mini" dir="rtl">{{ rev.arabic }}</p>
-                  <button
-                    type="button"
-                    class="btn btn-success btn-sm"
-                    [disabled]="isSavingHifz()"
-                    (click)="completeReviewAyah(rev)"
-                  >
-                    ✅ I Remembered It! (+8 ⭐)
-                  </button>
+                  @if (isParentPinUnlocked()) {
+                    <button
+                      type="button"
+                      class="btn btn-success btn-sm"
+                      [disabled]="isSavingHifz()"
+                      (click)="completeReviewAyah(rev)"
+                    >
+                      ✅ Mark Reviewed (+8 ⭐)
+                    </button>
+                  }
                 </div>
               }
             </div>

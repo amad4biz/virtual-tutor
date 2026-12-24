@@ -702,10 +702,10 @@ router.post('/alphabet/practice', async (req, res, next) => {
 
 /**
  * POST /api/islamic/hifz/ayat-complete
- * Records an ayat memorized (or spaced review completed), schedules next Muraja'ah date,
- * and awards stars (plus a Surah-completion bonus!).
+ * Parent/Teacher PIN protected: records an ayat memorized (or spaced review completed),
+ * schedules next Muraja'ah date, and awards stars (plus a Surah-completion bonus!).
  */
-router.post('/hifz/ayat-complete', async (req, res, next) => {
+router.post('/hifz/ayat-complete', requireParentPin, async (req, res, next) => {
   try {
     await ensureIslamicTables();
     const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);

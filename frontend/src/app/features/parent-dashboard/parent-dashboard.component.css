@@ -1004,3 +1004,56 @@
   gap: 0.55rem;
   flex-wrap: wrap;
 }
+
+.hifz-checkoff-box {
+  margin-top: 0.25rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed #99f6e4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.hifz-checkoff-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+
+.hifz-checkoff-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.hifz-ayah-check-pill {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.hifz-ayah-check-pill:hover:not(:disabled) {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  transform: translateY(-1px);
+}
+
+.hifz-ayah-check-pill.memorized {
+  border-color: #16a34a;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.hifz-ayah-check-pill:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
