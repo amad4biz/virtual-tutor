@@ -1,17 +1,34 @@
 <section class="picker-page">
   <div class="card picker-hero">
     <span class="badge badge-blue">
-      {{ isStaff() ? '🛡️' : '👨‍👩‍👧' }} {{ parent()?.name || 'Family' }}’s Account
+      {{ isStaff() ? '🛡️' : isTeacher() ? '👩‍🏫' : '👨‍👩‍👧' }}
+      {{ parent()?.classroomName || (parent()?.name || 'Family') + '’s Account' }}
     </span>
 
     @if (students().length > 0) {
-      <h1>Who’s Learning Today?</h1>
+      <h1>{{ isTeacher() ? 'Classroom Roster — Who’s Learning?' : 'Who’s Learning Today?' }}</h1>
       <p class="hero-sub">
-        Tap a child’s avatar to save all math stars, streaks, and reading progress to their own profile!
+        {{
+          isTeacher()
+            ? 'Tap a student’s avatar to save all math stars, streaks, and reading progress to their profile!'
+            : 'Tap a child’s avatar to save all math stars, streaks, and reading progress to their own profile!'
+        }}
       </p>
 
+      @if (students().length > 6) {
+        <div style="max-width:420px;margin:0 auto 18px;width:100%;">
+          <input
+            type="search"
+            class="input-control"
+            placeholder="🔍 Search student by name, grade, or group..."
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+          />
+        </div>
+      }
+
       <div class="profiles-grid">
-        @for (child of students(); track child.id) {
+        @for (child of filteredStudents(); track child.id) {
           <button
             type="button"
             class="profile-card"
@@ -22,7 +39,12 @@
               {{ child.avatarEmoji }}
             </span>
             <strong class="child-name">{{ child.name }}</strong>
-            <span class="badge badge-blue">{{ gradeLabel(child.gradeLevel) }}</span>
+            <span class="badge badge-blue">
+              {{ gradeLabel(child.gradeLevel) }}
+              @if (child.classroomGroup) {
+                · {{ child.classroomGroup }}
+              }
+            </span>
             <div class="mini-stats">
               <span>⭐ {{ child.starsTotal }}</span>
               <span>🔥 {{ child.currentStreakDays }}d</span>
@@ -39,9 +61,14 @@
     } @else if (loadingStudents()) {
       <h1>Loading Learner Profiles...</h1>
     } @else {
-      <h1>Add Your First Child Profile</h1>
+      <h1>{{ isTeacher() ? 'Add Your First Student Profile' : 'Add Your First Child Profile' }}</h1>
       <p class="hero-sub">
-        You’re signed in as the parent (<strong>{{ parent()?.name }}</strong>). Add a learner profile for your child so their stars, grade level, and reading progress stay separate from your parent account!
+        @if (isTeacher()) {
+          You’re signed in as a teacher (<strong>{{ parent()?.name }}</strong>). Add your first student below, or open the
+          <a routerLink="/parents">Teacher Dashboard</a> to bulk-add your whole class at once!
+        } @else {
+          You’re signed in as the parent (<strong>{{ parent()?.name }}</strong>). Add a learner profile for your child so their stars, grade level, and reading progress stay separate from your parent account!
+        }
       </p>
 
       @if (errorMessage()) {
@@ -54,7 +81,7 @@
       <form class="first-child-form" (ngSubmit)="createFirstChild()">
         <div class="form-row">
           <div class="field">
-            <label for="onboardingChildName">Child’s First Name</label>
+            <label for="onboardingChildName">{{ isTeacher() ? 'Student’s First Name' : 'Child’s First Name' }}</label>
             <input
               id="onboardingChildName"
               name="childName"
@@ -113,13 +140,21 @@
         </div>
 
         <button type="submit" class="btn btn-primary btn-lg" [disabled]="isCreating()">
-          {{ isCreating() ? 'Creating Profile...' : '🚀 Create Child Profile & Start Learning' }}
+          {{
+            isCreating()
+              ? 'Creating Profile...'
+              : isTeacher()
+                ? '🚀 Create Student Profile & Start Learning'
+                : '🚀 Create Child Profile & Start Learning'
+          }}
         </button>
       </form>
     }
 
     <div class="picker-footer">
-      <a class="btn btn-outline" routerLink="/parents">👨‍👩‍👧 Parent Dashboard</a>
+      <a class="btn btn-outline" routerLink="/parents">
+        {{ isTeacher() ? '👩‍🏫 Teacher Dashboard & Roster' : '👨‍👩‍👧 Parent Dashboard' }}
+      </a>
       @if (isStaff()) {
         <a class="btn btn-outline" routerLink="/admin">🛡️ Owner &amp; Admin Console</a>
       }

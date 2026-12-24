@@ -1,12 +1,14 @@
 <section class="parent-page">
   @if (!isUnlocked()) {
-    <!-- 4-Digit Parent PIN Gate -->
+    <!-- 4-Digit Parent / Teacher PIN Gate -->
     <div class="card pin-gate-card">
-      <span class="badge badge-blue">🔐 Parent Area Protected</span>
-      <h1>Enter Your 4-Digit Parent PIN</h1>
+      <span class="badge badge-blue">
+        {{ isTeacher() ? '🔐 Teacher Area Protected' : '🔐 Parent Area Protected' }}
+      </span>
+      <h1>{{ isTeacher() ? 'Enter Your 4-Digit Teacher PIN' : 'Enter Your 4-Digit Parent PIN' }}</h1>
       <p class="muted">
-        Signed in as <strong>{{ parent()?.name || 'Parent' }}</strong> ({{ parent()?.email }}).
-        This keeps child profiles and progress controls safe from accidental taps.
+        Signed in as <strong>{{ parent()?.name || (isTeacher() ? 'Teacher' : 'Parent') }}</strong> ({{ parent()?.email }}).
+        This keeps {{ isTeacher() ? 'student roster' : 'child profiles' }} and progress controls safe from accidental taps.
       </p>
 
       <div class="pin-dots" aria-label="PIN entry progress">
@@ -109,9 +111,15 @@
     <!-- Account & Security Bar -->
     <div class="card account-bar">
       <div class="account-info">
-        <span class="badge badge-green">🔓 Parent Dashboard Unlocked</span>
+        <span class="badge badge-green">
+          {{ isTeacher() ? '🔓 Teacher Dashboard Unlocked' : '🔓 Parent Dashboard Unlocked' }}
+        </span>
         <p class="muted">
-          <strong>{{ parent()?.name }}</strong> • {{ parent()?.email }}
+          <strong>{{ parent()?.name }}</strong>
+          @if (parent()?.classroomName) {
+            <span> · {{ parent()?.classroomName }}</span>
+          }
+          • {{ parent()?.email }}
         </p>
       </div>
       <div class="account-actions">
@@ -210,10 +218,16 @@
     <div class="card switcher-card">
       <div class="switcher-top">
         <div>
-          <span class="badge badge-blue">👨‍👩‍👧 Family Progress Dashboard</span>
-          <h1>Learning Overview</h1>
+          <span class="badge badge-blue">
+            {{ isTeacher() ? '👩‍🏫 Classroom Roster & Progress' : '👨‍👩‍👧 Family Progress Dashboard' }}
+          </span>
+          <h1>{{ isTeacher() ? 'Classroom Overview' : 'Learning Overview' }}</h1>
           <p class="muted">
-            Switch between your children to track each learner’s math mastery, reading pace, and phonics goals.
+            @if (isTeacher()) {
+              Manage your classroom roster ({{ students().length }} / {{ billingStatus()?.maxChildren || 35 }} students) and track each student’s math mastery, reading pace, and phonics goals.
+            } @else {
+              Switch between your children to track each learner’s math mastery, reading pace, and phonics goals.
+            }
           </p>
         </div>
 
@@ -224,7 +238,16 @@
               class="btn btn-outline"
               (click)="openEditChildForm()"
             >
-              {{ showEditChildForm() ? '✖️ Cancel Edit' : '✏️ Edit Child' }}
+              {{ showEditChildForm() ? '✖️ Cancel Edit' : (isTeacher() ? '✏️ Edit Student' : '✏️ Edit Child') }}
+            </button>
+          }
+          @if (isTeacher()) {
+            <button
+              type="button"
+              class="btn btn-outline"
+              (click)="toggleBulkAddForm()"
+            >
+              {{ showBulkAddForm() ? '✖️ Close Bulk Add' : '📋 Bulk Add Students' }}
             </button>
           }
           <button
@@ -232,7 +255,7 @@
             class="btn btn-primary"
             (click)="toggleAddChildForm()"
           >
-            {{ showAddChildForm() ? '✖️ Close Form' : '➕ Add Child' }}
+            {{ showAddChildForm() ? '✖️ Close Form' : (isTeacher() ? '➕ Add Student' : '➕ Add Child') }}
           </button>
         </div>
       </div>
@@ -246,20 +269,86 @@
 
       @if (students().length === 0) {
         <div class="alert alert-info" role="status">
-          <span aria-hidden="true">👧</span>
+          <span aria-hidden="true">{{ isTeacher() ? '🎒' : '👧' }}</span>
           <span>
-            No child profiles added yet. Click <strong>➕ Add Child</strong> above to create a learner profile for your child!
+            @if (isTeacher()) {
+              No students added yet. Click <strong>➕ Add Student</strong> or <strong>📋 Bulk Add Students</strong> above to set up your classroom roster!
+            } @else {
+              No child profiles added yet. Click <strong>➕ Add Child</strong> above to create a learner profile for your child!
+            }
           </span>
         </div>
       }
 
-      @if (showAddChildForm()) {
-        <form id="addChildFormBox" class="add-child-form" (ngSubmit)="addChild()">
-          <h3>➕ Add a New Learner Profile</h3>
+      @if (showBulkAddForm() && isTeacher()) {
+        <form class="add-child-form" (ngSubmit)="addStudentsBulk()">
+          <h3>📋 Bulk Add Students to Your Roster</h3>
+          <p class="muted" style="margin-top:0;">
+            Paste student names (one per line or separated by commas). Each student automatically gets a fun avatar and badge color.
+          </p>
 
           <div class="form-grid">
             <div>
-              <label class="field-label" for="childName">Child’s Name</label>
+              <label class="field-label" for="bulkGrade">Default Grade Level</label>
+              <select
+                id="bulkGrade"
+                name="bulkDefaultGrade"
+                class="input-control"
+                [ngModel]="bulkDefaultGrade()"
+                (ngModelChange)="bulkDefaultGrade.set(+$event)"
+              >
+                @for (g of grades; track g.value) {
+                  <option [value]="g.value">{{ g.label }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="bulkGroup">Homeroom / Group (Optional)</label>
+              <input
+                id="bulkGroup"
+                name="bulkClassroomGroup"
+                type="text"
+                maxlength="80"
+                class="input-control"
+                placeholder="e.g., Reading Group A"
+                [ngModel]="bulkClassroomGroup()"
+                (ngModelChange)="bulkClassroomGroup.set($event)"
+              />
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <label class="field-label" for="bulkNames">Student Names (one per line)</label>
+            <textarea
+              id="bulkNames"
+              name="bulkStudentNames"
+              rows="5"
+              class="input-control"
+              placeholder="Amina&#10;Leo&#10;Maya&#10;Noah"
+              [ngModel]="bulkStudentNames()"
+              (ngModelChange)="bulkStudentNames.set($event)"
+              required
+            ></textarea>
+          </div>
+
+          <div class="form-footer" style="margin-top:12px;">
+            <button type="submit" class="btn btn-success" [disabled]="isBulkSaving()">
+              {{ isBulkSaving() ? 'Adding Students...' : '✅ Add Students to Roster' }}
+            </button>
+            <button type="button" class="btn btn-outline" (click)="showBulkAddForm.set(false)">
+              Cancel
+            </button>
+          </div>
+        </form>
+      }
+
+      @if (showAddChildForm()) {
+        <form id="addChildFormBox" class="add-child-form" (ngSubmit)="addChild()">
+          <h3>{{ isTeacher() ? '➕ Add a New Student Profile' : '➕ Add a New Learner Profile' }}</h3>
+
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="childName">{{ isTeacher() ? 'Student’s Name' : 'Child’s Name' }}</label>
               <input
                 id="childName"
                 name="childName"
@@ -286,6 +375,22 @@
                 }
               </select>
             </div>
+
+            @if (isTeacher()) {
+              <div>
+                <label class="field-label" for="childGroup">Group / Homeroom (Optional)</label>
+                <input
+                  id="childGroup"
+                  name="childGroup"
+                  type="text"
+                  maxlength="80"
+                  class="input-control"
+                  placeholder="e.g., Group A"
+                  [ngModel]="newChildGroup()"
+                  (ngModelChange)="newChildGroup.set($event)"
+                />
+              </div>
+            }
           </div>
 
           <div class="picker-row">
@@ -420,7 +525,11 @@
             </span>
             <span class="chip-info">
               <strong>{{ child.name }}</strong>
-              <small>{{ gradeLabel(child.gradeLevel) }} • ⭐ {{ child.starsTotal }}</small>
+              <small>
+                {{ gradeLabel(child.gradeLevel) }}
+                @if (child.classroomGroup) { · {{ child.classroomGroup }} }
+                • ⭐ {{ child.starsTotal }}
+              </small>
             </span>
           </button>
         }

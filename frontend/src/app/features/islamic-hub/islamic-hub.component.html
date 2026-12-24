@@ -429,7 +429,7 @@
                   [disabled]="isCheckingRecitation() || (isRecordingSelf() && recordingMode() === 'ai')"
                   (click)="toggleSelfRecording('self')"
                 >
-                  {{ isRecordingSelf() && recordingMode() === 'self' ? '⏹️ Stop Recording' : '🎙️ Record &amp; Hear Myself' }}
+                  {{ isRecordingSelf() && recordingMode() === 'self' ? '⏹️ Stop Recording' : '🎙️ Record & Hear Myself' }}
                 </button>
                 @if (selfRecordingUrl(); as url) {
                   <audio class="self-audio" [src]="url" controls></audio>
@@ -558,42 +558,108 @@
           </article>
         } @else {
           <article class="card surah-ladder-card">
-            <div class="card-head">
+            <div class="card-head" style="flex-wrap:wrap;gap:12px;">
               <div>
-                <h2>📚 Starter Surah Ladder (Juz ‘Amma &amp; Al-Fatihah)</h2>
+                <h2>📚 Complete Juz ‘Amma &amp; Al-Fatihah ({{ data.hifz.surahs.length }} Surahs)</h2>
                 <p class="muted">Tap any Surah to make it your active daily memorization goal.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input
+                  type="search"
+                  class="input-control"
+                  style="min-width:210px;max-width:260px;"
+                  placeholder="🔍 Search Surah name or # (78–114)..."
+                  [ngModel]="surahSearchQuery()"
+                  (ngModelChange)="surahSearchQuery.set($event)"
+                />
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-primary]="surahSortMode() === 'ladder'"
+                    [class.btn-outline]="surahSortMode() !== 'ladder'"
+                    (click)="surahSortMode.set('ladder')"
+                  >
+                    🪜 Hifz Order
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [class.btn-primary]="surahSortMode() === 'mushaf'"
+                    [class.btn-outline]="surahSortMode() !== 'mushaf'"
+                    (click)="surahSortMode.set('mushaf')"
+                  >
+                    📖 Mushaf (1, 78–114)
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div class="surah-grid">
-              @for (s of data.hifz.surahs; track s.surahNumber) {
-                <button
-                  type="button"
-                  class="surah-card"
-                  [class.active]="s.surahNumber === mission.activeSurah.surahNumber"
-                  [class.completed]="s.completed"
-                  (click)="selectSurah(s.surahNumber)"
-                >
-                  <div class="surah-card-top">
-                    <span>
-                      {{ s.emoji }} <strong>{{ s.name }}</strong>
-                    </span>
-                    <span class="arabic-badge" dir="rtl">{{ s.arabicName }}</span>
-                  </div>
-                  <small class="muted">{{ s.meaning }} • {{ s.levelLabel }}</small>
-                  <div class="surah-progress-bar">
-                    <div
-                      class="surah-progress-fill"
-                      [style.width.%]="(s.memorizedCount / s.totalAyat) * 100"
-                    ></div>
-                  </div>
-                  <small class="progress-label">
-                    {{ s.memorizedCount }} / {{ s.totalAyat }} ayat
-                    {{ s.completed ? '🏆 Completed!' : '' }}
-                  </small>
-                </button>
-              }
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+              <button
+                type="button"
+                class="btn btn-sm"
+                [class.btn-teal]="surahFilterMode() === 'all'"
+                [class.btn-outline]="surahFilterMode() !== 'all'"
+                (click)="surahFilterMode.set('all')"
+              >
+                All ({{ data.hifz.surahs.length }})
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                [class.btn-teal]="surahFilterMode() === 'in_progress'"
+                [class.btn-outline]="surahFilterMode() !== 'in_progress'"
+                (click)="surahFilterMode.set('in_progress')"
+              >
+                🌱 In Progress
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                [class.btn-teal]="surahFilterMode() === 'completed'"
+                [class.btn-outline]="surahFilterMode() !== 'completed'"
+                (click)="surahFilterMode.set('completed')"
+              >
+                🏆 Completed
+              </button>
             </div>
+
+            @if (filteredSurahs().length === 0) {
+              <p class="muted" style="text-align:center;padding:18px 0;">
+                No Surahs match your current filter. Try clearing the search or switching back to <strong>All</strong>.
+              </p>
+            } @else {
+              <div class="surah-grid">
+                @for (s of filteredSurahs(); track s.surahNumber) {
+                  <button
+                    type="button"
+                    class="surah-card"
+                    [class.active]="s.surahNumber === mission.activeSurah.surahNumber"
+                    [class.completed]="s.completed"
+                    (click)="selectSurah(s.surahNumber)"
+                  >
+                    <div class="surah-card-top">
+                      <span>
+                        {{ s.emoji }} <strong>#{{ s.surahNumber }} {{ s.name }}</strong>
+                      </span>
+                      <span class="arabic-badge" dir="rtl">{{ s.arabicName }}</span>
+                    </div>
+                    <small class="muted">{{ s.meaning }} • {{ s.levelLabel }}</small>
+                    <div class="surah-progress-bar">
+                      <div
+                        class="surah-progress-fill"
+                        [style.width.%]="(s.memorizedCount / s.totalAyat) * 100"
+                      ></div>
+                    </div>
+                    <small class="progress-label">
+                      {{ s.memorizedCount }} / {{ s.totalAyat }} ayat
+                      {{ s.completed ? '🏆 Completed!' : '' }}
+                    </small>
+                  </button>
+                }
+              </div>
+            }
           </article>
         }
       </div>
@@ -961,7 +1027,7 @@
                       [disabled]="isSavingQaida()"
                       (click)="nextQaidaQuestion()"
                     >
-                      {{ qaidaQuestionIndex() + 1 < level.quiz.length ? 'Next Question →' : '🎉 Finish Level &amp; Claim Stars!' }}
+                      {{ qaidaQuestionIndex() + 1 < level.quiz.length ? 'Next Question →' : '🎉 Finish Level & Claim Stars!' }}
                     </button>
                   </div>
                 }
@@ -1596,7 +1662,7 @@
                       [disabled]="isSavingLesson()"
                       (click)="nextLessonQuestion()"
                     >
-                      {{ lessonQuestionIndex() + 1 < lesson.questions.length ? 'Next Question →' : '🎉 Finish &amp; Claim +20 Stars!' }}
+                      {{ lessonQuestionIndex() + 1 < lesson.questions.length ? 'Next Question →' : '🎉 Finish & Claim +20 Stars!' }}
                     </button>
                   </div>
                 }

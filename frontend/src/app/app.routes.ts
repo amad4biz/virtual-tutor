@@ -125,7 +125,12 @@ export const routes: Routes = [
         (m) => m.ParentDashboardComponent
       ),
     canActivate: [authGuard, subscriptionGuard],
-    title: 'Parent Dashboard — Tutor Balal',
+    title: 'Parent & Teacher Dashboard — Tutor Balal',
+  },
+  {
+    path: 'teacher',
+    redirectTo: 'parents',
+    pathMatch: 'full',
   },
   {
     path: 'admin',

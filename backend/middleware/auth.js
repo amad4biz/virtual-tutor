@@ -93,19 +93,48 @@ export async function ensureParentRoleColumn() {
   if (parentRoleColumnEnsured) return;
   try {
     const [cols] = await pool.query(
-      `SELECT COLUMN_NAME
+      `SELECT COLUMN_NAME, COLUMN_TYPE
        FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parents' AND COLUMN_NAME = 'role'`
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parents'
+         AND COLUMN_NAME IN ('role', 'classroom_name')`
     );
-    if (cols.length === 0) {
+    const colMap = new Map(cols.map((c) => [c.COLUMN_NAME, String(c.COLUMN_TYPE || '')]));
+
+    if (!colMap.has('role')) {
       await pool.query(
         `ALTER TABLE parents
-         ADD COLUMN role ENUM('parent', 'admin', 'owner') NOT NULL DEFAULT 'parent' AFTER pin_code`
+         ADD COLUMN role ENUM('parent', 'teacher', 'admin', 'owner') NOT NULL DEFAULT 'parent' AFTER pin_code`
       );
       await pool.query(
         `UPDATE parents SET role = 'owner' WHERE id = 1 OR email = 'jordan.rivera@professorowl.app'`
       );
+    } else if (!colMap.get('role').includes("'teacher'")) {
+      await pool.query(
+        `ALTER TABLE parents
+         MODIFY COLUMN role ENUM('parent', 'teacher', 'admin', 'owner') NOT NULL DEFAULT 'parent'`
+      );
     }
+
+    if (!colMap.has('classroom_name')) {
+      await pool.query(
+        `ALTER TABLE parents
+         ADD COLUMN classroom_name VARCHAR(120) NULL AFTER role`
+      );
+    }
+
+    const [studentCols] = await pool.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'students'
+         AND COLUMN_NAME = 'classroom_group'`
+    );
+    if (studentCols.length === 0) {
+      await pool.query(
+        `ALTER TABLE students
+         ADD COLUMN classroom_group VARCHAR(80) NULL AFTER grade_level`
+      );
+    }
+
     parentRoleColumnEnsured = true;
   } catch {
     // Non-fatal if DB isn't ready yet
@@ -121,6 +150,7 @@ export function resolveEffectiveRole(parentRow) {
   if (parentRow?.role === 'owner') return 'owner';
   if (email && adminEnv.has(email)) return 'admin';
   if (parentRow?.role === 'admin') return 'admin';
+  if (parentRow?.role === 'teacher') return 'teacher';
   if (process.env.NODE_ENV !== 'production' && Number(parentRow?.id) === 1 && !parentRow?.role) return 'owner';
   return 'parent';
 }

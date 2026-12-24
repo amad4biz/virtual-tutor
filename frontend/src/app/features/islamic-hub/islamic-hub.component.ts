@@ -75,6 +75,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly recallStage = signal<RecallStage>('read');
   readonly showTransliteration = signal<boolean>(true);
   readonly revealedWords = signal<Set<number>>(new Set());
+  readonly surahSearchQuery = signal<string>('');
+  readonly surahSortMode = signal<'ladder' | 'mushaf'>('ladder');
+  readonly surahFilterMode = signal<'all' | 'in_progress' | 'completed'>('all');
 
   readonly repeatTarget = signal<number>(3); // 1, 3, 5, 7, or 0 for infinite
   readonly currentRepeat = signal<number>(0);
@@ -198,6 +201,32 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   // Computed helpers
   readonly hifzMission = computed(() => this.overview()?.hifz.mission || null);
+  readonly filteredSurahs = computed(() => {
+    const all = this.overview()?.hifz.surahs || [];
+    const q = this.surahSearchQuery().trim().toLowerCase();
+    const filter = this.surahFilterMode();
+    const sort = this.surahSortMode();
+
+    let list = all.filter((s) => {
+      if (filter === 'completed' && !s.completed) return false;
+      if (filter === 'in_progress' && (s.completed || s.memorizedCount === 0)) return false;
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.meaning.toLowerCase().includes(q) ||
+        s.arabicName.includes(q) ||
+        String(s.surahNumber) === q ||
+        `#${s.surahNumber}` === q
+      );
+    });
+
+    if (sort === 'mushaf') {
+      list = [...list].sort((a, b) => a.surahNumber - b.surahNumber);
+    } else {
+      list = [...list].sort((a, b) => a.order - b.order);
+    }
+    return list;
+  });
   readonly parentAssignment = computed(() => this.overview()?.assignment || null);
   readonly isAssignmentLocked = computed<boolean>(() =>
     Boolean(this.parentAssignment()?.lockAssignment)

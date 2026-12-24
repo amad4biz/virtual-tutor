@@ -30,6 +30,21 @@ export class ProfilePickerComponent implements OnInit {
     return role === 'owner' || role === 'admin';
   });
 
+  readonly isTeacher = computed<boolean>(() => this.parent()?.role === 'teacher');
+
+  readonly searchQuery = signal<string>('');
+  readonly filteredStudents = computed<StudentProfile[]>(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const list = this.students();
+    if (!q) return list;
+    return list.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.classroomGroup && s.classroomGroup.toLowerCase().includes(q)) ||
+        formatGradeLabel(s.gradeLevel).toLowerCase().includes(q)
+    );
+  });
+
   // First-child onboarding form (when family has 0 children yet)
   readonly childName = signal<string>('');
   readonly childGrade = signal<number>(3);

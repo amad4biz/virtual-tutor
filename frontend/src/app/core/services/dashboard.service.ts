@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, tap } from 'rxjs';
 import {
+  BulkCreateStudentItem,
   CompleteSessionResponse,
   CreateStudentPayload,
   ParentDashboardAnalytics,
@@ -141,6 +142,30 @@ export class DashboardService {
         tap((student) => {
           this.students.update((list) => [...list, student]);
           this.selectStudent(student.id);
+        })
+      );
+  }
+
+  createStudentsBulk(
+    students: BulkCreateStudentItem[],
+    defaultGradeLevel = 3,
+    classroomGroup?: string
+  ): Observable<StudentProfile[]> {
+    return this.http
+      .post<{ students: StudentProfile[] }>('/api/dashboard/students/bulk', {
+        students,
+        defaultGradeLevel,
+        classroomGroup: classroomGroup || undefined,
+      })
+      .pipe(
+        map((res) => res.students || []),
+        tap((created) => {
+          if (created.length > 0) {
+            this.students.update((list) => [...list, ...created]);
+            if (!this.activeStudentId()) {
+              this.selectStudent(created[0].id);
+            }
+          }
         })
       );
   }

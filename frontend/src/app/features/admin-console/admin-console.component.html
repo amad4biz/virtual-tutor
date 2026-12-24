@@ -330,14 +330,19 @@
                     >
                       {{ segmentLabel(fam) }}
                     </span>
-                    @if (fam.role !== 'parent') {
+                    @if (fam.role === 'teacher') {
+                      <span class="badge badge-blue">👩‍🏫 Teacher</span>
+                    } @else if (fam.role !== 'parent') {
                       <span class="badge badge-gold">{{ fam.role }}</span>
-                    } @else if (fam.subscription?.hasStripeSubscription) {
-                      <span class="badge badge-green">💳 Stripe {{ fam.subscription?.status }}</span>
-                    } @else if (isFamilyEntitled(fam)) {
-                      <span class="badge badge-teal">🎁 Free Pro</span>
-                    } @else if (paymentsEnabled()) {
-                      <span class="badge badge-coral">🔒 Needs Checkout</span>
+                    }
+                    @if (fam.role === 'parent' || fam.role === 'teacher') {
+                      @if (fam.subscription?.hasStripeSubscription) {
+                        <span class="badge badge-green">💳 Stripe {{ fam.subscription?.status }}</span>
+                      } @else if (isFamilyEntitled(fam)) {
+                        <span class="badge badge-teal">🎁 Free Pro</span>
+                      } @else if (paymentsEnabled()) {
+                        <span class="badge badge-coral">🔒 Needs Checkout</span>
+                      }
                     }
                   </div>
 
@@ -354,7 +359,7 @@
                   </div>
                 </div>
 
-                @if (fam.role === 'parent') {
+                @if (fam.role === 'parent' || fam.role === 'teacher') {
                   <div class="family-controls">
                     @if (!fam.subscription?.hasStripeSubscription) {
                       <button
@@ -1180,25 +1185,133 @@
       <article class="card families-card">
         <div class="card-head">
           <div>
-            <h2>👨‍👩‍👧 Families, Subscriptions &amp; Admin Roles</h2>
+            <h2>👨‍👩‍👧 Families, Teachers &amp; Access Roles</h2>
             <p class="muted">
-              Manage family email frequency, preview/send digests, inspect subscription status, and grant or revoke Admin access.
+              Add Teacher accounts, promote existing accounts to Teacher or Admin, manage email digests, and inspect subscriptions.
             </p>
           </div>
-          <div class="period-picker">
-            <label class="meta-label" for="adminPeriodSelect">Preview / Send Window</label>
-            <select
-              id="adminPeriodSelect"
-              class="input-control"
-              [ngModel]="previewPeriodDays()"
-              (ngModelChange)="previewPeriodDays.set(+$event)"
+          <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;">
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="showAddTeacherForm.set(!showAddTeacherForm())"
             >
-              <option [value]="7">Last 7 Days</option>
-              <option [value]="1">Last 24 Hours</option>
-              <option [value]="14">Last 14 Days</option>
-            </select>
+              {{ showAddTeacherForm() ? '✖️ Close Teacher Form' : '👩‍🏫 Add Teacher' }}
+            </button>
+            <div class="period-picker">
+              <label class="meta-label" for="adminPeriodSelect">Preview / Send Window</label>
+              <select
+                id="adminPeriodSelect"
+                class="input-control"
+                [ngModel]="previewPeriodDays()"
+                (ngModelChange)="previewPeriodDays.set(+$event)"
+              >
+                <option [value]="7">Last 7 Days</option>
+                <option [value]="1">Last 24 Hours</option>
+                <option [value]="14">Last 14 Days</option>
+              </select>
+            </div>
           </div>
         </div>
+
+        @if (showAddTeacherForm()) {
+          <form
+            class="card"
+            style="margin-bottom:18px;background:#f8fafc;border:1px solid #cbd5e1;"
+            (ngSubmit)="createTeacherAccount()"
+          >
+            <h3 style="margin-top:0;">👩‍🏫 Create New Teacher Account</h3>
+            <p class="muted" style="margin-top:0;">
+              Admin-created teacher accounts are automatically verified and approved, and can add up to 35 students right away.
+            </p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+              <div>
+                <label class="meta-label" for="adminTeacherName">Teacher Name</label>
+                <input
+                  id="adminTeacherName"
+                  name="teacherName"
+                  type="text"
+                  class="input-control"
+                  placeholder="e.g., Ms. Sarah Johnson"
+                  [ngModel]="newTeacherName()"
+                  (ngModelChange)="newTeacherName.set($event)"
+                  required
+                />
+              </div>
+              <div>
+                <label class="meta-label" for="adminTeacherEmail">Teacher Email</label>
+                <input
+                  id="adminTeacherEmail"
+                  name="teacherEmail"
+                  type="email"
+                  class="input-control"
+                  placeholder="teacher@school.edu"
+                  [ngModel]="newTeacherEmail()"
+                  (ngModelChange)="newTeacherEmail.set($event)"
+                  required
+                />
+              </div>
+              <div>
+                <label class="meta-label" for="adminTeacherPassword">Temporary Password (6+ chars)</label>
+                <input
+                  id="adminTeacherPassword"
+                  name="teacherPassword"
+                  type="password"
+                  class="input-control"
+                  placeholder="Min 6 characters"
+                  [ngModel]="newTeacherPassword()"
+                  (ngModelChange)="newTeacherPassword.set($event)"
+                  required
+                />
+              </div>
+              <div>
+                <label class="meta-label" for="adminTeacherPin">4-Digit Teacher PIN</label>
+                <input
+                  id="adminTeacherPin"
+                  name="teacherPin"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="4"
+                  class="input-control"
+                  placeholder="1234"
+                  [ngModel]="newTeacherPin()"
+                  (ngModelChange)="newTeacherPin.set($event)"
+                  required
+                />
+              </div>
+              <div>
+                <label class="meta-label" for="adminTeacherClassroom">Classroom / School (Optional)</label>
+                <input
+                  id="adminTeacherClassroom"
+                  name="teacherClassroom"
+                  type="text"
+                  maxlength="120"
+                  class="input-control"
+                  placeholder="e.g., Grade 3 — Room 204"
+                  [ngModel]="newTeacherClassroom()"
+                  (ngModelChange)="newTeacherClassroom.set($event)"
+                />
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.9rem;cursor:pointer;">
+              <input
+                type="checkbox"
+                name="teacherComped"
+                [ngModel]="newTeacherComped()"
+                (ngModelChange)="newTeacherComped.set(!!$event)"
+              />
+              <span>🎁 Grant Free Pro Access (bypass subscription checkout)</span>
+            </label>
+            <div style="display:flex;gap:10px;margin-top:14px;">
+              <button type="submit" class="btn btn-success" [disabled]="isCreatingTeacher()">
+                {{ isCreatingTeacher() ? 'Creating...' : '✅ Create Teacher Account' }}
+              </button>
+              <button type="button" class="btn btn-outline" (click)="showAddTeacherForm.set(false)">
+                Cancel
+              </button>
+            </div>
+          </form>
+        }
 
         <div class="family-list">
           @for (family of data.families; track family.parentId) {
@@ -1209,11 +1322,14 @@
                   <span
                     class="badge"
                     [class.badge-gold]="family.role === 'owner'"
-                    [class.badge-blue]="family.role === 'admin'"
+                    [class.badge-blue]="family.role === 'admin' || family.role === 'teacher'"
                     [class.badge-teal]="family.role === 'parent'"
                   >
-                    {{ family.role }}
+                    {{ family.role === 'teacher' ? '👩‍🏫 teacher' : family.role }}
                   </span>
+                  @if (family.classroomName) {
+                    <span class="badge badge-teal">🏫 {{ family.classroomName }}</span>
+                  }
                   @if (family.subscription) {
                     <span class="badge badge-blue">
                       {{ family.subscription.planTier }} ({{ family.subscription.status }})
@@ -1283,15 +1399,20 @@
                   {{ updatingIslamicId() === family.parentId ? '...' : (family.islamicStudiesEnabled ? '🌙 Islam: ON' : '🌙 Islam: OFF') }}
                 </button>
 
-                @if (isOwner() && family.role !== 'owner') {
-                  <button
-                    type="button"
-                    class="btn btn-outline btn-sm"
+                @if (family.role !== 'owner' && (isOwner() || family.role !== 'admin')) {
+                  <select
+                    class="input-control freq-select"
+                    [attr.aria-label]="'Account role for ' + family.name"
+                    [ngModel]="family.role"
                     [disabled]="updatingRoleId() === family.parentId"
-                    (click)="toggleAdminRole(family)"
+                    (ngModelChange)="changeUserRole(family, $event)"
                   >
-                    {{ family.role === 'admin' ? 'Remove Admin' : '🛡️ Make Admin' }}
-                  </button>
+                    <option value="parent">👨‍👩‍👧 Parent</option>
+                    <option value="teacher">👩‍🏫 Teacher</option>
+                    @if (isOwner()) {
+                      <option value="admin">🛡️ Admin</option>
+                    }
+                  </select>
                 }
               </div>
             </div>

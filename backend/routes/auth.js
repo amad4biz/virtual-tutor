@@ -196,6 +196,7 @@ function mapParent(row) {
     email: row.email,
     name: row.name,
     role: resolveEffectiveRole(row),
+    classroomName: row.classroom_name || null,
     approvalStatus: row.approval_status || 'approved',
     emailVerified: Boolean(row.email_verified),
     islamicStudiesEnabled: Boolean(row.islamic_studies_enabled),
@@ -242,6 +243,8 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
     const pinCode = String(req.body.pinCode || '1234').trim();
+    const accountType = String(req.body.accountType || 'parent').trim().toLowerCase() === 'teacher' ? 'teacher' : 'parent';
+    const classroomName = String(req.body.classroomName || '').trim().slice(0, 120) || null;
     const coppaConsent = Boolean(req.body.coppaConsent);
     const islamicStudiesEnabled = Boolean(req.body.islamicStudiesEnabled);
     const firstChild = req.body.firstChild || null;
@@ -256,11 +259,11 @@ router.post('/register', registerLimiter, async (req, res, next) => {
       return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
     }
     if (!/^\d{4}$/.test(pinCode)) {
-      return res.status(400).json({ error: 'Parent PIN must be exactly 4 digits (e.g., 1234).' });
+      return res.status(400).json({ error: `${accountType === 'teacher' ? 'Teacher' : 'Parent'} PIN must be exactly 4 digits (e.g., 1234).` });
     }
     if (!coppaConsent) {
       return res.status(400).json({
-        error: 'Parent or legal guardian consent to the Terms of Service and Children’s Privacy Policy (COPPA) is required to create an account.',
+        error: 'Parent, legal guardian, or authorized educator consent to the Terms of Service and Children’s Privacy Policy (COPPA) is required to create an account.',
       });
     }
 
@@ -270,7 +273,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     }
 
     const platformConfig = await getPlatformConfig();
-    const initialRole = resolveEffectiveRole({ email, role: 'parent' });
+    const initialRole = resolveEffectiveRole({ email, role: accountType });
     const allowSelfOptIn =
       initialRole === 'owner' ||
       initialRole === 'admin' ||
@@ -279,7 +282,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     const needsApproval =
       !platformConfig.paymentsEnabled &&
       platformConfig.requireApprovalWhenFree !== false &&
-      initialRole === 'parent';
+      (initialRole === 'parent' || initialRole === 'teacher');
     const approvalStatus = needsApproval ? 'pending' : 'approved';
 
     await conn.beginTransaction();
@@ -289,16 +292,18 @@ router.post('/register', registerLimiter, async (req, res, next) => {
 
     const [parentRes] = await conn.query(
       `INSERT INTO parents (
-         email, name, password_hash, pin_code,
+         email, name, password_hash, pin_code, role, classroom_name,
          approval_status, approved_at, last_login_at,
          islamic_studies_enabled,
          coppa_consent_at, coppa_consent_version, coppa_consent_ip
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), '2026-01', ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), '2026-01', ?)`,
       [
         email,
         name,
         passwordHash,
         pinHash,
+        initialRole,
+        accountType === 'teacher' ? classroomName : null,
         approvalStatus,
         needsApproval ? null : new Date(),
         needsApproval ? null : new Date(),
@@ -326,7 +331,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     invalidateParentAccessCache(parentId);
 
     const [[parentRow]] = await conn.query(
-      'SELECT id, email, name, role, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ?',
+      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ?',
       [parentId]
     );
     const [studentRows] = await conn.query(
@@ -399,7 +404,7 @@ router.post('/login', authFormLimiter, async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, approval_status, rejection_reason, email_verified, islamic_studies_enabled, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, rejection_reason, email_verified, islamic_studies_enabled, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
       [email]
     );
     if (rows.length === 0 || !verifySecret(password, rows[0].password_hash)) {
@@ -458,7 +463,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
   try {
     await ensureAuthHygieneSchema();
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, approval_status, last_login_at, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, last_login_at, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
     if (rows.length === 0) {
@@ -509,7 +514,7 @@ router.put('/preferences', requireAuth, requireParentPin, async (req, res, next)
     );
 
     const [[row]] = await pool.query(
-      'SELECT id, email, name, role, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
 

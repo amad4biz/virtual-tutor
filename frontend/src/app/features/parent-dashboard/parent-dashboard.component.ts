@@ -47,6 +47,7 @@ export class ParentDashboardComponent implements OnInit {
     const role = this.parent()?.role;
     return role === 'owner' || role === 'admin';
   });
+  readonly isTeacher = computed<boolean>(() => this.parent()?.role === 'teacher');
   readonly showIslamicOptInToggle = computed<boolean>(
     () =>
       this.isAdminOrOwner() ||
@@ -120,16 +121,25 @@ export class ParentDashboardComponent implements OnInit {
   readonly isSavingCustomWords = signal<boolean>(false);
   readonly spellingNotice = signal<string | null>(null);
 
-  // Add Child form state
+  // Add Child / Student form state
   readonly showAddChildForm = signal<boolean>(false);
   readonly newChildName = signal<string>('');
   readonly newChildGrade = signal<number>(2);
+  readonly newChildGroup = signal<string>('');
   readonly newChildEmoji = signal<string>('🐻');
   readonly newChildColor = signal<string>('#0F766E');
 
-  // Edit active child profile state (name, grade, avatar, color)
+  // Bulk Add Students state (Teachers)
+  readonly showBulkAddForm = signal<boolean>(false);
+  readonly bulkStudentNames = signal<string>('');
+  readonly bulkDefaultGrade = signal<number>(3);
+  readonly bulkClassroomGroup = signal<string>('');
+  readonly isBulkSaving = signal<boolean>(false);
+
+  // Edit active child profile state (name, grade, group, avatar, color)
   readonly showEditChildForm = signal<boolean>(false);
   readonly editChildName = signal<string>('');
+  readonly editChildGroup = signal<string>('');
   readonly editChildEmoji = signal<string>('🦉');
   readonly editChildColor = signal<string>('#2563EB');
   readonly isSavingChildProfile = signal<boolean>(false);
@@ -646,7 +656,9 @@ export class ParentDashboardComponent implements OnInit {
   addChild(): void {
     const trimmed = this.newChildName().trim();
     if (!trimmed) {
-      this.errorMessage.set('Please enter your child’s first name.');
+      this.errorMessage.set(
+        this.isTeacher() ? 'Please enter the student’s first name.' : 'Please enter your child’s first name.'
+      );
       return;
     }
 
@@ -657,18 +669,23 @@ export class ParentDashboardComponent implements OnInit {
       .createStudent({
         name: trimmed,
         gradeLevel: this.newChildGrade(),
+        classroomGroup: this.newChildGroup().trim() || undefined,
         avatarEmoji: this.newChildEmoji(),
         avatarColor: this.newChildColor(),
       })
       .subscribe({
-        next: () => {
+        next: (created) => {
           this.isSavingChild.set(false);
           this.newChildName.set('');
+          this.newChildGroup.set('');
           this.showAddChildForm.set(false);
+          this.childProfileMessage.set(`Added ${created.name} (${this.gradeLabel(created.gradeLevel)}).`);
         },
         error: (err) => {
           this.isSavingChild.set(false);
-          this.errorMessage.set(err?.error?.error || 'Could not create child profile.');
+          this.errorMessage.set(
+            err?.error?.error || (this.isTeacher() ? 'Could not create student profile.' : 'Could not create child profile.')
+          );
         },
       });
   }
@@ -676,6 +693,7 @@ export class ParentDashboardComponent implements OnInit {
   toggleAddChildForm(): void {
     const next = !this.showAddChildForm();
     this.showEditChildForm.set(false);
+    this.showBulkAddForm.set(false);
     this.childProfileMessage.set(null);
     this.errorMessage.set(null);
     this.showAddChildForm.set(next);
@@ -690,6 +708,53 @@ export class ParentDashboardComponent implements OnInit {
     }
   }
 
+  toggleBulkAddForm(): void {
+    const next = !this.showBulkAddForm();
+    this.showAddChildForm.set(false);
+    this.showEditChildForm.set(false);
+    this.childProfileMessage.set(null);
+    this.errorMessage.set(null);
+    this.showBulkAddForm.set(next);
+  }
+
+  addStudentsBulk(): void {
+    const names = this.bulkStudentNames()
+      .split(/[\r\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (names.length === 0) {
+      this.errorMessage.set('Enter at least one student name (one per line or comma-separated).');
+      return;
+    }
+
+    this.isBulkSaving.set(true);
+    this.errorMessage.set(null);
+    this.childProfileMessage.set(null);
+
+    const payload = names.map((name) => ({
+      name,
+      gradeLevel: this.bulkDefaultGrade(),
+      classroomGroup: this.bulkClassroomGroup().trim() || undefined,
+    }));
+
+    this.dashboardService
+      .createStudentsBulk(payload, this.bulkDefaultGrade(), this.bulkClassroomGroup().trim() || undefined)
+      .subscribe({
+        next: (created) => {
+          this.isBulkSaving.set(false);
+          this.bulkStudentNames.set('');
+          this.showBulkAddForm.set(false);
+          this.childProfileMessage.set(
+            `Added ${created.length} student${created.length === 1 ? '' : 's'} to your classroom roster!`
+          );
+        },
+        error: (err) => {
+          this.isBulkSaving.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not bulk-add students right now.');
+        },
+      });
+  }
+
   openEditChildForm(): void {
     const current = this.activeStudent();
     if (!current || current.id <= 0) return;
@@ -699,10 +764,12 @@ export class ParentDashboardComponent implements OnInit {
     }
     this.editChildName.set(current.name);
     this.editChildGrade.set(current.gradeLevel);
+    this.editChildGroup.set(current.classroomGroup || '');
     this.editChildEmoji.set(current.avatarEmoji || '🦉');
     this.editChildColor.set(current.avatarColor || '#2563EB');
     this.childProfileMessage.set(null);
     this.showAddChildForm.set(false);
+    this.showBulkAddForm.set(false);
     this.showEditChildForm.set(true);
   }
 
@@ -711,7 +778,9 @@ export class ParentDashboardComponent implements OnInit {
     const trimmed = this.editChildName().trim();
     if (!current || current.id <= 0 || this.isSavingChildProfile()) return;
     if (!trimmed) {
-      this.errorMessage.set('Please enter your child’s first name.');
+      this.errorMessage.set(
+        this.isTeacher() ? 'Please enter the student’s first name.' : 'Please enter your child’s first name.'
+      );
       return;
     }
 
@@ -723,6 +792,7 @@ export class ParentDashboardComponent implements OnInit {
       .updateStudent(current.id, {
         name: trimmed,
         gradeLevel: this.editChildGrade(),
+        classroomGroup: this.editChildGroup().trim() || null,
         avatarEmoji: this.editChildEmoji(),
         avatarColor: this.editChildColor(),
       })

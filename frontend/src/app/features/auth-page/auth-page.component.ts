@@ -43,6 +43,8 @@ export class AuthPageComponent implements OnInit {
   readonly resetNewPassword = signal<string>('');
 
   // Register form state
+  readonly regAccountType = signal<'parent' | 'teacher'>('parent');
+  readonly regClassroomName = signal<string>('');
   readonly regName = signal<string>('');
   readonly regEmail = signal<string>('');
   readonly regPassword = signal<string>('');
@@ -218,6 +220,8 @@ export class AuthPageComponent implements OnInit {
     const email = this.regEmail().trim();
     const password = this.regPassword();
     const pinCode = this.regPinCode().trim();
+    const accountType = this.regAccountType();
+    const classroomName = this.regClassroomName().trim();
     const firstChildName = this.childName().trim();
 
     if (!name || !email || password.length < 6) {
@@ -225,12 +229,14 @@ export class AuthPageComponent implements OnInit {
       return;
     }
     if (!/^\d{4}$/.test(pinCode)) {
-      this.errorMessage.set('Parent PIN must be exactly 4 digits (for example: 1234).');
+      this.errorMessage.set(
+        `${accountType === 'teacher' ? 'Teacher' : 'Parent'} PIN must be exactly 4 digits (for example: 1234).`
+      );
       return;
     }
     if (!this.coppaConsent()) {
       this.errorMessage.set(
-        'Please confirm parental consent to the Terms of Service and Children’s Privacy Policy (COPPA).'
+        'Please confirm consent to the Terms of Service and Children’s Privacy Policy (COPPA).'
       );
       return;
     }
@@ -244,6 +250,8 @@ export class AuthPageComponent implements OnInit {
         email,
         password,
         pinCode,
+        accountType,
+        classroomName: accountType === 'teacher' && classroomName ? classroomName : undefined,
         coppaConsent: true,
         islamicStudiesEnabled: this.islamicOptIn(),
         website: this.honeypotWebsite(),

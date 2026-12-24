@@ -93,6 +93,16 @@ export class AdminConsoleComponent implements OnInit {
   readonly updatingRoleId = signal<number | null>(null);
   readonly updatingIslamicId = signal<number | null>(null);
 
+  // Add Teacher form state
+  readonly showAddTeacherForm = signal<boolean>(false);
+  readonly newTeacherName = signal<string>('');
+  readonly newTeacherEmail = signal<string>('');
+  readonly newTeacherPassword = signal<string>('');
+  readonly newTeacherPin = signal<string>('1234');
+  readonly newTeacherClassroom = signal<string>('');
+  readonly newTeacherComped = signal<boolean>(true);
+  readonly isCreatingTeacher = signal<boolean>(false);
+
   // Live email preview modal dialog
   readonly showPreview = signal<boolean>(false);
   readonly previewSubject = signal<string>('');
@@ -782,9 +792,60 @@ export class AdminConsoleComponent implements OnInit {
     });
   }
 
-  toggleAdminRole(family: AdminFamilyRow): void {
-    if (!this.isOwner() || family.role === 'owner' || this.updatingRoleId() !== null) return;
-    const nextRole = family.role === 'admin' ? 'parent' : 'admin';
+  createTeacherAccount(): void {
+    const name = this.newTeacherName().trim();
+    const email = this.newTeacherEmail().trim();
+    const password = this.newTeacherPassword();
+    const pinCode = this.newTeacherPin().trim();
+    const classroomName = this.newTeacherClassroom().trim();
+
+    if (!name || !email || password.length < 6) {
+      this.errorMessage.set('Enter teacher name, valid email, and a password (6+ characters).');
+      return;
+    }
+    if (!/^\d{4}$/.test(pinCode)) {
+      this.errorMessage.set('Teacher PIN must be exactly 4 digits.');
+      return;
+    }
+    if (this.isCreatingTeacher()) return;
+
+    this.isCreatingTeacher.set(true);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+
+    this.adminService
+      .createTeacher({
+        name,
+        email,
+        password,
+        pinCode,
+        classroomName: classroomName || undefined,
+        compedAccess: this.newTeacherComped(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.isCreatingTeacher.set(false);
+          this.newTeacherName.set('');
+          this.newTeacherEmail.set('');
+          this.newTeacherPassword.set('');
+          this.newTeacherPin.set('1234');
+          this.newTeacherClassroom.set('');
+          this.showAddTeacherForm.set(false);
+          this.noticeMessage.set(
+            `👩‍🏫 Created Teacher account for ${res.teacher.name} (${res.teacher.email}). They can sign in right away and add up to 35 students!`
+          );
+          this.loadOverview();
+        },
+        error: (err) => {
+          this.isCreatingTeacher.set(false);
+          this.errorMessage.set(err?.error?.error || 'Could not create teacher account.');
+        },
+      });
+  }
+
+  changeUserRole(family: AdminFamilyRow, nextRole: 'parent' | 'teacher' | 'admin'): void {
+    if (family.role === 'owner' || family.role === nextRole || this.updatingRoleId() !== null) return;
+    if ((nextRole === 'admin' || family.role === 'admin') && !this.isOwner()) return;
 
     this.updatingRoleId.set(family.parentId);
     this.errorMessage.set(null);
@@ -803,17 +864,20 @@ export class AdminConsoleComponent implements OnInit {
               }
             : curr
         );
-        this.noticeMessage.set(
-          nextRole === 'admin'
-            ? `🛡️ Granted Admin access to ${family.name}.`
-            : `Updated ${family.name} back to Parent role.`
-        );
+        const label =
+          nextRole === 'admin' ? '🛡️ Admin' : nextRole === 'teacher' ? '👩‍🏫 Teacher' : '👨‍👩‍👧 Parent';
+        this.noticeMessage.set(`Updated ${family.name} to ${label} role.`);
       },
       error: (err) => {
         this.updatingRoleId.set(null);
         this.errorMessage.set(err?.error?.error || 'Could not update account role.');
       },
     });
+  }
+
+  toggleAdminRole(family: AdminFamilyRow): void {
+    const nextRole = family.role === 'admin' ? 'parent' : 'admin';
+    this.changeUserRole(family, nextRole);
   }
 
   setFamilyApproval(family: AdminFamilyRow, status: ApprovalStatus): void {

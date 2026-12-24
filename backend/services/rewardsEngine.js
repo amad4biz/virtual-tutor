@@ -953,6 +953,7 @@ export function mapStudentRow(row) {
     parentId: row.parent_id,
     name: row.name,
     gradeLevel: row.grade_level,
+    classroomGroup: row.classroom_group || null,
     avatarEmoji: row.avatar_emoji,
     avatarColor: row.avatar_color,
     starsTotal: Number(row.stars_total || 0),

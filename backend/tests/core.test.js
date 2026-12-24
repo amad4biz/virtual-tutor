@@ -540,7 +540,7 @@ test('branded transactional email templates render HTML5 shell, escape XSS, and 
   }
 });
 
-test('Islamic Studies curriculum: 28 Arabic letters, 10 Hifz surahs, daily 1-2 ayat mission, and spaced review', () => {
+test('Islamic Studies curriculum: 28 Arabic letters, all 38 Juz Amma + Al-Fatihah Hifz surahs, daily 1-2 ayat mission, and spaced review', () => {
   assert.equal(ARABIC_ALPHABET.length, 28);
   const nonConnectors = ARABIC_ALPHABET.filter((l) => l.nonConnector);
   assert.equal(nonConnectors.length, 6);
@@ -549,12 +549,34 @@ test('Islamic Studies curriculum: 28 Arabic letters, 10 Hifz surahs, daily 1-2 a
     assert.ok(letter.harakat.fatha.text && letter.harakat.kasra.text && letter.harakat.damma.text);
   }
 
-  assert.equal(QURAN_HIFZ_SURAHS.length, 10);
+  assert.equal(QURAN_HIFZ_SURAHS.length, 38);
+  const surahNumbers = new Set(QURAN_HIFZ_SURAHS.map((s) => s.surahNumber));
+  assert.equal(surahNumbers.size, 38);
+  assert.ok(surahNumbers.has(1), 'Al-Fatihah (1) should be present');
+  for (let n = 78; n <= 114; n++) {
+    assert.ok(surahNumbers.has(n), `Juz Amma Surah ${n} should be present`);
+  }
+  let totalAyat = 0;
+  for (const s of QURAN_HIFZ_SURAHS) {
+    assert.ok(s.name && s.arabicName && s.slug && s.meaning);
+    assert.ok(Array.isArray(s.ayat) && s.ayat.length > 0);
+    s.ayat.forEach((a, idx) => {
+      assert.equal(a.number, idx + 1, `Sequential ayah number in Surah ${s.surahNumber}`);
+      assert.ok(a.arabic && a.transliteration && a.english, `Non-empty fields in ${s.surahNumber}:${a.number}`);
+    });
+    totalAyat += s.ayat.length;
+  }
+  assert.equal(totalAyat, 571, 'Al-Fatihah (7) + Juz Amma (564) should total 571 ayat');
+
   assert.ok(ISLAMIC_LESSONS.length >= 6);
   assert.ok(DAILY_DUAS.length >= 8);
   assert.equal(
     buildAyahAudioUrl(112, 1, 'husary_muallim'),
     'https://everyayah.com/data/Husary_Muallim_128kbps/112001.mp3'
+  );
+  assert.equal(
+    buildAyahAudioUrl(78, 40, 'alafasy'),
+    'https://everyayah.com/data/Alafasy_128kbps/078040.mp3'
   );
 
   // Spaced review schedule grows progressively
@@ -1180,4 +1202,37 @@ test('Money Smarts curriculum provides 35 lessons (5/grade), 35 scenario generat
   for (let g = 0; g <= 6; g++) {
     assert.equal(drillsByGrade.get(g), 4, `Expected 4 finance practice drills for Grade ${g}`);
   }
+});
+
+test('teacher role resolution, engagement classification, and student classroomGroup mapping', () => {
+  assert.equal(resolveEffectiveRole({ email: 'ms.smith@school.edu', role: 'teacher' }), 'teacher');
+  assert.equal(resolveEffectiveRole({ email: 'parent@example.com', role: 'parent' }), 'parent');
+  assert.equal(resolveEffectiveRole({ email: 'admin@example.com', role: 'admin' }), 'admin');
+  assert.equal(resolveEffectiveRole({ email: 'owner@example.com', role: 'owner' }), 'owner');
+
+  // Pending teacher self-signup is classified as pending; approved active teacher is active
+  assert.equal(
+    classifyFamilyEngagement({ role: 'teacher', approvalStatus: 'pending', sessions7d: 0 }),
+    'pending'
+  );
+  assert.equal(
+    classifyFamilyEngagement({ role: 'teacher', approvalStatus: 'approved', sessions7d: 3, totalSessions: 3 }),
+    'active'
+  );
+
+  // Student row maps optional classroom_group cleanly
+  const mapped = mapStudentRow({
+    id: 42,
+    parent_id: 9,
+    name: 'Amina',
+    grade_level: 3,
+    classroom_group: 'Reading Group A',
+    avatar_emoji: '🦊',
+    avatar_color: '#2563EB',
+    stars_total: 15,
+    stars_balance: 15,
+    current_streak_days: 2,
+  });
+  assert.equal(mapped.classroomGroup, 'Reading Group A');
+  assert.equal(mapped.name, 'Amina');
 });

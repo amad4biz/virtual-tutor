@@ -69,8 +69,8 @@
             </a>
           }
           <a class="nav-pill" routerLink="/parents" routerLinkActive="active">
-            <span aria-hidden="true">👨‍👩‍👧</span>
-            <span>Parents</span>
+            <span aria-hidden="true">{{ isTeacher() ? '👩‍🏫' : '👨‍👩‍👧' }}</span>
+            <span>{{ isTeacher() ? 'Teacher' : 'Parents' }}</span>
           </a>
           @if (isStaff()) {
             <a class="nav-pill" routerLink="/admin" routerLinkActive="active">
@@ -118,16 +118,16 @@
           } @else {
             <a class="student-chip parent-mode-chip" routerLink="/profiles" title="Manage learner profiles">
               <span class="student-avatar parent-mode-avatar">
-                {{ isStaff() ? '🛡️' : '👨‍👩‍👧' }}
+                {{ isStaff() ? '🛡️' : isTeacher() ? '👩‍🏫' : '👨‍👩‍👧' }}
               </span>
               <span class="student-meta">
-                <strong>{{ parent()?.name || 'Parent' }}</strong>
+                <strong>{{ parent()?.name || (isTeacher() ? 'Teacher' : 'Parent') }}</strong>
                 <small>{{ parentRoleLabel() }} Account</small>
               </span>
             </a>
             @if (!hasChildProfile()) {
-              <a class="hud-pill hud-add-child" routerLink="/profiles" title="Add a child learner profile">
-                ➕ Add Child
+              <a class="hud-pill hud-add-child" routerLink="/profiles" [title]="isTeacher() ? 'Add a student profile' : 'Add a child learner profile'">
+                {{ isTeacher() ? '➕ Add Student' : '➕ Add Child' }}
               </a>
             }
           }
@@ -280,8 +280,8 @@
         </a>
       }
       <a class="bottom-tab" routerLink="/parents" routerLinkActive="active">
-        <span class="tab-icon" aria-hidden="true">👨‍👩‍👧</span>
-        <span class="tab-label">Parents</span>
+        <span class="tab-icon" aria-hidden="true">{{ isTeacher() ? '👩‍🏫' : '👨‍👩‍👧' }}</span>
+        <span class="tab-label">{{ isTeacher() ? 'Teacher' : 'Parents' }}</span>
       </a>
       @if (isStaff()) {
         <a class="bottom-tab" routerLink="/admin" routerLinkActive="active">

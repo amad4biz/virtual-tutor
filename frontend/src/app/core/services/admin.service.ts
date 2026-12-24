@@ -138,9 +138,41 @@ export class AdminService {
     );
   }
 
+  createTeacher(payload: {
+    name: string;
+    email: string;
+    password: string;
+    pinCode: string;
+    classroomName?: string;
+    compedAccess?: boolean;
+    islamicStudiesEnabled?: boolean;
+  }): Observable<{
+    teacher: {
+      parentId: number;
+      name: string;
+      email: string;
+      role: UserRole;
+      classroomName: string | null;
+      approvalStatus: ApprovalStatus;
+      compedAccess: boolean;
+    };
+  }> {
+    return this.http.post<{
+      teacher: {
+        parentId: number;
+        name: string;
+        email: string;
+        role: UserRole;
+        classroomName: string | null;
+        approvalStatus: ApprovalStatus;
+        compedAccess: boolean;
+      };
+    }>('/api/admin/teachers', payload);
+  }
+
   updateUserRole(
     parentId: number,
-    role: Extract<UserRole, 'parent' | 'admin'>
+    role: Extract<UserRole, 'parent' | 'teacher' | 'admin'>
   ): Observable<{ parentId: number; role: UserRole }> {
     return this.http.patch<{ parentId: number; role: UserRole }>(
       `/api/admin/users/${parentId}/role`,

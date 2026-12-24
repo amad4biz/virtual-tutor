@@ -63,34 +63,130 @@ router.post('/students', async (req, res, next) => {
 
     const name = String(req.body.name || '').trim();
     const gradeLevel = Number(req.body.gradeLevel ?? 3);
+    const classroomGroup = String(req.body.classroomGroup || '').trim().slice(0, 80) || null;
     const avatarEmoji = String(req.body.avatarEmoji || '🦉').slice(0, 16);
     const avatarColor = String(req.body.avatarColor || '#2563EB').slice(0, 20);
 
     if (!name || name.length > 80) {
-      return res.status(400).json({ error: 'Please enter a child name (1 to 80 characters).' });
+      return res.status(400).json({ error: 'Please enter a student name (1 to 80 characters).' });
     }
     if (Number.isNaN(gradeLevel) || gradeLevel < 0 || gradeLevel > 6) {
       return res.status(400).json({ error: 'Grade level must be between 0 (Kindergarten) and 6.' });
     }
 
     const [[parentRow]] = await pool.query('SELECT id, email, role FROM parents WHERE id = ? LIMIT 1', [parentId]);
-    const sub = await getSubscriptionStatus(parentId, resolveEffectiveRole(parentRow || req.parent));
+    const effectiveRole = resolveEffectiveRole(parentRow || req.parent);
+    const sub = await getSubscriptionStatus(parentId, effectiveRole);
     if (existingCount >= sub.maxChildren) {
       return res.status(403).json({
-        error: `Your current plan supports up to ${sub.maxChildren} child profiles. Upgrade to Family Pro in the Parent Dashboard to add up to 6 children.`,
+        error:
+          effectiveRole === 'teacher'
+            ? `Your classroom roster supports up to ${sub.maxChildren} student profiles.`
+            : `Your current plan supports up to ${sub.maxChildren} child profiles. Upgrade to Family Pro in the Parent Dashboard to add up to 6 children.`,
       });
     }
 
     const [result] = await pool.query(
-      `INSERT INTO students (parent_id, name, grade_level, avatar_emoji, avatar_color, stars_total, current_streak_days)
-       VALUES (?, ?, ?, ?, ?, 0, 0)`,
-      [parentId, name, gradeLevel, avatarEmoji, avatarColor]
+      `INSERT INTO students (parent_id, name, grade_level, classroom_group, avatar_emoji, avatar_color, stars_total, current_streak_days)
+       VALUES (?, ?, ?, ?, ?, ?, 0, 0)`,
+      [parentId, name, gradeLevel, classroomGroup, avatarEmoji, avatarColor]
     );
 
     const [rows] = await pool.query('SELECT * FROM students WHERE id = ?', [result.insertId]);
     return res.status(201).json({ student: mapStudentRow(rows[0]) });
   } catch (err) {
     return next(err);
+  }
+});
+
+const BULK_AVATAR_EMOJIS = ['🦉', '🦊', '🐼', '🦁', '🐸', '🦄', '🚀', '🌟', '🐻', '🐯'];
+const BULK_AVATAR_COLORS = ['#2563EB', '#0D9488', '#D97706', '#E11D48', '#7C3AED', '#059669'];
+
+/**
+ * POST /api/dashboard/students/bulk
+ * Creates multiple student profiles at once (ideal for Teachers adding a classroom roster).
+ */
+router.post('/students/bulk', async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const parentId = req.parent.id;
+    const [[childCnt]] = await conn.query('SELECT COUNT(*) AS cnt FROM students WHERE parent_id = ?', [parentId]);
+    const existingCount = Number(childCnt?.cnt || 0);
+
+    if (existingCount > 0) {
+      const pinGatePassed = await new Promise((resolve) => {
+        requireParentPin(req, res, () => resolve(true));
+        if (res.headersSent) resolve(false);
+      });
+      if (!pinGatePassed || res.headersSent) return;
+    }
+
+    const rawList = Array.isArray(req.body?.students) ? req.body.students : [];
+    if (rawList.length === 0) {
+      return res.status(400).json({ error: 'Please provide at least one student to add.' });
+    }
+
+    const cleaned = [];
+    for (let i = 0; i < rawList.length; i++) {
+      const item = rawList[i] || {};
+      const name = String(item.name || '').trim().slice(0, 80);
+      if (!name) continue;
+      const gradeLevel = Number(item.gradeLevel ?? req.body?.defaultGradeLevel ?? 3);
+      if (Number.isNaN(gradeLevel) || gradeLevel < 0 || gradeLevel > 6) {
+        return res.status(400).json({ error: `Invalid grade level for "${name}" (must be 0-6).` });
+      }
+      const classroomGroup =
+        String(item.classroomGroup ?? req.body?.classroomGroup ?? '').trim().slice(0, 80) || null;
+      const avatarEmoji = String(
+        item.avatarEmoji || BULK_AVATAR_EMOJIS[(existingCount + i) % BULK_AVATAR_EMOJIS.length]
+      ).slice(0, 16);
+      const avatarColor = String(
+        item.avatarColor || BULK_AVATAR_COLORS[(existingCount + i) % BULK_AVATAR_COLORS.length]
+      ).slice(0, 20);
+
+      cleaned.push({ name, gradeLevel, classroomGroup, avatarEmoji, avatarColor });
+    }
+
+    if (cleaned.length === 0) {
+      return res.status(400).json({ error: 'Please enter at least one valid student name.' });
+    }
+
+    const [[parentRow]] = await conn.query('SELECT id, email, role FROM parents WHERE id = ? LIMIT 1', [parentId]);
+    const effectiveRole = resolveEffectiveRole(parentRow || req.parent);
+    const sub = await getSubscriptionStatus(parentId, effectiveRole);
+    const remainingSlots = Math.max(0, sub.maxChildren - existingCount);
+
+    if (cleaned.length > remainingSlots) {
+      return res.status(403).json({
+        error:
+          remainingSlots === 0
+            ? `Roster limit reached (${sub.maxChildren} students max).`
+            : `You can add up to ${remainingSlots} more student(s) (limit: ${sub.maxChildren}).`,
+      });
+    }
+
+    await conn.beginTransaction();
+    const insertedIds = [];
+    for (const s of cleaned) {
+      const [result] = await conn.query(
+        `INSERT INTO students (parent_id, name, grade_level, classroom_group, avatar_emoji, avatar_color, stars_total, current_streak_days)
+         VALUES (?, ?, ?, ?, ?, ?, 0, 0)`,
+        [parentId, s.name, s.gradeLevel, s.classroomGroup, s.avatarEmoji, s.avatarColor]
+      );
+      insertedIds.push(result.insertId);
+    }
+    await conn.commit();
+
+    const [rows] = await conn.query(
+      `SELECT * FROM students WHERE id IN (${insertedIds.map(() => '?').join(',')}) ORDER BY id ASC`,
+      insertedIds
+    );
+    return res.status(201).json({ students: rows.map(mapStudentRow) });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    return next(err);
+  } finally {
+    conn.release();
   }
 });
 
@@ -106,6 +202,10 @@ router.put('/students/:id', requireParentPin, async (req, res, next) => {
 
     const name = req.body.name !== undefined ? String(req.body.name).trim() : current.name;
     const gradeLevel = req.body.gradeLevel !== undefined ? Number(req.body.gradeLevel) : current.grade_level;
+    const classroomGroup =
+      req.body.classroomGroup !== undefined
+        ? String(req.body.classroomGroup || '').trim().slice(0, 80) || null
+        : current.classroom_group || null;
     const avatarEmoji = req.body.avatarEmoji !== undefined ? String(req.body.avatarEmoji).slice(0, 16) : current.avatar_emoji;
     const avatarColor = req.body.avatarColor !== undefined ? String(req.body.avatarColor).slice(0, 20) : current.avatar_color;
     const readingCheckMode =
@@ -125,21 +225,25 @@ router.put('/students/:id', requireParentPin, async (req, res, next) => {
     try {
       await pool.query(
         `UPDATE students
-         SET name = ?, grade_level = ?, avatar_emoji = ?, avatar_color = ?, reading_check_mode = ?
+         SET name = ?, grade_level = ?, classroom_group = ?, avatar_emoji = ?, avatar_color = ?, reading_check_mode = ?
          WHERE id = ? AND parent_id = ?`,
-        [name, gradeLevel, avatarEmoji, avatarColor, readingCheckMode, current.id, req.parent.id]
+        [name, gradeLevel, classroomGroup, avatarEmoji, avatarColor, readingCheckMode, current.id, req.parent.id]
       );
     } catch (err) {
       if (err?.code === 'ER_BAD_FIELD_ERROR') {
         await pool.query(
           `ALTER TABLE students
            ADD COLUMN reading_check_mode ENUM('manual', 'auto_on_stop', 'hands_free') NOT NULL DEFAULT 'auto_on_stop' AFTER equipped_owl_item`
-        );
+        ).catch(() => {});
+        await pool.query(
+          `ALTER TABLE students
+           ADD COLUMN classroom_group VARCHAR(80) NULL AFTER grade_level`
+        ).catch(() => {});
         await pool.query(
           `UPDATE students
-           SET name = ?, grade_level = ?, avatar_emoji = ?, avatar_color = ?, reading_check_mode = ?
+           SET name = ?, grade_level = ?, classroom_group = ?, avatar_emoji = ?, avatar_color = ?, reading_check_mode = ?
            WHERE id = ? AND parent_id = ?`,
-          [name, gradeLevel, avatarEmoji, avatarColor, readingCheckMode, current.id, req.parent.id]
+          [name, gradeLevel, classroomGroup, avatarEmoji, avatarColor, readingCheckMode, current.id, req.parent.id]
         );
       } else {
         throw err;

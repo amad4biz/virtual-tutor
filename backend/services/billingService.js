@@ -231,7 +231,13 @@ export async function getSubscriptionStatus(parentId, role = 'parent') {
 
   const requiresCheckout = paymentsEnabled && !isEntitled;
   const eligibleForTrial = !hasStripeSubscription;
-  const maxChildren = isStaff || row.plan_tier === 'family_monthly' || row.plan_tier === 'family_annual' ? 6 : 4;
+  const teacherMaxStudents = Math.max(10, Number(process.env.TEACHER_MAX_STUDENTS || 35));
+  const maxChildren =
+    role === 'teacher'
+      ? teacherMaxStudents
+      : isStaff || row.plan_tier === 'family_monthly' || row.plan_tier === 'family_annual'
+      ? 6
+      : 4;
 
   return {
     planTier: isStaff ? 'lifetime_admin' : row.plan_tier,

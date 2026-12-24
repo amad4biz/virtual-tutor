@@ -928,6 +928,44 @@
   .letter-detail-grid {
     grid-template-columns: 1fr;
   }
+
+  .ayah-footer-actions,
+  .islam-primary-action-row,
+  .islam-page-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .self-record-box {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.6rem;
+    width: 100%;
+  }
+
+  .repeat-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  .ayah-footer-actions > .btn,
+  .self-record-box .btn,
+  .repeat-row .btn,
+  .islam-primary-action-row .btn,
+  .islam-page-nav .btn {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .self-record-box .self-audio,
+  .self-record-box .error-inline {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
 }
 
 /* ---- AI Hifz Recitation Feedback ---- */

@@ -55,7 +55,7 @@
           [attr.aria-selected]="mode() === 'login'"
           (click)="setMode('login')"
         >
-          🔑 Parent Sign In
+          🔑 Sign In
         </button>
         <button
           type="button"
@@ -65,7 +65,7 @@
           [attr.aria-selected]="mode() === 'register'"
           (click)="setMode('register')"
         >
-          ✨ Create Family Account
+          ✨ Create Account
         </button>
       </div>
 
@@ -98,14 +98,14 @@
       @if (mode() === 'login') {
         <form class="auth-form" (ngSubmit)="submitLogin()">
           <div>
-            <label class="field-label" for="loginEmail">Parent Email</label>
+            <label class="field-label" for="loginEmail">Parent or Teacher Email</label>
             <input
               id="loginEmail"
               name="loginEmail"
               type="email"
               autocomplete="email"
               class="input-control"
-              placeholder="parent@example.com"
+              placeholder="you@example.com"
               [ngModel]="loginEmail()"
               (ngModelChange)="loginEmail.set($event)"
               required
@@ -128,7 +128,7 @@
           </div>
 
           <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="isSubmitting()">
-            {{ isSubmitting() ? 'Signing in...' : '🚀 Sign In to Family Account' }}
+            {{ isSubmitting() ? 'Signing in...' : '🚀 Sign In to Tutor Balal' }}
           </button>
 
           <button
@@ -243,15 +243,56 @@
               (ngModelChange)="honeypotWebsite.set($event)"
             />
           </div>
+          <!-- Account Type Selector (Parent vs Teacher) -->
+          <div>
+            <span class="field-label">Account Type</span>
+            <div class="mode-tabs" role="radiogroup" aria-label="Account Type" style="margin-bottom:0;">
+              <button
+                type="button"
+                class="mode-tab"
+                [class.active]="regAccountType() === 'parent'"
+                (click)="regAccountType.set('parent')"
+              >
+                👨‍👩‍👧 Parent / Family
+              </button>
+              <button
+                type="button"
+                class="mode-tab"
+                [class.active]="regAccountType() === 'teacher'"
+                (click)="regAccountType.set('teacher')"
+              >
+                👩‍🏫 Teacher / Classroom
+              </button>
+            </div>
+          </div>
+
+          @if (regAccountType() === 'teacher') {
+            <div>
+              <label class="field-label" for="regClassroomName">Classroom or School Name (Optional)</label>
+              <input
+                id="regClassroomName"
+                name="regClassroomName"
+                type="text"
+                maxlength="120"
+                class="input-control"
+                placeholder="e.g., Ms. Rivera’s 3rd Grade — Room 204"
+                [ngModel]="regClassroomName()"
+                (ngModelChange)="regClassroomName.set($event)"
+              />
+            </div>
+          }
+
           <div class="two-col">
             <div>
-              <label class="field-label" for="regName">Parent Name</label>
+              <label class="field-label" for="regName">
+                {{ regAccountType() === 'teacher' ? 'Teacher Name' : 'Parent Name' }}
+              </label>
               <input
                 id="regName"
                 name="regName"
                 type="text"
                 class="input-control"
-                placeholder="e.g., Alex Rivera"
+                [placeholder]="regAccountType() === 'teacher' ? 'e.g., Ms. Alex Rivera' : 'e.g., Alex Rivera'"
                 [ngModel]="regName()"
                 (ngModelChange)="regName.set($event)"
                 required
@@ -259,7 +300,9 @@
             </div>
 
             <div>
-              <label class="field-label" for="regPin">4-Digit Parent PIN</label>
+              <label class="field-label" for="regPin">
+                {{ regAccountType() === 'teacher' ? '4-Digit Teacher PIN' : '4-Digit Parent PIN' }}
+              </label>
               <input
                 id="regPin"
                 name="regPin"
@@ -276,7 +319,9 @@
           </div>
 
           <div>
-            <label class="field-label" for="regEmail">Parent Email</label>
+            <label class="field-label" for="regEmail">
+              {{ regAccountType() === 'teacher' ? 'Teacher Email' : 'Parent Email' }}
+            </label>
             <input
               id="regEmail"
               name="regEmail"
@@ -306,11 +351,19 @@
           </div>
 
           <div class="first-child-box">
-            <h3>👧 First Child Profile (Optional — add more later!)</h3>
+            <h3>
+              {{
+                regAccountType() === 'teacher'
+                  ? '🎒 First Student Profile (Optional — bulk-add up to 35 students after signing in!)'
+                  : '👧 First Child Profile (Optional — add more later!)'
+              }}
+            </h3>
 
             <div class="two-col">
               <div>
-                <label class="field-label" for="firstChildName">Child’s First Name</label>
+                <label class="field-label" for="firstChildName">
+                  {{ regAccountType() === 'teacher' ? 'Student’s First Name' : 'Child’s First Name' }}
+                </label>
                 <input
                   id="firstChildName"
                   name="firstChildName"
@@ -380,7 +433,7 @@
               required
             />
             <span>
-              I confirm I am a parent or legal guardian (18+), consent to my child using Tutor Balal under COPPA, and agree to the
+              I confirm I am a {{ regAccountType() === 'teacher' ? 'teacher or authorized school educator' : 'parent or legal guardian' }} (18+), consent to learner use of Tutor Balal under COPPA, and agree to the
               <a routerLink="/legal/terms" target="_blank">Terms of Service</a> and
               <a routerLink="/legal/privacy" target="_blank">Children’s Privacy Policy</a>.
             </span>
@@ -388,11 +441,11 @@
 
           <button type="submit" class="btn btn-success btn-lg btn-block" [disabled]="isSubmitting()">
             @if (isSubmitting()) {
-              Creating Family Account...
+              Creating {{ regAccountType() === 'teacher' ? 'Teacher' : 'Family' }} Account...
             } @else if (paymentsEnabled()) {
-              ✅ Start {{ trialDays() }}-Day Free Trial &amp; Create Account
+              ✅ Start {{ trialDays() }}-Day Free Trial &amp; Create {{ regAccountType() === 'teacher' ? 'Teacher' : 'Family' }} Account
             } @else {
-              ✅ Create Free Family Account
+              ✅ Create Free {{ regAccountType() === 'teacher' ? 'Teacher' : 'Family' }} Account
             }
           </button>
         </form>

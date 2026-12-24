@@ -53,6 +53,8 @@ export class AppComponent implements OnInit, OnDestroy {
     return role === 'owner' || role === 'admin';
   });
 
+  readonly isTeacher = computed<boolean>(() => this.authService.parent()?.role === 'teacher');
+
   readonly hasChildProfile = computed<boolean>(
     () => this.dashboardService.students().length > 0 && this.activeStudent().id > 0
   );
@@ -79,6 +81,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const role = this.parent()?.role;
     if (role === 'owner') return 'Owner';
     if (role === 'admin') return 'Admin';
+    if (role === 'teacher') return 'Teacher';
     return 'Parent';
   });
 

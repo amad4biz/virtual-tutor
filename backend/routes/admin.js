@@ -40,6 +40,7 @@ import {
   getPlatformConfig,
   updatePlatformConfig,
 } from '../services/platformConfig.js';
+import { hashSecret } from '../utils/password.js';
 
 const router = express.Router();
 
@@ -117,7 +118,7 @@ router.get('/overview', async (req, res, next) => {
       getGlobalEmailSettings(),
       getPlatformConfig({ bypassCache: true }),
       pool.query(
-        `SELECT p.id, p.name, p.email, p.role,
+        `SELECT p.id, p.name, p.email, p.role, p.classroom_name,
                 p.approval_status, p.approved_at, p.rejection_reason, p.last_login_at,
                 p.islamic_studies_enabled,
                 p.created_at,
@@ -240,6 +241,7 @@ router.get('/overview', async (req, res, next) => {
         name: r.name,
         email: r.email,
         role,
+        classroomName: r.classroom_name || null,
         approvalStatus,
         approvedAt: r.approved_at || null,
         rejectionReason: r.rejection_reason || null,
@@ -308,6 +310,7 @@ router.get('/overview', async (req, res, next) => {
       engagementStats,
       platformStats: {
         totalFamilies: families.length,
+        totalTeachers: families.filter((f) => f.role === 'teacher').length,
         totalStudents: families.reduce((sum, f) => sum + f.studentCount, 0),
         optedInFamilies: families.filter((f) => f.emailPreferences.enabled).length,
         emailsSent30d: Number(emailCountRows[0]?.sent_30d || 0),
@@ -448,10 +451,85 @@ router.post('/families/:parentId/email-send', async (req, res, next) => {
 });
 
 /**
- * PATCH /api/admin/users/:parentId/role
- * Owner-only endpoint to grant or revoke 'admin' access for another account.
+ * POST /api/admin/teachers
+ * Admin/Owner endpoint to directly create a pre-approved, pre-verified Teacher account.
  */
-router.patch('/users/:parentId/role', requireOwner, async (req, res, next) => {
+router.post('/teachers', async (req, res, next) => {
+  try {
+    await ensureAuthHygieneSchema();
+    const name = String(req.body?.name || '').trim();
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const pinCode = String(req.body?.pinCode || '1234').trim();
+    const classroomName = String(req.body?.classroomName || '').trim().slice(0, 120) || null;
+    const compedAccess = req.body?.compedAccess !== undefined ? Boolean(req.body.compedAccess) : true;
+    const islamicStudiesEnabled = Boolean(req.body?.islamicStudiesEnabled);
+
+    if (!name || name.length > 120) {
+      return res.status(400).json({ error: 'Please enter the teacher’s name (1 to 120 characters).' });
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid teacher email address.' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Temporary password must be at least 6 characters long.' });
+    }
+    if (!/^\d{4}$/.test(pinCode)) {
+      return res.status(400).json({ error: 'Teacher PIN must be exactly 4 digits.' });
+    }
+
+    const [existing] = await pool.query('SELECT id FROM parents WHERE email = ? LIMIT 1', [email]);
+    if (existing.length > 0) {
+      return res.status(409).json({
+        error: 'An account with this email already exists. You can change its role to Teacher in the accounts list.',
+      });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO parents (
+         email, name, password_hash, pin_code, role, classroom_name,
+         approval_status, approved_at, approved_by, email_verified,
+         islamic_studies_enabled, coppa_consent_at, coppa_consent_version
+       ) VALUES (?, ?, ?, ?, 'teacher', ?, 'approved', NOW(), ?, TRUE, ?, NOW(), 'admin-created-2026')`,
+      [
+        email,
+        name,
+        hashSecret(password),
+        hashSecret(pinCode),
+        classroomName,
+        req.parent.id,
+        islamicStudiesEnabled ? 1 : 0,
+      ]
+    );
+    const teacherId = result.insertId;
+    invalidateParentAccessCache(teacherId);
+
+    if (compedAccess) {
+      await setFamilyCompedAccess(teacherId, true).catch(() => {});
+    }
+
+    return res.status(201).json({
+      teacher: {
+        parentId: teacherId,
+        name,
+        email,
+        role: 'teacher',
+        classroomName,
+        approvalStatus: 'approved',
+        compedAccess,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * PATCH /api/admin/users/:parentId/role
+ * Updates an account's role ('parent', 'teacher', or 'admin').
+ * Only Owner may grant or revoke 'admin'; Admin and Owner may toggle 'parent' <-> 'teacher'.
+ */
+router.patch('/users/:parentId/role', async (req, res, next) => {
   try {
     await ensureParentRoleColumn();
     const targetParentId = Number(req.params.parentId);
@@ -460,11 +538,11 @@ router.patch('/users/:parentId/role', requireOwner, async (req, res, next) => {
     if (!Number.isInteger(targetParentId) || targetParentId <= 0) {
       return res.status(400).json({ error: 'Invalid user ID.' });
     }
-    if (nextRole !== 'parent' && nextRole !== 'admin') {
-      return res.status(400).json({ error: 'Role must be either "parent" or "admin".' });
+    if (!['parent', 'teacher', 'admin'].includes(nextRole)) {
+      return res.status(400).json({ error: 'Role must be "parent", "teacher", or "admin".' });
     }
     if (targetParentId === req.parent.id) {
-      return res.status(400).json({ error: 'You cannot change your own Owner role.' });
+      return res.status(400).json({ error: 'You cannot change your own role.' });
     }
 
     const [rows] = await pool.query(
@@ -474,8 +552,15 @@ router.patch('/users/:parentId/role', requireOwner, async (req, res, next) => {
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Account not found.' });
     }
-    if (resolveEffectiveRole(rows[0]) === 'owner') {
+    const currentRole = resolveEffectiveRole(rows[0]);
+    if (currentRole === 'owner') {
       return res.status(400).json({ error: 'Cannot modify another Owner account.' });
+    }
+    if ((nextRole === 'admin' || currentRole === 'admin') && req.parent.role !== 'owner') {
+      return res.status(403).json({
+        error: 'Only the app Owner can grant or revoke Administrator roles.',
+        code: 'OWNER_REQUIRED',
+      });
     }
 
     await pool.query('UPDATE parents SET role = ? WHERE id = ?', [nextRole, targetParentId]);

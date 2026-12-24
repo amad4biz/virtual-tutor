@@ -1,4 +1,4 @@
-export type UserRole = 'parent' | 'admin' | 'owner';
+export type UserRole = 'parent' | 'teacher' | 'admin' | 'owner';
 export type ApprovalStatus = 'approved' | 'pending' | 'rejected';
 export type ActivitySegment = 'pending' | 'active' | 'cooling' | 'not_using' | 'rejected';
 
@@ -7,6 +7,7 @@ export interface ParentAccount {
   email: string;
   name: string;
   role?: UserRole;
+  classroomName?: string | null;
   approvalStatus?: ApprovalStatus;
   emailVerified?: boolean;
   islamicStudiesEnabled?: boolean;
@@ -29,6 +30,8 @@ export interface RegisterPayload {
   email: string;
   password: string;
   pinCode: string;
+  accountType?: 'parent' | 'teacher';
+  classroomName?: string;
   coppaConsent: boolean;
   islamicStudiesEnabled?: boolean;
   website?: string;
@@ -65,6 +68,7 @@ export interface StudentProfile {
   parentId?: number;
   name: string;
   gradeLevel: number; // 0 = Kindergarten, 1..6 = Grades 1-6
+  classroomGroup?: string | null;
   avatarEmoji: string;
   avatarColor: string;
   starsTotal: number;
@@ -226,9 +230,18 @@ export interface ComprehensionCompleteResponse {
 export interface CreateStudentPayload {
   name: string;
   gradeLevel: number;
+  classroomGroup?: string | null;
   avatarEmoji: string;
   avatarColor: string;
   readingCheckMode?: ReadingCheckMode;
+}
+
+export interface BulkCreateStudentItem {
+  name: string;
+  gradeLevel?: number;
+  classroomGroup?: string | null;
+  avatarEmoji?: string;
+  avatarColor?: string;
 }
 
 export interface SlideVisualFractionBar {
@@ -804,6 +817,7 @@ export interface AdminFamilyRow {
   name: string;
   email: string;
   role: UserRole;
+  classroomName?: string | null;
   approvalStatus: ApprovalStatus;
   approvedAt?: string | null;
   rejectionReason?: string | null;
@@ -843,6 +857,7 @@ export interface AdminOverviewResponse {
   engagementStats?: AdminEngagementStats;
   platformStats: {
     totalFamilies: number;
+    totalTeachers?: number;
     totalStudents: number;
     optedInFamilies: number;
     emailsSent30d: number;
