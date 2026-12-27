@@ -188,6 +188,21 @@ export class IslamicService {
     return this.http.post<HifzEvaluationResult>('/api/islamic/hifz/evaluate', formData);
   }
 
+  evaluateLessonPhrase(payload: {
+    studentId: number;
+    slug: string;
+    lineId: string;
+    audioBlob: Blob;
+  }): Observable<HifzEvaluationResult> {
+    const ext = this.audioExtForBlob(payload.audioBlob);
+    const formData = new FormData();
+    formData.append('studentId', String(payload.studentId));
+    formData.append('slug', payload.slug);
+    formData.append('lineId', payload.lineId);
+    formData.append('audio', payload.audioBlob, `lesson-phrase.${ext}`);
+    return this.http.post<HifzEvaluationResult>('/api/islamic/lessons/evaluate-phrase', formData);
+  }
+
   synthesizeArabicSpeech(text: string): Observable<Blob> {
     return this.http.post(
       '/api/tts/speak',

@@ -1035,6 +1035,79 @@ router.post('/qaida/evaluate', audioUpload.single('audio'), async (req, res, nex
 });
 
 /**
+ * POST /api/islamic/lessons/evaluate-phrase
+ * COPPA-safe transient AI audio check for repeating a single Arabic phrase from an
+ * Islamic lesson (e.g., Azan or Iqamat repeatLines). Deletes temp audio immediately in finally.
+ */
+router.post('/lessons/evaluate-phrase', audioUpload.single('audio'), async (req, res, next) => {
+  const uploadedPath = req.file?.path;
+  try {
+    await ensureIslamicTables();
+    if (!uploadedPath) {
+      return res.status(400).json({ error: 'Please record yourself repeating the phrase first.' });
+    }
+
+    const student = await resolveOwnedStudent(req.body?.studentId, req.parent.id);
+    const slug = String(req.body?.slug || '').trim();
+    const lineId = String(req.body?.lineId || '').trim();
+
+    const lesson = ISLAMIC_LESSONS.find((l) => l.slug === slug);
+    const line = lesson?.repeatLines?.find((ln) => ln.id === lineId);
+    if (!lesson || !line) {
+      return res.status(400).json({ error: 'Invalid lesson or phrase ID.' });
+    }
+
+    const isStaff = req.parent?.role === 'owner' || req.parent?.role === 'admin';
+    if (!isStaff) {
+      const quota = await checkDailyFeatureQuota({
+        parentId: req.parent.id,
+        feature: 'hifz_evaluate',
+        maxPerDay: Number(process.env.MAX_HIFZ_CHECKS_PER_DAY || 30),
+      });
+      if (!quota.allowed) {
+        return res.status(429).json({
+          error: `Daily AI pronunciation check limit (${quota.limit}/day) reached. You can still listen & record yourself unlimited times!`,
+          code: 'HIFZ_DAILY_QUOTA',
+        });
+      }
+    }
+
+    const audioBuffer = await fs.readFile(uploadedPath);
+    if (!audioBuffer || audioBuffer.length < 300) {
+      return res.status(400).json({
+        error: 'Recording was too short. Repeat the Arabic phrase clearly, then tap Stop & Check!',
+      });
+    }
+
+    const evaluation = await evaluateHifzRecitation({
+      audioBuffer,
+      mimeType: req.file.mimetype || 'audio/webm',
+      mode: 'hifz',
+      surahName: lesson.title,
+      ayahNumber: Number(line.step || 1),
+      expectedArabic: line.arabic,
+      expectedTransliteration: line.transliteration,
+      gradeLevel: student.grade_level,
+      studentName: student.name,
+      parentId: req.parent.id,
+      studentId: student.id,
+    });
+
+    return res.json({
+      slug,
+      lineId,
+      ...evaluation,
+    });
+  } catch (err) {
+    return next(err);
+  } finally {
+    if (uploadedPath) {
+      await fs.unlink(uploadedPath).catch(() => {});
+    }
+  }
+});
+
+/**
  * POST /api/islamic/lessons/complete
  * Marks a K–6 Islamic Studies lesson completed and awards stars.
  */

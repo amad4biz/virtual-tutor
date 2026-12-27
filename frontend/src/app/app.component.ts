@@ -55,6 +55,13 @@ export class AppComponent implements OnInit, OnDestroy {
 
   readonly isTeacher = computed<boolean>(() => this.authService.parent()?.role === 'teacher');
 
+  readonly profileSwitchLocked = computed<boolean>(() => {
+    const p = this.parent();
+    if (!p || this.dashboardService.students().length <= 1) return false;
+    if (p.profileSwitchPinRequired !== undefined) return Boolean(p.profileSwitchPinRequired);
+    return p.role !== 'teacher';
+  });
+
   readonly hasChildProfile = computed<boolean>(
     () => this.dashboardService.students().length > 0 && this.activeStudent().id > 0
   );

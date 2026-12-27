@@ -2401,3 +2401,319 @@
   max-height: 320px;
   object-fit: cover;
 }
+
+/* ---- Worship Repeat & Learn Studio (Azan & Iqamat) ---- */
+.repeat-studio-box {
+  background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 48%);
+  border: 2px solid #99f6e4;
+  border-radius: 18px;
+  padding: 1.1rem 1.15rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.repeat-studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.repeat-studio-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
+.repeat-studio-title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #0f172a;
+}
+
+.repeat-studio-primary-btns {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.repeat-studio-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.75rem;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.repeat-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.repeat-ctrl-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #475569;
+  margin-right: 0.15rem;
+}
+
+.repeat-ctrl-pill {
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  border-radius: 999px;
+  padding: 0.28rem 0.68rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.repeat-ctrl-pill:hover {
+  border-color: #0f766e;
+  color: #0f766e;
+}
+
+.repeat-ctrl-pill.active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.repeat-studio-status {
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: #e0f2fe;
+  border: 1.5px solid #7dd3fc;
+  color: #0c4a6e;
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+.repeat-studio-status.your-turn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.repeat-spotlight-card {
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+.repeat-spotlight-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.repeat-arabic-big {
+  font-family: 'Noto Naskh Arabic', 'Amiri', serif;
+  font-size: clamp(1.65rem, 3.6vw, 2.35rem);
+  line-height: 1.7;
+  color: #0f172a;
+  font-weight: 700;
+  margin: 0.2rem 0;
+}
+
+.repeat-translit {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f766e;
+}
+
+.repeat-meaning {
+  font-size: 0.95rem;
+  color: #334155;
+  font-style: italic;
+}
+
+.repeat-memory-mask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem 1rem;
+  background: #f8fafc;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 520px;
+}
+
+.repeat-meaning-hint {
+  margin: 0;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.repeat-note-chip {
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.repeat-response-chip {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  border-radius: 10px;
+  padding: 0.38rem 0.75rem;
+  font-size: 0.84rem;
+}
+
+.repeat-spotlight-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.repeat-self-playback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.repeat-lines-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.repeat-line-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.65rem 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.repeat-line-row:hover {
+  border-color: #14b8a6;
+  background: #f0fdfa;
+}
+
+.repeat-line-row.active {
+  border-color: #0f766e;
+  background: #ccfbf1;
+  box-shadow: 0 2px 10px rgba(15, 118, 110, 0.12);
+}
+
+.repeat-line-row.practiced:not(.active) {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.repeat-line-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.repeat-line-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.repeat-line-ar {
+  font-family: 'Noto Naskh Arabic', 'Amiri', serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.55;
+  text-align: right;
+}
+
+.repeat-line-sub {
+  font-size: 0.84rem;
+  color: #475569;
+  margin-top: 0.1rem;
+}
+
+.repeat-line-masked {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.repeat-line-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.repeat-count-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+  padding: 0.12rem 0.5rem;
+  white-space: nowrap;
+}
+
+.repeat-check-icon {
+  font-size: 1rem;
+}
+
+@media (max-width: 640px) {
+  .repeat-line-row {
+    flex-wrap: wrap;
+  }
+
+  .repeat-line-right {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+  }
+}

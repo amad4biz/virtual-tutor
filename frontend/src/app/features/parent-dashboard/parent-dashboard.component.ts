@@ -57,6 +57,14 @@ export class ParentDashboardComponent implements OnInit {
   readonly familyIslamicEnabled = computed<boolean>(() =>
     Boolean(this.parent()?.islamicStudiesEnabled)
   );
+  readonly profileSwitchPinRequired = computed<boolean>(() => {
+    const p = this.parent();
+    if (!p) return true;
+    if (p.profileSwitchPinRequired !== undefined) return Boolean(p.profileSwitchPinRequired);
+    return p.role !== 'teacher';
+  });
+  readonly isSavingProfilePinPref = signal<boolean>(false);
+  readonly profilePinPrefNotice = signal<string | null>(null);
   readonly showIslamicAssignCard = computed<boolean>(
     () =>
       this.isAdminOrOwner() ||
@@ -294,6 +302,28 @@ export class ParentDashboardComponent implements OnInit {
   }
 
   // PIN Keypad Actions
+
+  toggleProfileSwitchPinRequired(enabled: boolean): void {
+    if (this.isSavingProfilePinPref()) return;
+    this.isSavingProfilePinPref.set(true);
+    this.profilePinPrefNotice.set(null);
+    this.errorMessage.set(null);
+
+    this.authService.updateFamilyPreferences({ profileSwitchPinRequired: enabled }).subscribe({
+      next: () => {
+        this.isSavingProfilePinPref.set(false);
+        this.profilePinPrefNotice.set(
+          enabled ? 'Parent PIN required to switch profiles' : 'Open profile switching'
+        );
+      },
+      error: (err) => {
+        this.isSavingProfilePinPref.set(false);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not update profile switch lock right now.'
+        );
+      },
+    });
+  }
 
   toggleFamilyIslamicOptIn(enabled: boolean): void {
     if (this.isSavingIslamicOptIn()) return;

@@ -20,6 +20,7 @@ import {
   HifzEvaluationResult,
   IslamicLesson,
   IslamicOverviewResponse,
+  IslamicRepeatLine,
   ReadingCheckMode,
   ReadingEvaluationResult,
   WordDefinitionResult,
@@ -103,7 +104,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   // Local-only in-browser recording ("Record & Compare") + optional AI Recitation Check
   readonly isRecordingSelf = signal<boolean>(false);
-  readonly recordingMode = signal<'self' | 'ai' | 'qaida'>('self');
+  readonly recordingMode = signal<'self' | 'ai' | 'qaida' | 'phrase_self' | 'phrase_ai'>('self');
   readonly selfRecordingUrl = signal<string | null>(null);
   readonly isCheckingRecitation = signal<boolean>(false);
   readonly hifzEvaluation = signal<HifzEvaluationResult | null>(null);
@@ -147,6 +148,36 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly lessonCorrectCount = signal<number>(0);
   readonly showLessonHint = signal<boolean>(false);
   readonly isSavingLesson = signal<boolean>(false);
+
+  // ---- Worship Repeat & Learn Studio state (Azan & Iqamat) ----
+  readonly selectedRepeatLineIndex = signal<number>(0);
+  readonly repeatLineMode = signal<'read' | 'arabic' | 'memory'>('read');
+  readonly repeatLinePeekedIds = signal<Set<string>>(new Set());
+  readonly practicedRepeatLineIds = signal<Set<string>>(new Set());
+  readonly repeatLineCountTarget = signal<1 | 3 | 5>(3);
+  readonly repeatLineTeacherPause = signal<boolean>(true);
+  readonly repeatLineSpeed = signal<number>(0.85);
+  readonly isPlayingRepeatStudio = signal<boolean>(false);
+  readonly isRepeatStudioPausing = signal<boolean>(false);
+  readonly repeatStudioStatus = signal<string>('');
+  readonly repeatStudioLoopCount = signal<number>(0);
+  readonly isCheckingRepeatPhrase = signal<boolean>(false);
+  readonly repeatPhraseEvaluation = signal<HifzEvaluationResult | null>(null);
+  readonly repeatPhraseMicError = signal<string | null>(null);
+  readonly activeRepeatLines = computed<IslamicRepeatLine[]>(
+    () => this.activeLesson()?.repeatLines || []
+  );
+  readonly activeRepeatLine = computed<IslamicRepeatLine | null>(() => {
+    const lines = this.activeRepeatLines();
+    if (lines.length === 0) return null;
+    const idx = Math.max(0, Math.min(lines.length - 1, this.selectedRepeatLineIndex()));
+    return lines[idx] || lines[0];
+  });
+  readonly practicedRepeatLinesCount = computed<number>(() => {
+    const lines = this.activeRepeatLines();
+    const practiced = this.practicedRepeatLineIds();
+    return lines.filter((l) => practiced.has(l.id)).length;
+  });
 
   // ---- Story Read-Aloud Coach state (matching main Reading Coach) ----
   readonly storyFullView = signal<boolean>(true);
@@ -363,6 +394,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   private arabicAudioEl: HTMLAudioElement | null = null;
   private readonly arabicAudioCache = new Map<string, string>();
   private blendSequenceToken = 0;
+  private repeatStudioToken = 0;
   private wordTapToken = 0;
   private pauseTimer: ReturnType<typeof setTimeout> | null = null;
   private wordRepeatTimer: ReturnType<typeof setTimeout> | null = null;
@@ -400,6 +432,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.blendSequenceToken++;
+    this.stopRepeatStudio();
     this.stopAudioPlayback();
     this.stopArabicAudio();
     this.stopStoryListen();
@@ -467,6 +500,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.blendSequenceToken++;
     this.isBlendingSequence.set(false);
     this.qaidaActivePieceIndex.set(-1);
+    this.stopRepeatStudio();
     this.stopAudioPlayback();
     this.stopArabicAudio();
     this.stopStoryListen();
@@ -1069,10 +1103,14 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.currentRepeat.set(0);
   }
 
-  // Browser mic recording: 'self' stays 100% local, 'ai' checks Hifz ayat, 'qaida' checks joined Arabic word
-  async toggleSelfRecording(mode: 'self' | 'ai' | 'qaida' = 'self'): Promise<void> {
+  // Browser mic recording: 'self' stays 100% local, 'ai' checks Hifz ayat, 'qaida' checks joined Arabic word,
+  // 'phrase_self'/'phrase_ai' records or checks Azan/Iqamat Repeat & Learn lines
+  async toggleSelfRecording(
+    mode: 'self' | 'ai' | 'qaida' | 'phrase_self' | 'phrase_ai' = 'self'
+  ): Promise<void> {
     this.micError.set(null);
     this.qaidaMicError.set(null);
+    this.repeatPhraseMicError.set(null);
     if (this.isRecordingSelf()) {
       this.stopSelfRecording();
       return;
@@ -1080,6 +1118,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     if (mode === 'ai' && !this.showHifzRecitationCheck()) {
       return;
     }
+    this.stopRepeatStudio();
     this.stopAudioPlayback();
     this.stopArabicAudio();
     this.clearSelfRecordingUrl();
@@ -1087,12 +1126,15 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       this.hifzEvaluation.set(null);
     } else if (mode === 'qaida') {
       this.qaidaEvaluation.set(null);
+    } else if (mode === 'phrase_ai' || mode === 'phrase_self') {
+      this.repeatPhraseEvaluation.set(null);
     }
     this.recordingMode.set(mode);
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       const msg = 'Microphone recording is not supported in this browser.';
       if (mode === 'qaida') this.qaidaMicError.set(msg);
+      else if (mode === 'phrase_self' || mode === 'phrase_ai') this.repeatPhraseMicError.set(msg);
       else this.micError.set(msg);
       return;
     }
@@ -1117,7 +1159,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
         if (blob.size < 400) {
           const shortMsg = 'Recording was too short to hear — tap Record and read aloud clearly for a second or two!';
           if (this.recordingMode() === 'qaida') this.qaidaMicError.set(shortMsg);
-          else if (this.recordingMode() === 'ai') this.micError.set(shortMsg);
+          else if (this.recordingMode() === 'phrase_self' || this.recordingMode() === 'phrase_ai') {
+            this.repeatPhraseMicError.set(shortMsg);
+          } else if (this.recordingMode() === 'ai') this.micError.set(shortMsg);
           return;
         }
         const url = URL.createObjectURL(blob);
@@ -1126,6 +1170,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
           this.submitAiRecitationCheck(blob);
         } else if (this.recordingMode() === 'qaida') {
           this.submitQaidaWordCheck(blob);
+        } else if (this.recordingMode() === 'phrase_ai') {
+          this.submitLessonPhraseCheck(blob);
         }
       };
       this.mediaRecorder = recorder;
@@ -1134,9 +1180,45 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     } catch {
       const msg = 'Please allow microphone access to record your reading.';
       if (mode === 'qaida') this.qaidaMicError.set(msg);
+      else if (mode === 'phrase_self' || mode === 'phrase_ai') this.repeatPhraseMicError.set(msg);
       else this.micError.set(msg);
       this.isRecordingSelf.set(false);
     }
+  }
+
+  private submitLessonPhraseCheck(audioBlob: Blob): void {
+    const lesson = this.activeLesson();
+    const line = this.activeRepeatLine();
+    const studentId = this.activeStudent().id;
+    if (!lesson || !line || !studentId) return;
+
+    this.isCheckingRepeatPhrase.set(true);
+    this.repeatPhraseMicError.set(null);
+    this.islamicService
+      .evaluateLessonPhrase({
+        studentId,
+        slug: lesson.slug,
+        lineId: line.id,
+        audioBlob,
+      })
+      .subscribe({
+        next: (result) => {
+          this.isCheckingRepeatPhrase.set(false);
+          this.repeatPhraseEvaluation.set(result);
+          if (result.passed) {
+            this.markRepeatLinePracticed(line.id);
+            this.celebrationService.celebrateQuickWin(
+              `MashaAllah, ${this.activeStudent().name}! Beautiful recitation (${result.accuracyPct}% match)!`
+            );
+          }
+        },
+        error: (err) => {
+          this.isCheckingRepeatPhrase.set(false);
+          this.repeatPhraseMicError.set(
+            err?.error?.error || 'Could not check your recitation right now. Listen & try again!'
+          );
+        },
+      });
   }
 
   private submitQaidaWordCheck(audioBlob: Blob): void {
@@ -1611,7 +1693,11 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     }
   }
 
-  private speakArabicPromise(arabicText: string, fallbackEnglish = ''): Promise<void> {
+  private speakArabicPromise(
+    arabicText: string,
+    fallbackEnglish = '',
+    playbackRate = 1
+  ): Promise<void> {
     return new Promise((resolve) => {
       const clean = String(arabicText || '').trim();
       if (!clean) {
@@ -1622,6 +1708,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
       const playBlobUrl = (url: string) => {
         this.stopArabicAudio();
         const audio = new Audio(url);
+        audio.playbackRate = playbackRate;
         this.arabicAudioEl = audio;
         this.isSpeakingArabic.set(true);
         audio.onended = () => {
@@ -1799,6 +1886,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   // =========================================================================
 
   openLesson(lesson: IslamicLesson): void {
+    this.stopRepeatStudio();
     this.stopStoryListen();
     this.stopStoryRecording(false);
     this.clearStoryRecording();
@@ -1806,6 +1894,12 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.stopArabicAudio();
     this.selectedLessonSlug.set(lesson.slug);
     this.lessonSlideIndex.set(0);
+    this.selectedRepeatLineIndex.set(0);
+    this.repeatLineMode.set('read');
+    this.repeatLinePeekedIds.set(new Set());
+    this.repeatPhraseEvaluation.set(null);
+    this.repeatPhraseMicError.set(null);
+    this.clearSelfRecordingUrl();
     this.storyFullView.set(lesson.category === 'Inspiring Story' || Boolean(lesson.readingStory));
     this.storyRulerEnabled.set(false);
     this.storyActiveSentenceIndex.set(0);
@@ -1837,11 +1931,174 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   }
 
   closeLesson(): void {
+    this.stopRepeatStudio();
     this.stopStoryListen();
     this.stopStoryRecording(false);
     this.voiceService.stop();
     this.stopArabicAudio();
     this.inLessonQuiz.set(false);
+  }
+
+  // =========================================================================
+  // Worship Repeat & Learn Studio (Azan & Iqamat)
+  // =========================================================================
+
+  stopRepeatStudio(): void {
+    this.repeatStudioToken++;
+    this.stopArabicAudio();
+    this.isPlayingRepeatStudio.set(false);
+    this.isRepeatStudioPausing.set(false);
+    this.repeatStudioStatus.set('');
+    this.repeatStudioLoopCount.set(0);
+  }
+
+  selectRepeatLine(index: number, autoPlay = true): void {
+    const lines = this.activeRepeatLines();
+    if (index < 0 || index >= lines.length) return;
+    this.stopRepeatStudio();
+    this.selectedRepeatLineIndex.set(index);
+    this.repeatPhraseEvaluation.set(null);
+    this.repeatPhraseMicError.set(null);
+    this.clearSelfRecordingUrl();
+    if (autoPlay) {
+      const line = lines[index];
+      void this.speakArabicPromise(line.arabic, line.transliteration, this.repeatLineSpeed());
+    }
+  }
+
+  setRepeatLineMode(mode: 'read' | 'arabic' | 'memory'): void {
+    this.repeatLineMode.set(mode);
+    this.repeatLinePeekedIds.set(new Set());
+  }
+
+  toggleRepeatLinePeek(lineId: string): void {
+    this.repeatLinePeekedIds.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineId)) next.delete(lineId);
+      else next.add(lineId);
+      return next;
+    });
+  }
+
+  isRepeatLinePeeked(lineId: string): boolean {
+    return this.repeatLinePeekedIds().has(lineId);
+  }
+
+  markRepeatLinePracticed(lineId: string): void {
+    this.practicedRepeatLineIds.update((prev) => {
+      if (prev.has(lineId)) return prev;
+      const next = new Set(prev);
+      next.add(lineId);
+      return next;
+    });
+  }
+
+  toggleRepeatLinePracticed(lineId: string): void {
+    this.practicedRepeatLineIds.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineId)) next.delete(lineId);
+      else next.add(lineId);
+      return next;
+    });
+  }
+
+  isRepeatLinePracticed(lineId: string): boolean {
+    return this.practicedRepeatLineIds().has(lineId);
+  }
+
+  private waitRepeatPause(ms: number, token: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      setTimeout(() => resolve(this.repeatStudioToken === token), ms);
+    });
+  }
+
+  async playSelectedRepeatLineLoop(): Promise<void> {
+    const line = this.activeRepeatLine();
+    if (!line) return;
+    if (this.isPlayingRepeatStudio()) {
+      this.stopRepeatStudio();
+      return;
+    }
+
+    const token = ++this.repeatStudioToken;
+    const total = this.repeatLineCountTarget();
+    this.stopStoryListen();
+    this.voiceService.stop();
+    this.isPlayingRepeatStudio.set(true);
+    this.isRepeatStudioPausing.set(false);
+
+    for (let rep = 1; rep <= total; rep++) {
+      if (this.repeatStudioToken !== token) return;
+      this.repeatStudioLoopCount.set(rep);
+      this.isRepeatStudioPausing.set(false);
+      this.repeatStudioStatus.set(`🔊 Listening (${rep}/${total}) — Step ${line.step}`);
+      await this.speakArabicPromise(line.arabic, line.transliteration, this.repeatLineSpeed());
+      if (this.repeatStudioToken !== token) return;
+
+      if (this.repeatLineTeacherPause()) {
+        this.isRepeatStudioPausing.set(true);
+        this.repeatStudioStatus.set(`🗣️ Your turn! Repeat Step ${line.step} aloud (${rep}/${total})...`);
+        const ok = await this.waitRepeatPause(3200, token);
+        if (!ok) return;
+      } else if (rep < total) {
+        const ok = await this.waitRepeatPause(550, token);
+        if (!ok) return;
+      }
+    }
+
+    if (this.repeatStudioToken === token) {
+      this.markRepeatLinePracticed(line.id);
+      this.isPlayingRepeatStudio.set(false);
+      this.isRepeatStudioPausing.set(false);
+      this.repeatStudioStatus.set('');
+      this.repeatStudioLoopCount.set(0);
+    }
+  }
+
+  async playAllRepeatLines(): Promise<void> {
+    const lines = this.activeRepeatLines();
+    if (lines.length === 0) return;
+    if (this.isPlayingRepeatStudio()) {
+      this.stopRepeatStudio();
+      return;
+    }
+
+    const token = ++this.repeatStudioToken;
+    this.stopStoryListen();
+    this.voiceService.stop();
+    this.isPlayingRepeatStudio.set(true);
+    this.isRepeatStudioPausing.set(false);
+
+    for (let i = 0; i < lines.length; i++) {
+      if (this.repeatStudioToken !== token) return;
+      const line = lines[i];
+      this.selectedRepeatLineIndex.set(i);
+      this.isRepeatStudioPausing.set(false);
+      this.repeatStudioStatus.set(`🔊 Line ${i + 1} of ${lines.length} — Listen closely`);
+      await this.speakArabicPromise(line.arabic, line.transliteration, this.repeatLineSpeed());
+      if (this.repeatStudioToken !== token) return;
+
+      if (this.repeatLineTeacherPause()) {
+        this.isRepeatStudioPausing.set(true);
+        this.repeatStudioStatus.set(`🗣️ Your turn! Repeat Line ${i + 1} aloud...`);
+        const ok = await this.waitRepeatPause(3400, token);
+        if (!ok) return;
+      } else {
+        const ok = await this.waitRepeatPause(650, token);
+        if (!ok) return;
+      }
+
+      this.markRepeatLinePracticed(line.id);
+    }
+
+    if (this.repeatStudioToken === token) {
+      this.isPlayingRepeatStudio.set(false);
+      this.isRepeatStudioPausing.set(false);
+      this.repeatStudioStatus.set('');
+      this.celebrationService.celebrateQuickWin(
+        `MashaAllah, ${this.activeStudent().name}! You practiced all ${lines.length} lines!`
+      );
+    }
   }
 
   setStoryViewMode(fullStory: boolean): void {

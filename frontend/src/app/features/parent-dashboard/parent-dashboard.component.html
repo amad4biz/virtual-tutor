@@ -1471,6 +1471,31 @@
         }
       }
 
+      <!-- Sibling Profile Switch Lock (Parent PIN Guard) -->
+      <div class="card email-optin-line">
+        <label class="email-optin-label">
+          <input
+            type="checkbox"
+            [checked]="profileSwitchPinRequired()"
+            [disabled]="isSavingProfilePinPref()"
+            (change)="toggleProfileSwitchPinRequired($any($event.target).checked)"
+          />
+          <span>
+            🔒 <strong>{{ isTeacher() ? 'Classroom Profile Lock:' : 'Sibling Profile Lock:' }}</strong>
+            Require the 4-digit {{ isTeacher() ? 'Teacher' : 'Parent' }} PIN before switching to another {{ isTeacher() ? 'student’s' : 'sibling’s' }} profile or signing out
+          </span>
+        </label>
+        <div class="email-optin-right">
+          @if (profilePinPrefNotice()) {
+            <span class="badge badge-green">✅ {{ profilePinPrefNotice() }}</span>
+          } @else {
+            <span class="badge" [class.badge-teal]="profileSwitchPinRequired()" [class.badge-blue]="!profileSwitchPinRequired()">
+              {{ profileSwitchPinRequired() ? 'ON (Protected)' : 'OFF (Open)' }}
+            </span>
+          }
+        </div>
+      </div>
+
       <!-- Simple 1-Line Optional Curriculum Opt-In (Islamic Studies) -->
       @if (showIslamicOptInToggle()) {
         <div class="card email-optin-line">

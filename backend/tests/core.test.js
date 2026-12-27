@@ -12,6 +12,7 @@ import {
 } from '../middleware/auth.js';
 import { evaluateFeatureAccess } from '../middleware/featureGate.js';
 import { classifyFamilyEngagement } from '../routes/admin.js';
+import { resolveProfileSwitchPinRequired } from '../routes/auth.js';
 import { buildAssignmentSummary, canAccessIslamicStudies } from '../routes/islamic.js';
 import {
   createConcurrencyLimiter,
@@ -807,6 +808,34 @@ test('Salah prayer lessons cover 5 daily prayer rakah counts, step-by-step postu
   }
 });
 
+test('Worship Azan and Iqamat lessons include complete repeatLines, slides, and valid quizzes', () => {
+  const azan = ISLAMIC_LESSONS.find((l) => l.slug === 'g16-azan-call-to-prayer');
+  assert.ok(azan);
+  assert.equal(azan.category, 'Worship');
+  assert.equal(azan.repeatLines.length, 8);
+  assert.ok(azan.repeatLines.some((ln) => ln.arabic.includes('الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ')));
+  for (const ln of azan.repeatLines) {
+    assert.ok(ln.id && ln.step > 0 && ln.arabic && ln.transliteration && ln.meaning && ln.repeatLabel);
+  }
+  assert.equal(azan.questions.length, 5);
+  for (const q of azan.questions) {
+    assert.ok(q.choices.length === 4 && q.choices.includes(q.correctChoice));
+  }
+
+  const iqamat = ISLAMIC_LESSONS.find((l) => l.slug === 'g16-iqamat-call-to-stand');
+  assert.ok(iqamat);
+  assert.equal(iqamat.category, 'Worship');
+  assert.equal(iqamat.repeatLines.length, 8);
+  assert.ok(iqamat.repeatLines.some((ln) => ln.arabic.includes('قَدْ قَامَتِ الصَّلَاةُ')));
+  for (const ln of iqamat.repeatLines) {
+    assert.ok(ln.id && ln.step > 0 && ln.arabic && ln.transliteration && ln.meaning && ln.repeatLabel);
+  }
+  assert.equal(iqamat.questions.length, 5);
+  for (const q of iqamat.questions) {
+    assert.ok(q.choices.length === 4 && q.choices.includes(q.correctChoice));
+  }
+});
+
 test('Islamic Studies per-family opt-in hides module by default and allows opted-in families & staff', () => {
   assert.equal(canAccessIslamicStudies({ role: 'parent', islamicStudiesEnabled: false }), false);
   assert.equal(canAccessIslamicStudies({ role: 'parent' }), false);
@@ -1354,4 +1383,13 @@ test('Character-building reading stories provide 8 read-aloud Akhlaq/Adab storie
       assert.ok(q.choices.includes(q.correctChoice));
     }
   }
+});
+
+test('Profile switch Parent PIN lock defaults ON for families, OFF for teachers, and respects explicit overrides', () => {
+  assert.equal(resolveProfileSwitchPinRequired({ role: 'parent' }), true);
+  assert.equal(resolveProfileSwitchPinRequired({ role: 'parent', profile_switch_pin_required: 1 }), true);
+  assert.equal(resolveProfileSwitchPinRequired({ role: 'parent', profile_switch_pin_required: 0 }), false);
+  assert.equal(resolveProfileSwitchPinRequired({ role: 'teacher' }), false);
+  assert.equal(resolveProfileSwitchPinRequired({ role: 'teacher', profile_switch_pin_required: 1 }), true);
+  assert.equal(resolveProfileSwitchPinRequired({ role: 'owner' }), true);
 });

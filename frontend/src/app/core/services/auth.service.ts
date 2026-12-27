@@ -133,7 +133,8 @@ export class AuthService {
   }
 
   updateFamilyPreferences(payload: {
-    islamicStudiesEnabled: boolean;
+    islamicStudiesEnabled?: boolean;
+    profileSwitchPinRequired?: boolean;
   }): Observable<{ parent: ParentAccount }> {
     return this.http.put<{ parent: ParentAccount }>('/api/auth/preferences', payload).pipe(
       tap((res) => {
@@ -165,6 +166,14 @@ export class AuthService {
           }
         })
       );
+  }
+
+  /**
+   * One-shot Parent PIN check for switching child profiles or signing out,
+   * without leaving the Parent Dashboard unlocked in sessionStorage.
+   */
+  verifyPinOneShot(pinCode: string): Observable<{ verified: boolean }> {
+    return this.http.post<{ verified: boolean }>('/api/auth/verify-pin', { pinCode });
   }
 
   updatePin(payload: {

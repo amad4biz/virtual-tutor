@@ -32,6 +32,24 @@ export class ProfilePickerComponent implements OnInit {
 
   readonly isTeacher = computed<boolean>(() => this.parent()?.role === 'teacher');
 
+  readonly profileSwitchPinRequired = computed<boolean>(() => {
+    const p = this.parent();
+    if (!p) return true;
+    if (p.profileSwitchPinRequired !== undefined) return Boolean(p.profileSwitchPinRequired);
+    return p.role !== 'teacher';
+  });
+
+  readonly isParentPinUnlocked = this.authService.parentPinUnlocked;
+
+  // Parent PIN modal state for switching to a sibling or signing out
+  readonly pendingAction = signal<
+    { type: 'switch'; child: StudentProfile } | { type: 'signout' } | null
+  >(null);
+  readonly pinDigits = signal<string>('');
+  readonly pinError = signal<string | null>(null);
+  readonly isVerifyingPin = signal<boolean>(false);
+  readonly pinPadNumbers = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
   readonly searchQuery = signal<string>('');
   readonly filteredStudents = computed<StudentProfile[]>(() => {
     const q = this.searchQuery().trim().toLowerCase();
@@ -71,14 +89,96 @@ export class ProfilePickerComponent implements OnInit {
     }
   }
 
+  isChildLocked(child: StudentProfile): boolean {
+    if (!this.profileSwitchPinRequired()) return false;
+    if (this.isParentPinUnlocked()) return false;
+    if (this.students().length <= 1) return false;
+    return child.id !== this.activeStudent().id;
+  }
+
   chooseChild(child: StudentProfile): void {
+    if (this.isChildLocked(child)) {
+      this.pendingAction.set({ type: 'switch', child });
+      this.pinDigits.set('');
+      this.pinError.set(null);
+      return;
+    }
+    this.completeSwitchToChild(child);
+  }
+
+  private completeSwitchToChild(child: StudentProfile): void {
     const previousId = this.dashboardService.activeStudentId();
     this.dashboardService.selectStudent(child.id);
     if (previousId !== child.id) {
       // Clear any previous sibling's in-progress homework session
       this.homeworkService.setActiveSession(null);
     }
+    // Always re-lock Parent PIN when handing the device to a child's workspace
+    if (this.profileSwitchPinRequired()) {
+      this.authService.lockParentDashboard();
+    }
     this.router.navigate(['/math']);
+  }
+
+  appendPinDigit(digit: string): void {
+    if (this.isVerifyingPin() || this.pinDigits().length >= 4) return;
+    const next = this.pinDigits() + digit;
+    this.pinDigits.set(next);
+    this.pinError.set(null);
+    if (next.length === 4) {
+      this.submitPinVerification(next);
+    }
+  }
+
+  backspacePin(): void {
+    if (this.isVerifyingPin()) return;
+    this.pinDigits.update((d) => d.slice(0, -1));
+    this.pinError.set(null);
+  }
+
+  clearPin(): void {
+    if (this.isVerifyingPin()) return;
+    this.pinDigits.set('');
+    this.pinError.set(null);
+  }
+
+  closePinModal(): void {
+    if (this.isVerifyingPin()) return;
+    this.pendingAction.set(null);
+    this.pinDigits.set('');
+    this.pinError.set(null);
+  }
+
+  private submitPinVerification(pinCode: string): void {
+    const action = this.pendingAction();
+    if (!action) return;
+    this.isVerifyingPin.set(true);
+    this.pinError.set(null);
+
+    this.authService.verifyPinOneShot(pinCode).subscribe({
+      next: (res) => {
+        this.isVerifyingPin.set(false);
+        if (!res.verified) {
+          this.pinDigits.set('');
+          this.pinError.set('Incorrect 4-digit PIN. Please try again.');
+          return;
+        }
+        this.pendingAction.set(null);
+        this.pinDigits.set('');
+        if (action.type === 'switch') {
+          this.completeSwitchToChild(action.child);
+        } else {
+          this.authService.logout(true);
+        }
+      },
+      error: (err) => {
+        this.isVerifyingPin.set(false);
+        this.pinDigits.set('');
+        this.pinError.set(
+          err?.error?.error || 'Incorrect 4-digit PIN. Ask Mom or Dad to try again.'
+        );
+      },
+    });
   }
 
   createFirstChild(): void {
@@ -113,6 +213,16 @@ export class ProfilePickerComponent implements OnInit {
   }
 
   signOut(): void {
+    if (
+      this.profileSwitchPinRequired() &&
+      !this.isParentPinUnlocked() &&
+      this.students().length > 0
+    ) {
+      this.pendingAction.set({ type: 'signout' });
+      this.pinDigits.set('');
+      this.pinError.set(null);
+      return;
+    }
     this.authService.logout(true);
   }
 

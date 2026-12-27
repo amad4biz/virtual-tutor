@@ -1413,6 +1413,276 @@
               </div>
             </div>
 
+            <!-- Interactive Repeat & Learn Studio (Azan & Iqamat) -->
+            @if (activeRepeatLines().length > 0) {
+              <section class="repeat-studio-box" aria-label="Repeat and Learn Arabic Phrases">
+                <div class="repeat-studio-head">
+                  <div>
+                    <div class="repeat-studio-badges">
+                      <span class="badge badge-teal">{{ lesson.emoji }} Repeat &amp; Learn Studio</span>
+                      <span class="badge badge-green">
+                        ✓ {{ practicedRepeatLinesCount() }}/{{ activeRepeatLines().length }} Lines Practiced
+                      </span>
+                    </div>
+                    <h3 class="repeat-studio-title">Listen, Pause &amp; Repeat Each Line Aloud!</h3>
+                  </div>
+
+                  <div class="repeat-studio-primary-btns">
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [class.btn-primary]="!isPlayingRepeatStudio()"
+                      [class.btn-danger]="isPlayingRepeatStudio()"
+                      (click)="playAllRepeatLines()"
+                    >
+                      {{ isPlayingRepeatStudio() ? '⏹️ Stop Playback' : '▶️ Play All (Listen & Repeat)' }}
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Controls: Display Mode, Repeat Count, Teacher Pause, Speed -->
+                <div class="repeat-studio-controls">
+                  <div class="repeat-ctrl-group" role="group" aria-label="Display mode">
+                    <button
+                      type="button"
+                      class="repeat-ctrl-pill"
+                      [class.active]="repeatLineMode() === 'read'"
+                      (click)="setRepeatLineMode('read')"
+                    >
+                      👀 Read
+                    </button>
+                    <button
+                      type="button"
+                      class="repeat-ctrl-pill"
+                      [class.active]="repeatLineMode() === 'arabic'"
+                      (click)="setRepeatLineMode('arabic')"
+                    >
+                      🔤 Arabic Only
+                    </button>
+                    <button
+                      type="button"
+                      class="repeat-ctrl-pill"
+                      [class.active]="repeatLineMode() === 'memory'"
+                      (click)="setRepeatLineMode('memory')"
+                    >
+                      🧠 Memory Peek
+                    </button>
+                  </div>
+
+                  <div class="repeat-ctrl-group" role="group" aria-label="Repeat count">
+                    <span class="repeat-ctrl-label">Repeat:</span>
+                    @for (cnt of [1, 3, 5]; track cnt) {
+                      <button
+                        type="button"
+                        class="repeat-ctrl-pill"
+                        [class.active]="repeatLineCountTarget() === cnt"
+                        (click)="repeatLineCountTarget.set($any(cnt))"
+                      >
+                        {{ cnt }}×
+                      </button>
+                    }
+                  </div>
+
+                  <div class="repeat-ctrl-group">
+                    <button
+                      type="button"
+                      class="repeat-ctrl-pill"
+                      [class.active]="repeatLineTeacherPause()"
+                      (click)="repeatLineTeacherPause.set(!repeatLineTeacherPause())"
+                    >
+                      🗣️ Repeat Pause: {{ repeatLineTeacherPause() ? 'On' : 'Off' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="repeat-ctrl-pill"
+                      (click)="repeatLineSpeed.set(repeatLineSpeed() <= 0.85 ? 0.95 : 0.8)"
+                    >
+                      {{ repeatLineSpeed() <= 0.85 ? '🐢 Slow' : '🔊 Normal' }}
+                    </button>
+                  </div>
+                </div>
+
+                @if (repeatStudioStatus()) {
+                  <div
+                    class="repeat-studio-status"
+                    [class.your-turn]="isRepeatStudioPausing()"
+                    role="status"
+                  >
+                    {{ repeatStudioStatus() }}
+                  </div>
+                }
+
+                <!-- Active Line Spotlight -->
+                @if (activeRepeatLine(); as line) {
+                  @let hiddenInMemory = repeatLineMode() === 'memory' && !isRepeatLinePeeked(line.id);
+                  <div class="repeat-spotlight-card">
+                    <div class="repeat-spotlight-top">
+                      <span class="badge badge-blue">Line {{ line.step }} of {{ activeRepeatLines().length }}</span>
+                      <span class="badge badge-gold">{{ line.repeatLabel }}</span>
+                      @if (isRepeatLinePracticed(line.id)) {
+                        <span class="badge badge-green">⭐ Practiced</span>
+                      }
+                    </div>
+
+                    @if (hiddenInMemory) {
+                      <div class="repeat-memory-mask">
+                        <p class="muted">Can you recite Line {{ line.step }} from memory?</p>
+                        <p class="repeat-meaning-hint">Hint: “{{ line.meaning }}”</p>
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-sm"
+                          (click)="toggleRepeatLinePeek(line.id)"
+                        >
+                          👀 Peek at Arabic
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="repeat-arabic-big" dir="rtl">{{ line.arabic }}</div>
+                      @if (repeatLineMode() !== 'arabic') {
+                        <div class="repeat-translit">{{ line.transliteration }}</div>
+                      }
+                      <div class="repeat-meaning">“{{ line.meaning }}”</div>
+                      @if (repeatLineMode() === 'memory') {
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-xs"
+                          (click)="toggleRepeatLinePeek(line.id)"
+                        >
+                          🙈 Hide Again
+                        </button>
+                      }
+                    }
+
+                    @if (line.note) {
+                      <div class="repeat-note-chip">✨ {{ line.note }}</div>
+                    }
+                    @if (line.responseTip) {
+                      <div class="repeat-response-chip">👂 <strong>Tip:</strong> {{ line.responseTip }}</div>
+                    }
+
+                    <div class="repeat-spotlight-actions">
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm"
+                        (click)="selectRepeatLine(selectedRepeatLineIndex(), true)"
+                      >
+                        🔊 Hear Once
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        (click)="playSelectedRepeatLineLoop()"
+                      >
+                        {{ isPlayingRepeatStudio() ? '⏹️ Stop' : '🔁 Repeat ' + repeatLineCountTarget() + '×' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [class.btn-outline]="!(isRecordingSelf() && recordingMode() === 'phrase_self')"
+                        [class.btn-danger]="isRecordingSelf() && recordingMode() === 'phrase_self'"
+                        [disabled]="isCheckingRepeatPhrase() || (isRecordingSelf() && recordingMode() !== 'phrase_self')"
+                        (click)="toggleSelfRecording('phrase_self')"
+                      >
+                        {{ isRecordingSelf() && recordingMode() === 'phrase_self' ? '⏹️ Stop Recording' : '🎙️ Record Myself' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [class.btn-gold]="!(isRecordingSelf() && recordingMode() === 'phrase_ai')"
+                        [class.btn-danger]="isRecordingSelf() && recordingMode() === 'phrase_ai'"
+                        [disabled]="isCheckingRepeatPhrase() || (isRecordingSelf() && recordingMode() !== 'phrase_ai')"
+                        (click)="toggleSelfRecording('phrase_ai')"
+                      >
+                        @if (isCheckingRepeatPhrase()) {
+                          ✨ Checking...
+                        } @else if (isRecordingSelf() && recordingMode() === 'phrase_ai') {
+                          ⏹️ Stop &amp; Check AI
+                        } @else {
+                          🤖 Check My Recitation
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [class.btn-success]="isRepeatLinePracticed(line.id)"
+                        [class.btn-outline]="!isRepeatLinePracticed(line.id)"
+                        (click)="toggleRepeatLinePracticed(line.id)"
+                      >
+                        {{ isRepeatLinePracticed(line.id) ? '✅ Practiced' : '✓ I Repeated It!' }}
+                      </button>
+                    </div>
+
+                    @if (selfRecordingUrl() && (recordingMode() === 'phrase_self' || recordingMode() === 'phrase_ai') && !isRecordingSelf()) {
+                      <div class="repeat-self-playback">
+                        <span class="muted">🎧 Your recording:</span>
+                        <audio [src]="selfRecordingUrl()!" controls></audio>
+                      </div>
+                    }
+
+                    @if (repeatPhraseMicError()) {
+                      <small class="error-inline">{{ repeatPhraseMicError() }}</small>
+                    }
+
+                    @if (repeatPhraseEvaluation(); as pEval) {
+                      <div class="ai-eval-card" [class.ai-eval-passed]="pEval.passed">
+                        <div class="ai-eval-head">
+                          <strong>🤖 AI Pronunciation Feedback</strong>
+                          <span class="badge" [class.badge-green]="pEval.passed" [class.badge-gold]="!pEval.passed">
+                            {{ pEval.accuracyPct }}% Match {{ pEval.passed ? '🌟' : '💪' }}
+                          </span>
+                        </div>
+                        @if (pEval.heardArabic) {
+                          <p class="muted" style="margin:0;font-size:.88rem;">
+                            🎧 <strong>Heard:</strong>
+                            <span dir="rtl" style="font-family:'Noto Naskh Arabic',serif;font-size:1.15rem;color:#0f172a;margin-left:6px;">
+                              {{ pEval.heardArabic }}
+                            </span>
+                          </p>
+                        }
+                        <p class="ai-praise">{{ pEval.encouragementMessage }}</p>
+                        <p class="muted ai-tip">💡 <strong>Tip:</strong> {{ pEval.tajweedTip }}</p>
+                      </div>
+                    }
+                  </div>
+                }
+
+                <!-- Full Line-by-Line Tap List -->
+                <div class="repeat-lines-grid" role="list" aria-label="All lines to repeat">
+                  @for (ln of activeRepeatLines(); track ln.id; let idx = $index) {
+                    <button
+                      type="button"
+                      role="listitem"
+                      class="repeat-line-row"
+                      [class.active]="idx === selectedRepeatLineIndex()"
+                      [class.practiced]="isRepeatLinePracticed(ln.id)"
+                      (click)="selectRepeatLine(idx, true)"
+                    >
+                      <span class="repeat-line-num">{{ ln.step }}</span>
+                      <div class="repeat-line-content">
+                        @if (repeatLineMode() === 'memory' && !isRepeatLinePeeked(ln.id)) {
+                          <div class="repeat-line-masked">🧠 Tap to practice Line {{ ln.step }} — “{{ ln.meaning }}”</div>
+                        } @else {
+                          <div class="repeat-line-ar" dir="rtl">{{ ln.arabic }}</div>
+                          <div class="repeat-line-sub">
+                            @if (repeatLineMode() !== 'arabic') {
+                              <strong>{{ ln.transliteration }}</strong> ·
+                            }
+                            <span>{{ ln.meaning }}</span>
+                          </div>
+                        }
+                      </div>
+                      <div class="repeat-line-right">
+                        <span class="repeat-count-tag">{{ ln.repeatLabel }}</span>
+                        <span class="repeat-check-icon" aria-hidden="true">
+                          {{ isRepeatLinePracticed(ln.id) ? '✅' : '🔊' }}
+                        </span>
+                      </div>
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+
             <!-- Warm Cream Book Page Box (Matching Reading Coach) -->
             <div class="islam-book-page-box" [class.large-text]="storyLargeText()">
               <div class="islam-book-head">

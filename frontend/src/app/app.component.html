@@ -3,7 +3,7 @@
     <div class="header-inner">
       <a
         class="brand"
-        [routerLink]="isAuthenticated() ? '/profiles' : '/'"
+        [routerLink]="!isAuthenticated() ? '/' : showLearnerHud() ? '/math' : '/profiles'"
         aria-label="Tutor Balal Home"
       >
         <span class="owl-badge" aria-hidden="true">
@@ -97,7 +97,7 @@
                     <span aria-hidden="true">{{ activeStudent().equippedPetEmoji }}</span>
                   }
                 </strong>
-                <small>{{ gradeLabel(activeStudent().gradeLevel) }} • Switch</small>
+                <small>{{ gradeLabel(activeStudent().gradeLevel) }} • {{ profileSwitchLocked() ? '🔒 Switch' : 'Switch' }}</small>
               </span>
             </a>
             <a class="hud-pill hud-stars" routerLink="/rewards" title="Open Star Shop & Trophy Shelf">

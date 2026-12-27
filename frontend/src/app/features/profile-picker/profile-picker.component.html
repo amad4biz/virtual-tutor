@@ -29,12 +29,21 @@
 
       <div class="profiles-grid">
         @for (child of filteredStudents(); track child.id) {
+          @let locked = isChildLocked(child);
           <button
             type="button"
             class="profile-card"
             [class.current]="child.id === activeStudent().id"
+            [class.locked-sibling]="locked"
             (click)="chooseChild(child)"
           >
+            @if (locked) {
+              <span class="sibling-lock-pill" title="Parent PIN required to switch profiles">
+                🔒 {{ isTeacher() ? 'Teacher PIN' : 'Parent PIN' }}
+              </span>
+            } @else if (child.id === activeStudent().id && students().length > 1) {
+              <span class="sibling-active-pill">✅ Currently Learning</span>
+            }
             <span class="big-avatar" [style.background]="child.avatarColor">
               {{ child.avatarEmoji }}
             </span>
@@ -54,7 +63,15 @@
                 </span>
               }
             </div>
-            <span class="tap-cta">Let’s Learn →</span>
+            <span class="tap-cta">
+              @if (locked) {
+                🔒 Switch to {{ child.name }}
+              } @else if (child.id === activeStudent().id && students().length > 1) {
+                Continue Learning →
+              } @else {
+                Let’s Learn →
+              }
+            </span>
           </button>
         }
       </div>
@@ -158,7 +175,98 @@
       @if (isStaff()) {
         <a class="btn btn-outline" routerLink="/admin">🛡️ Owner &amp; Admin Console</a>
       }
-      <button type="button" class="btn btn-outline" (click)="signOut()">🚪 Sign Out</button>
+      <button type="button" class="btn btn-outline" (click)="signOut()">
+        {{ profileSwitchPinRequired() && !isParentPinUnlocked() && students().length > 0 ? '🔒 Sign Out' : '🚪 Sign Out' }}
+      </button>
     </div>
   </div>
+
+  <!-- 4-Digit Parent PIN Gate Modal (Prevents Kids Switching Into Sibling Profiles) -->
+  @if (pendingAction(); as action) {
+    <div class="pin-modal-backdrop" role="dialog" aria-modal="true" aria-label="Parent PIN Required" (click)="closePinModal()">
+      <div class="card pin-modal-card" (click)="$event.stopPropagation()">
+        <span class="badge badge-gold">
+          🔒 {{ isTeacher() ? 'Teacher PIN Required' : 'Parent PIN Required' }}
+        </span>
+
+        @if (action.type === 'switch') {
+          <div class="pin-target-child">
+            <span class="pin-target-avatar" [style.background]="action.child.avatarColor">
+              {{ action.child.avatarEmoji }}
+            </span>
+            <div>
+              <h2>Switch to {{ action.child.name }}?</h2>
+              <p class="muted">
+                Ask {{ isTeacher() ? 'your teacher' : 'Mom or Dad' }} to enter the 4-digit PIN to switch profiles.
+              </p>
+            </div>
+          </div>
+        } @else {
+          <h2>Sign Out of Account?</h2>
+          <p class="muted">
+            Ask {{ isTeacher() ? 'your teacher' : 'Mom or Dad' }} to enter the 4-digit PIN to sign out.
+          </p>
+        }
+
+        <div class="pin-dots" aria-label="PIN entry progress">
+          @for (slot of [0, 1, 2, 3]; track slot) {
+            <span class="pin-dot" [class.filled]="pinDigits().length > slot"></span>
+          }
+        </div>
+
+        @if (pinError()) {
+          <div class="alert alert-error pin-modal-alert" role="alert">
+            <span aria-hidden="true">⚠️</span>
+            <span>{{ pinError() }}</span>
+          </div>
+        }
+
+        <div class="keypad-grid" role="group" aria-label="Numeric PIN keypad">
+          @for (num of pinPadNumbers; track num) {
+            <button
+              type="button"
+              class="keypad-btn"
+              [disabled]="isVerifyingPin()"
+              (click)="appendPinDigit(num)"
+            >
+              {{ num }}
+            </button>
+          }
+          <button
+            type="button"
+            class="keypad-btn keypad-action"
+            [disabled]="isVerifyingPin()"
+            (click)="clearPin()"
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            class="keypad-btn"
+            [disabled]="isVerifyingPin()"
+            (click)="appendPinDigit('0')"
+          >
+            0
+          </button>
+          <button
+            type="button"
+            class="keypad-btn keypad-action"
+            [disabled]="isVerifyingPin()"
+            (click)="backspacePin()"
+          >
+            ⌫
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [disabled]="isVerifyingPin()"
+          (click)="closePinModal()"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  }
 </section>

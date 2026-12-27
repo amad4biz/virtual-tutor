@@ -113,6 +113,21 @@ export async function ensureAuthHygieneSchema() {
       );
     }
 
+    const [profilePinCols] = await pool.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parents' AND COLUMN_NAME = 'profile_switch_pin_required'`
+    );
+    if (profilePinCols.length === 0) {
+      await pool.query(
+        `ALTER TABLE parents
+         ADD COLUMN profile_switch_pin_required BOOLEAN NOT NULL DEFAULT TRUE AFTER islamic_studies_enabled`
+      );
+      await pool.query(
+        `UPDATE parents SET profile_switch_pin_required = FALSE WHERE role = 'teacher'`
+      );
+    }
+
     await pool.query(`
       CREATE TABLE IF NOT EXISTS auth_action_tokens (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -190,6 +205,13 @@ async function sendVerificationEmail(parent) {
   return verifyUrl;
 }
 
+export function resolveProfileSwitchPinRequired(row) {
+  if (row && row.profile_switch_pin_required !== undefined && row.profile_switch_pin_required !== null) {
+    return Boolean(row.profile_switch_pin_required);
+  }
+  return resolveEffectiveRole(row) !== 'teacher';
+}
+
 function mapParent(row) {
   return {
     id: row.id,
@@ -200,6 +222,7 @@ function mapParent(row) {
     approvalStatus: row.approval_status || 'approved',
     emailVerified: Boolean(row.email_verified),
     islamicStudiesEnabled: Boolean(row.islamic_studies_enabled),
+    profileSwitchPinRequired: resolveProfileSwitchPinRequired(row),
     createdAt: row.created_at,
   };
 }
@@ -300,9 +323,9 @@ router.post('/register', registerLimiter, async (req, res, next) => {
       `INSERT INTO parents (
          email, name, password_hash, pin_code, role, classroom_name,
          approval_status, approved_at, last_login_at,
-         islamic_studies_enabled,
+         islamic_studies_enabled, profile_switch_pin_required,
          coppa_consent_at, coppa_consent_version, coppa_consent_ip
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), '2026-01', ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), '2026-01', ?)`,
       [
         email,
         name,
@@ -314,6 +337,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
         needsApproval ? null : new Date(),
         needsApproval ? null : new Date(),
         effectiveIslamicOptIn ? 1 : 0,
+        initialRole === 'teacher' ? 0 : 1,
         getClientIp(req).slice(0, 64),
       ]
     );
@@ -337,7 +361,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     invalidateParentAccessCache(parentId);
 
     const [[parentRow]] = await conn.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ?',
+      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ?',
       [parentId]
     );
     const [studentRows] = await conn.query(
@@ -410,7 +434,7 @@ router.post('/login', authFormLimiter, async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, rejection_reason, email_verified, islamic_studies_enabled, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, rejection_reason, email_verified, islamic_studies_enabled, profile_switch_pin_required, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
       [email]
     );
     if (rows.length === 0 || !verifySecret(password, rows[0].password_hash)) {
@@ -469,7 +493,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
   try {
     await ensureAuthHygieneSchema();
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, last_login_at, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, last_login_at, email_verified, islamic_studies_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
     if (rows.length === 0) {
@@ -497,30 +521,52 @@ router.get('/me', requireAuth, async (req, res, next) => {
 
 /**
  * PUT /api/auth/preferences
- * Parent-PIN-protected endpoint to update optional family curriculum preferences (e.g. Islamic Studies).
+ * Parent-PIN-protected endpoint to update family preferences (e.g. Islamic Studies opt-in,
+ * Profile Switch Parent PIN lock).
  */
 router.put('/preferences', requireAuth, requireParentPin, async (req, res, next) => {
   try {
     await ensureAuthHygieneSchema();
-    const islamicStudiesEnabled = Boolean(req.body?.islamicStudiesEnabled);
-    const isStaff = req.parent?.role === 'owner' || req.parent?.role === 'admin';
-    if (!isStaff) {
-      const platformConfig = await getPlatformConfig();
-      if (platformConfig.islamicAccessMode === 'admin_only') {
-        return res.status(403).json({
-          error: 'Islamic Studies access is currently managed by the administrator.',
-          code: 'ISLAMIC_ADMIN_ONLY',
-        });
-      }
+    const hasIslamic = req.body?.islamicStudiesEnabled !== undefined;
+    const hasProfilePin = req.body?.profileSwitchPinRequired !== undefined;
+
+    if (!hasIslamic && !hasProfilePin) {
+      return res.status(400).json({ error: 'No preference updates provided.' });
     }
 
+    const updates = [];
+    const params = [];
+
+    if (hasIslamic) {
+      const islamicStudiesEnabled = Boolean(req.body.islamicStudiesEnabled);
+      const isStaff = req.parent?.role === 'owner' || req.parent?.role === 'admin';
+      if (!isStaff) {
+        const platformConfig = await getPlatformConfig();
+        if (platformConfig.islamicAccessMode === 'admin_only') {
+          return res.status(403).json({
+            error: 'Islamic Studies access is currently managed by the administrator.',
+            code: 'ISLAMIC_ADMIN_ONLY',
+          });
+        }
+      }
+      updates.push('islamic_studies_enabled = ?');
+      params.push(islamicStudiesEnabled ? 1 : 0);
+    }
+
+    if (hasProfilePin) {
+      const profileSwitchPinRequired = Boolean(req.body.profileSwitchPinRequired);
+      updates.push('profile_switch_pin_required = ?');
+      params.push(profileSwitchPinRequired ? 1 : 0);
+    }
+
+    params.push(req.parent.id);
     await pool.query(
-      'UPDATE parents SET islamic_studies_enabled = ? WHERE id = ?',
-      [islamicStudiesEnabled ? 1 : 0, req.parent.id]
+      `UPDATE parents SET ${updates.join(', ')} WHERE id = ?`,
+      params
     );
 
     const [[row]] = await pool.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
 

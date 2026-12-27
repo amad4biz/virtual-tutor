@@ -11,6 +11,7 @@ export interface ParentAccount {
   approvalStatus?: ApprovalStatus;
   emailVerified?: boolean;
   islamicStudiesEnabled?: boolean;
+  profileSwitchPinRequired?: boolean;
   createdAt?: string;
 }
 
@@ -1022,6 +1023,17 @@ export interface HifzMission {
   dueReviews: HifzAyahItem[];
 }
 
+export interface IslamicRepeatLine {
+  id: string;
+  step: number;
+  arabic: string;
+  transliteration: string;
+  meaning: string;
+  repeatLabel: string;
+  note?: string;
+  responseTip?: string;
+}
+
 export interface IslamicLesson {
   slug: string;
   minGrade: number;
@@ -1032,6 +1044,7 @@ export interface IslamicLesson {
   title: string;
   summary: string;
   moralTakeaway?: string;
+  repeatLines?: IslamicRepeatLine[];
   slides: Array<{
     title: string;
     arabic: string;
