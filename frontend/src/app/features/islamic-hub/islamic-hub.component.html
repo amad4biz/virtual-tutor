@@ -1583,6 +1583,12 @@
                       </figure>
                     }
 
+                    @if (line.actionCue) {
+                      <div class="lesson-action-cue">
+                        <strong>🧍 What to Do:</strong> {{ line.actionCue }}
+                      </div>
+                    }
+
                     @if (hiddenInMemory) {
                       <div class="repeat-memory-mask">
                         <p class="muted">Can you recite Line {{ selectedRepeatLineIndex() + 1 }} from memory?</p>

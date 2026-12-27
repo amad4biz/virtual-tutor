@@ -810,13 +810,23 @@ test('Salah prayer lessons cover 5 daily prayer rakah counts, step-by-step postu
   const howToPray = ISLAMIC_LESSONS.find((l) => l.slug === 'g16-how-to-pray-step-by-step');
   assert.ok(howToPray);
   assert.equal(howToPray.slides.length, 7);
-  assert.equal(howToPray.repeatLines.length, 4);
+  assert.equal(howToPray.repeatLines.length, 9);
   assert.deepEqual(
     howToPray.repeatLines.map((ln) => ln.id),
-    ['salah-ruku', 'salah-sujud', 'salah-tashahhud', 'salah-salawat']
+    [
+      'salah-takbir',
+      'salah-qiyam',
+      'salah-ruku',
+      'salah-itidal',
+      'salah-sujud',
+      'salah-jalsah',
+      'salah-tashahhud',
+      'salah-salawat',
+      'salah-salam',
+    ]
   );
   for (const ln of howToPray.repeatLines) {
-    assert.ok(ln.positionLabel && ln.imageUrl && ln.arabic && ln.transliteration && ln.meaning);
+    assert.ok(ln.positionLabel && ln.imageUrl && ln.actionCue && ln.arabic && ln.transliteration && ln.meaning);
   }
   for (const slide of howToPray.slides) {
     assert.ok(slide.actionCue && slide.arabic && slide.transliteration && slide.body);

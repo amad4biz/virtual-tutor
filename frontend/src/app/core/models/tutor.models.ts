@@ -1029,6 +1029,7 @@ export interface IslamicRepeatLine {
   fajrOnly?: boolean;
   positionLabel?: string;
   imageUrl?: string;
+  actionCue?: string;
   arabic: string;
   transliteration: string;
   meaning: string;
