@@ -165,6 +165,9 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly isCheckingRepeatPhrase = signal<boolean>(false);
   readonly repeatPhraseEvaluation = signal<HifzEvaluationResult | null>(null);
   readonly repeatPhraseMicError = signal<string | null>(null);
+  readonly tappedRepeatWordIndex = signal<number>(-1);
+  readonly tappedRepeatWordText = signal<string>('');
+  readonly practicedRepeatWordIndices = signal<Set<number>>(new Set());
   readonly hasFajrOnlyRepeatLine = computed<boolean>(() =>
     (this.activeLesson()?.repeatLines || []).some((l) => Boolean(l.fajrOnly))
   );
@@ -1917,6 +1920,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.includeFajrAzanLine.set(false);
     this.repeatLineMode.set('read');
     this.repeatLinePeekedIds.set(new Set());
+    this.clearRepeatTappedWordState();
     this.repeatPhraseEvaluation.set(null);
     this.repeatPhraseMicError.set(null);
     this.clearSelfRecordingUrl();
@@ -1976,6 +1980,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     const lines = this.activeRepeatLines();
     if (index < 0 || index >= lines.length) return;
     this.stopRepeatStudio();
+    this.clearRepeatTappedWordState();
     this.selectedRepeatLineIndex.set(index);
     this.repeatPhraseEvaluation.set(null);
     this.repeatPhraseMicError.set(null);
@@ -1994,6 +1999,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   setIncludeFajrAzanLine(includeFajr: boolean): void {
     if (this.includeFajrAzanLine() === includeFajr) return;
     this.stopRepeatStudio();
+    this.clearRepeatTappedWordState();
     this.includeFajrAzanLine.set(includeFajr);
     this.selectedRepeatLineIndex.set(0);
     this.repeatPhraseEvaluation.set(null);
@@ -2033,6 +2039,78 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   isRepeatLinePracticed(lineId: string): boolean {
     return this.practicedRepeatLineIds().has(lineId);
+  }
+
+  splitRepeatArabicWords(arabic: string): string[] {
+    return String(arabic || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+
+  private clearRepeatTappedWordState(): void {
+    this.tappedRepeatWordIndex.set(-1);
+    this.tappedRepeatWordText.set('');
+    this.practicedRepeatWordIndices.set(new Set());
+  }
+
+  async tapRepeatArabicWord(index: number, rawWord: string): Promise<void> {
+    const clean = String(rawWord || '')
+      .replace(/[،؛:.!؟۝()\[\]«»"']/g, '')
+      .trim();
+    if (!clean || !this.isArabicWordToken(clean)) return;
+
+    this.stopRepeatStudio();
+    this.stopStoryListen();
+    this.voiceService.stop();
+    this.tappedRepeatWordIndex.set(index);
+    this.tappedRepeatWordText.set(clean);
+    this.practicedRepeatWordIndices.update((prev) => {
+      const next = new Set(prev);
+      next.add(index);
+      return next;
+    });
+
+    await this.speakArabicPromise(clean, clean, this.repeatLineSpeed());
+  }
+
+  async repeatTappedArabicWord(): Promise<void> {
+    const word = this.tappedRepeatWordText().trim();
+    if (!word) return;
+    if (this.isPlayingRepeatStudio()) {
+      this.stopRepeatStudio();
+      return;
+    }
+
+    const token = ++this.repeatStudioToken;
+    this.stopStoryListen();
+    this.voiceService.stop();
+    this.isPlayingRepeatStudio.set(true);
+    this.isRepeatStudioPausing.set(false);
+
+    for (let rep = 1; rep <= 3; rep++) {
+      if (this.repeatStudioToken !== token) return;
+      this.isRepeatStudioPausing.set(false);
+      this.repeatStudioStatus.set(`🔊 Word practice (${rep}/3): ${word}`);
+      await this.speakArabicPromise(word, word, this.repeatLineSpeed());
+      if (this.repeatStudioToken !== token) return;
+
+      if (this.repeatLineTeacherPause()) {
+        this.isRepeatStudioPausing.set(true);
+        this.repeatStudioStatus.set(`🗣️ Your turn! Repeat “${word}” (${rep}/3)...`);
+        const ok = await this.waitRepeatPause(2200, token);
+        if (!ok) return;
+      } else if (rep < 3) {
+        const ok = await this.waitRepeatPause(500, token);
+        if (!ok) return;
+      }
+    }
+
+    if (this.repeatStudioToken === token) {
+      this.isPlayingRepeatStudio.set(false);
+      this.isRepeatStudioPausing.set(false);
+      this.repeatStudioStatus.set('');
+    }
   }
 
   private waitRepeatPause(ms: number, token: number): Promise<boolean> {

@@ -1602,7 +1602,39 @@
                         </button>
                       </div>
                     } @else {
-                      <div class="repeat-arabic-big" dir="rtl">{{ line.arabic }}</div>
+                      <small class="muted">👆 Tap any Arabic word to hear it repeated!</small>
+                      <div
+                        class="repeat-arabic-big"
+                        dir="rtl"
+                        role="group"
+                        aria-label="Tap any Arabic word to hear it"
+                      >
+                        @for (word of splitRepeatArabicWords(line.arabic); track $index) {
+                          @if (isArabicWordToken(word)) {
+                            <button
+                              type="button"
+                              class="ayah-word-btn"
+                              [class.tapped-now]="tappedRepeatWordIndex() === $index"
+                              [class.word-practiced]="practicedRepeatWordIndices().has($index) && tappedRepeatWordIndex() !== $index"
+                              (click)="tapRepeatArabicWord($index, word)"
+                            >{{ word }}</button>{{ $last ? '' : ' ' }}
+                          } @else {
+                            <span class="ayah-waqf">{{ word }}</span>{{ $last ? '' : ' ' }}
+                          }
+                        }
+                      </div>
+                      @if (tappedRepeatWordText()) {
+                        <div class="repeat-ctrl-group">
+                          <span class="badge badge-blue" dir="rtl">{{ tappedRepeatWordText() }}</span>
+                          <button
+                            type="button"
+                            class="btn btn-outline btn-xs"
+                            (click)="repeatTappedArabicWord()"
+                          >
+                            {{ isPlayingRepeatStudio() ? '⏹️ Stop' : '🔁 Repeat Word 3×' }}
+                          </button>
+                        </div>
+                      }
                       @if (repeatLineMode() !== 'arabic') {
                         <div class="repeat-translit">{{ line.transliteration }}</div>
                       }
