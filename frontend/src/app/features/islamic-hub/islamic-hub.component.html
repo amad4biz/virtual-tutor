@@ -2249,8 +2249,23 @@
                 <span class="badge badge-green">⭐ Memorized</span>
               }
             </div>
-            <small class="muted">{{ dua.occasion }}</small>
-            <p class="arabic-dua" dir="rtl">{{ dua.arabic }}</p>
+            <small class="muted">{{ dua.occasion }} · 👆 Tap any Arabic word to hear it!</small>
+            <div class="arabic-dua" dir="rtl" role="group" aria-label="Tap any Arabic word to hear it">
+              @for (word of splitRepeatArabicWords(dua.arabic); track $index) {
+                @let wKey = dua.id + ':' + $index;
+                @if (isArabicWordToken(word)) {
+                  <button
+                    type="button"
+                    class="ayah-word-btn"
+                    [class.tapped-now]="tappedDuaWordKey() === wKey"
+                    [class.word-practiced]="practicedDuaWordKeys().has(wKey) && tappedDuaWordKey() !== wKey"
+                    (click)="tapDuaArabicWord(dua.id, $index, word)"
+                  >{{ word }}</button>{{ $last ? '' : ' ' }}
+                } @else {
+                  <span class="ayah-waqf">{{ word }}</span>{{ $last ? '' : ' ' }}
+                }
+              }
+            </div>
             <p class="translit-line">{{ dua.transliteration }}</p>
             <p class="english-meaning">“{{ dua.english }}”</p>
             <div class="dua-actions">

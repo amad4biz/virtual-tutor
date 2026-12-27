@@ -263,6 +263,8 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
   // ---- Daily Duas state ----
   readonly busyDuaId = signal<string | null>(null);
+  readonly tappedDuaWordKey = signal<string>('');
+  readonly practicedDuaWordKeys = signal<Set<string>>(new Set());
 
   // Computed helpers
   readonly hifzMission = computed(() => this.overview()?.hifz.mission || null);
@@ -2743,6 +2745,25 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   // =========================================================================
   // Daily Duas
   // =========================================================================
+
+  async tapDuaArabicWord(duaId: string, index: number, rawWord: string): Promise<void> {
+    const clean = String(rawWord || '')
+      .replace(/[،؛:.!؟۝()\[\]«»"']/g, '')
+      .trim();
+    if (!clean || !this.isArabicWordToken(clean)) return;
+
+    this.stopRepeatStudio();
+    this.voiceService.stop();
+    const key = `${duaId}:${index}`;
+    this.tappedDuaWordKey.set(key);
+    this.practicedDuaWordKeys.update((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+
+    await this.speakArabicPromise(clean, clean, 0.85);
+  }
 
   toggleDua(dua: DailyDuaItem): void {
     const studentId = this.activeStudent().id;
