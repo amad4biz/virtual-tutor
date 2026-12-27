@@ -431,11 +431,12 @@ export const ISLAMIC_LESSONS = [
       {
         id: 'azan-6',
         step: 6,
+        fajrOnly: true,
         arabic: 'الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ',
         transliteration: 'Aṣ-ṣalātu khayrun minan-nawm',
         meaning: 'Prayer is better than sleep!',
         repeatLabel: '×2 · Fajr Only',
-        note: 'Added only in the Fajr (dawn) Azan right after "Hayya ‘alal-falah"!',
+        note: 'Called ONLY during the Fajr (dawn) Azan — skip this line for Dhuhr, Asr, Maghrib, and Isha!',
         responseTip: 'Repeat: Aṣ-ṣalātu khayrun minan-nawm.',
       },
       {

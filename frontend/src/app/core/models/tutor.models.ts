@@ -1026,6 +1026,7 @@ export interface HifzMission {
 export interface IslamicRepeatLine {
   id: string;
   step: number;
+  fajrOnly?: boolean;
   arabic: string;
   transliteration: string;
   meaning: string;

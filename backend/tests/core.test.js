@@ -813,7 +813,9 @@ test('Worship Azan and Iqamat lessons include complete repeatLines, slides, and 
   assert.ok(azan);
   assert.equal(azan.category, 'Worship');
   assert.equal(azan.repeatLines.length, 8);
-  assert.ok(azan.repeatLines.some((ln) => ln.arabic.includes('الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ')));
+  const fajrLine = azan.repeatLines.find((ln) => ln.arabic.includes('الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ'));
+  assert.ok(fajrLine);
+  assert.equal(fajrLine.fajrOnly, true);
   for (const ln of azan.repeatLines) {
     assert.ok(ln.id && ln.step > 0 && ln.arabic && ln.transliteration && ln.meaning && ln.repeatLabel);
   }

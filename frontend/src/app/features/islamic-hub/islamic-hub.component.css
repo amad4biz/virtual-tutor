@@ -2442,6 +2442,16 @@
   flex-wrap: wrap;
 }
 
+.repeat-azan-variant-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem 0.85rem;
+  background: #fffbeb;
+  border: 1.5px solid #fcd34d;
+  border-radius: 14px;
+}
+
 .repeat-studio-controls {
   display: flex;
   align-items: center;

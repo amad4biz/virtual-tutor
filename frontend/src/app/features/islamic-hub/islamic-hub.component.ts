@@ -157,6 +157,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly repeatLineCountTarget = signal<1 | 3 | 5>(3);
   readonly repeatLineTeacherPause = signal<boolean>(true);
   readonly repeatLineSpeed = signal<number>(0.85);
+  readonly includeFajrAzanLine = signal<boolean>(false);
   readonly isPlayingRepeatStudio = signal<boolean>(false);
   readonly isRepeatStudioPausing = signal<boolean>(false);
   readonly repeatStudioStatus = signal<string>('');
@@ -164,9 +165,14 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly isCheckingRepeatPhrase = signal<boolean>(false);
   readonly repeatPhraseEvaluation = signal<HifzEvaluationResult | null>(null);
   readonly repeatPhraseMicError = signal<string | null>(null);
-  readonly activeRepeatLines = computed<IslamicRepeatLine[]>(
-    () => this.activeLesson()?.repeatLines || []
+  readonly hasFajrOnlyRepeatLine = computed<boolean>(() =>
+    (this.activeLesson()?.repeatLines || []).some((l) => Boolean(l.fajrOnly))
   );
+  readonly activeRepeatLines = computed<IslamicRepeatLine[]>(() => {
+    const all = this.activeLesson()?.repeatLines || [];
+    const includeFajr = this.includeFajrAzanLine();
+    return all.filter((l) => !l.fajrOnly || includeFajr);
+  });
   readonly activeRepeatLine = computed<IslamicRepeatLine | null>(() => {
     const lines = this.activeRepeatLines();
     if (lines.length === 0) return null;
@@ -1895,6 +1901,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.selectedLessonSlug.set(lesson.slug);
     this.lessonSlideIndex.set(0);
     this.selectedRepeatLineIndex.set(0);
+    this.includeFajrAzanLine.set(false);
     this.repeatLineMode.set('read');
     this.repeatLinePeekedIds.set(new Set());
     this.repeatPhraseEvaluation.set(null);
@@ -1971,6 +1978,15 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.repeatLinePeekedIds.set(new Set());
   }
 
+  setIncludeFajrAzanLine(includeFajr: boolean): void {
+    if (this.includeFajrAzanLine() === includeFajr) return;
+    this.stopRepeatStudio();
+    this.includeFajrAzanLine.set(includeFajr);
+    this.selectedRepeatLineIndex.set(0);
+    this.repeatPhraseEvaluation.set(null);
+    this.repeatPhraseMicError.set(null);
+  }
+
   toggleRepeatLinePeek(lineId: string): void {
     this.repeatLinePeekedIds.update((prev) => {
       const next = new Set(prev);
@@ -2029,15 +2045,16 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
 
     for (let rep = 1; rep <= total; rep++) {
       if (this.repeatStudioToken !== token) return;
+      const lineNum = this.selectedRepeatLineIndex() + 1;
       this.repeatStudioLoopCount.set(rep);
       this.isRepeatStudioPausing.set(false);
-      this.repeatStudioStatus.set(`🔊 Listening (${rep}/${total}) — Step ${line.step}`);
+      this.repeatStudioStatus.set(`🔊 Listening (${rep}/${total}) — Line ${lineNum}`);
       await this.speakArabicPromise(line.arabic, line.transliteration, this.repeatLineSpeed());
       if (this.repeatStudioToken !== token) return;
 
       if (this.repeatLineTeacherPause()) {
         this.isRepeatStudioPausing.set(true);
-        this.repeatStudioStatus.set(`🗣️ Your turn! Repeat Step ${line.step} aloud (${rep}/${total})...`);
+        this.repeatStudioStatus.set(`🗣️ Your turn! Repeat Line ${lineNum} aloud (${rep}/${total})...`);
         const ok = await this.waitRepeatPause(3200, token);
         if (!ok) return;
       } else if (rep < total) {

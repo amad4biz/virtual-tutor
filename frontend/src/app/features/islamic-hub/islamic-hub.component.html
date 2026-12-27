@@ -1440,6 +1440,37 @@
                   </div>
                 </div>
 
+                <!-- Optional Regular vs Fajr Azan Switcher -->
+                @if (hasFajrOnlyRepeatLine()) {
+                  <div class="repeat-azan-variant-bar" role="group" aria-label="Choose Regular or Fajr Azan">
+                    <div class="repeat-ctrl-group">
+                      <button
+                        type="button"
+                        class="repeat-ctrl-pill"
+                        [class.active]="!includeFajrAzanLine()"
+                        (click)="setIncludeFajrAzanLine(false)"
+                      >
+                        🕌 Regular Azan (Dhuhr · Asr · Maghrib · Isha)
+                      </button>
+                      <button
+                        type="button"
+                        class="repeat-ctrl-pill"
+                        [class.active]="includeFajrAzanLine()"
+                        (click)="setIncludeFajrAzanLine(true)"
+                      >
+                        🌅 Fajr Azan Only (+ As-salatu khayrun minan-nawm)
+                      </button>
+                    </div>
+                    <small class="muted">
+                      {{
+                        includeFajrAzanLine()
+                          ? '🌅 Fajr mode ON: includes “As-salatu khayrun minan-nawm” (called ONLY at Fajr dawn prayer).'
+                          : '🕌 Regular Azan (7 lines): “As-salatu khayrun minan-nawm” is ONLY called during Fajr prayer.'
+                      }}
+                    </small>
+                  </div>
+                }
+
                 <!-- Controls: Display Mode, Repeat Count, Teacher Pause, Speed -->
                 <div class="repeat-studio-controls">
                   <div class="repeat-ctrl-group" role="group" aria-label="Display mode">
@@ -1517,7 +1548,7 @@
                   @let hiddenInMemory = repeatLineMode() === 'memory' && !isRepeatLinePeeked(line.id);
                   <div class="repeat-spotlight-card">
                     <div class="repeat-spotlight-top">
-                      <span class="badge badge-blue">Line {{ line.step }} of {{ activeRepeatLines().length }}</span>
+                      <span class="badge badge-blue">Line {{ selectedRepeatLineIndex() + 1 }} of {{ activeRepeatLines().length }}</span>
                       <span class="badge badge-gold">{{ line.repeatLabel }}</span>
                       @if (isRepeatLinePracticed(line.id)) {
                         <span class="badge badge-green">⭐ Practiced</span>
@@ -1526,7 +1557,7 @@
 
                     @if (hiddenInMemory) {
                       <div class="repeat-memory-mask">
-                        <p class="muted">Can you recite Line {{ line.step }} from memory?</p>
+                        <p class="muted">Can you recite Line {{ selectedRepeatLineIndex() + 1 }} from memory?</p>
                         <p class="repeat-meaning-hint">Hint: “{{ line.meaning }}”</p>
                         <button
                           type="button"
@@ -1657,10 +1688,10 @@
                       [class.practiced]="isRepeatLinePracticed(ln.id)"
                       (click)="selectRepeatLine(idx, true)"
                     >
-                      <span class="repeat-line-num">{{ ln.step }}</span>
+                      <span class="repeat-line-num">{{ idx + 1 }}</span>
                       <div class="repeat-line-content">
                         @if (repeatLineMode() === 'memory' && !isRepeatLinePeeked(ln.id)) {
-                          <div class="repeat-line-masked">🧠 Tap to practice Line {{ ln.step }} — “{{ ln.meaning }}”</div>
+                          <div class="repeat-line-masked">🧠 Tap to practice Line {{ idx + 1 }} — “{{ ln.meaning }}”</div>
                         } @else {
                           <div class="repeat-line-ar" dir="rtl">{{ ln.arabic }}</div>
                           <div class="repeat-line-sub">
