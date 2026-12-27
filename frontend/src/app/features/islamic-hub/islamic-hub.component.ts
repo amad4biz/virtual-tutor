@@ -168,8 +168,21 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly hasFajrOnlyRepeatLine = computed<boolean>(() =>
     (this.activeLesson()?.repeatLines || []).some((l) => Boolean(l.fajrOnly))
   );
+  readonly assignedPhraseId = computed<string | null>(
+    () => this.parentAssignment()?.assignedPhraseId ?? null
+  );
+  readonly isPhraseFocusedByParent = computed<boolean>(() => {
+    const pid = this.assignedPhraseId();
+    if (!pid) return false;
+    return (this.activeLesson()?.repeatLines || []).some((l) => l.id === pid);
+  });
   readonly activeRepeatLines = computed<IslamicRepeatLine[]>(() => {
     const all = this.activeLesson()?.repeatLines || [];
+    const focusedId = this.assignedPhraseId();
+    if (focusedId) {
+      const match = all.filter((l) => l.id === focusedId);
+      if (match.length > 0) return match;
+    }
     const includeFajr = this.includeFajrAzanLine();
     return all.filter((l) => !l.fajrOnly || includeFajr);
   });

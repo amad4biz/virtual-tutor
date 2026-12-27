@@ -80,6 +80,7 @@ export async function ensureIslamicTables() {
       active_surah_number SMALLINT UNSIGNED NOT NULL DEFAULT 108,
       assigned_surah_number SMALLINT UNSIGNED NULL,
       assigned_lesson_slug VARCHAR(80) NULL,
+      assigned_phrase_id VARCHAR(80) NULL,
       assigned_qaida_id VARCHAR(80) NULL,
       assigned_note VARCHAR(240) NULL,
       lock_assignment BOOLEAN NOT NULL DEFAULT FALSE,
@@ -95,7 +96,7 @@ export async function ensureIslamicTables() {
       `SELECT COLUMN_NAME
        FROM information_schema.COLUMNS
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'student_islamic_settings'
-         AND COLUMN_NAME IN ('assigned_surah_number', 'assigned_qaida_id')`
+         AND COLUMN_NAME IN ('assigned_surah_number', 'assigned_qaida_id', 'assigned_phrase_id')`
     );
     const existingCols = new Set(cols.map((c) => c.COLUMN_NAME));
     if (!existingCols.has('assigned_surah_number')) {
@@ -103,15 +104,24 @@ export async function ensureIslamicTables() {
         ALTER TABLE student_islamic_settings
           ADD COLUMN assigned_surah_number SMALLINT UNSIGNED NULL AFTER active_surah_number,
           ADD COLUMN assigned_lesson_slug VARCHAR(80) NULL AFTER assigned_surah_number,
-          ADD COLUMN assigned_qaida_id VARCHAR(80) NULL AFTER assigned_lesson_slug,
+          ADD COLUMN assigned_phrase_id VARCHAR(80) NULL AFTER assigned_lesson_slug,
+          ADD COLUMN assigned_qaida_id VARCHAR(80) NULL AFTER assigned_phrase_id,
           ADD COLUMN assigned_note VARCHAR(240) NULL AFTER assigned_qaida_id,
           ADD COLUMN lock_assignment BOOLEAN NOT NULL DEFAULT FALSE AFTER assigned_note
       `);
-    } else if (!existingCols.has('assigned_qaida_id')) {
-      await pool.query(`
-        ALTER TABLE student_islamic_settings
-          ADD COLUMN assigned_qaida_id VARCHAR(80) NULL AFTER assigned_lesson_slug
-      `);
+    } else {
+      if (!existingCols.has('assigned_qaida_id')) {
+        await pool.query(`
+          ALTER TABLE student_islamic_settings
+            ADD COLUMN assigned_qaida_id VARCHAR(80) NULL AFTER assigned_lesson_slug
+        `);
+      }
+      if (!existingCols.has('assigned_phrase_id')) {
+        await pool.query(`
+          ALTER TABLE student_islamic_settings
+            ADD COLUMN assigned_phrase_id VARCHAR(80) NULL AFTER assigned_lesson_slug
+        `);
+      }
     }
   } catch {
     // Non-fatal if DB is still initializing
@@ -177,6 +187,17 @@ export async function ensureIslamicTables() {
   islamicTablesEnsured = true;
 }
 
+function findRepeatLineById(phraseId) {
+  const id = String(phraseId || '').trim();
+  if (!id) return null;
+  for (const lesson of ISLAMIC_LESSONS) {
+    if (!Array.isArray(lesson.repeatLines)) continue;
+    const line = lesson.repeatLines.find((ln) => ln.id === id);
+    if (line) return { lesson, line };
+  }
+  return null;
+}
+
 export function buildAssignmentSummary({
   settings,
   surahProgressSummary = [],
@@ -186,15 +207,22 @@ export function buildAssignmentSummary({
   const assignedSurah = settings.assignedSurahNumber
     ? surahProgressSummary.find((s) => s.surahNumber === settings.assignedSurahNumber) || null
     : null;
+  const phraseMatch = settings.assignedPhraseId ? findRepeatLineById(settings.assignedPhraseId) : null;
   const assignedLesson = settings.assignedLessonSlug
     ? ISLAMIC_LESSONS.find((l) => l.slug === settings.assignedLessonSlug) || null
-    : null;
+    : phraseMatch?.lesson || null;
+  const assignedPhrase =
+    phraseMatch && assignedLesson && phraseMatch.lesson.slug === assignedLesson.slug
+      ? phraseMatch.line
+      : null;
   const assignedQaida = settings.assignedQaidaId
     ? ARABIC_READING_LEVEL_MAP.get(settings.assignedQaidaId) || null
     : null;
 
   return {
-    hasAssignment: Boolean(assignedSurah || assignedLesson || assignedQaida || settings.assignedNote),
+    hasAssignment: Boolean(
+      assignedSurah || assignedLesson || assignedPhrase || assignedQaida || settings.assignedNote
+    ),
     assignedSurahNumber: assignedSurah ? assignedSurah.surahNumber : null,
     assignedSurahName: assignedSurah ? assignedSurah.name : null,
     assignedSurahEmoji: assignedSurah ? assignedSurah.emoji : null,
@@ -205,6 +233,10 @@ export function buildAssignmentSummary({
     assignedLessonTitle: assignedLesson ? assignedLesson.title : null,
     assignedLessonEmoji: assignedLesson ? assignedLesson.emoji : null,
     assignedLessonCompleted: assignedLesson ? completedLessons.has(assignedLesson.slug) : false,
+    assignedPhraseId: assignedPhrase ? assignedPhrase.id : null,
+    assignedPhraseLabel: assignedPhrase
+      ? assignedPhrase.positionLabel || assignedPhrase.transliteration
+      : null,
     assignedQaidaId: assignedQaida ? assignedQaida.id : null,
     assignedQaidaTitle: assignedQaida ? `${assignedQaida.badge}: ${assignedQaida.title}` : null,
     assignedQaidaEmoji: assignedQaida ? assignedQaida.emoji : null,
@@ -218,7 +250,7 @@ async function getStudentIslamicSettings(studentId) {
   await ensureIslamicTables();
   const [[row]] = await pool.query(
     `SELECT daily_ayat_goal, reciter_id, active_surah_number,
-            assigned_surah_number, assigned_lesson_slug, assigned_qaida_id, assigned_note, lock_assignment
+            assigned_surah_number, assigned_lesson_slug, assigned_phrase_id, assigned_qaida_id, assigned_note, lock_assignment
      FROM student_islamic_settings
      WHERE student_id = ? LIMIT 1`,
     [studentId]
@@ -228,10 +260,15 @@ async function getStudentIslamicSettings(studentId) {
       row.assigned_surah_number && HIFZ_SURAH_MAP.has(Number(row.assigned_surah_number))
         ? Number(row.assigned_surah_number)
         : null;
+    const phraseMatch = row.assigned_phrase_id ? findRepeatLineById(row.assigned_phrase_id) : null;
     const assignedLessonSlug =
       row.assigned_lesson_slug && ISLAMIC_LESSONS.some((l) => l.slug === row.assigned_lesson_slug)
         ? row.assigned_lesson_slug
+        : phraseMatch
+        ? phraseMatch.lesson.slug
         : null;
+    const assignedPhraseId =
+      phraseMatch && phraseMatch.lesson.slug === assignedLessonSlug ? phraseMatch.line.id : null;
     const assignedQaidaId =
       row.assigned_qaida_id && ARABIC_READING_LEVEL_MAP.has(String(row.assigned_qaida_id))
         ? String(row.assigned_qaida_id)
@@ -249,6 +286,7 @@ async function getStudentIslamicSettings(studentId) {
       activeSurahNumber,
       assignedSurahNumber,
       assignedLessonSlug,
+      assignedPhraseId,
       assignedQaidaId,
       assignedNote: row.assigned_note ? String(row.assigned_note) : '',
       lockAssignment,
@@ -260,6 +298,7 @@ async function getStudentIslamicSettings(studentId) {
     activeSurahNumber: 108,
     assignedSurahNumber: null,
     assignedLessonSlug: null,
+    assignedPhraseId: null,
     assignedQaidaId: null,
     assignedNote: '',
     lockAssignment: false,
@@ -521,12 +560,31 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
         : current.assignedSurahNumber;
 
     const rawLesson = req.body?.assignedLessonSlug;
-    const assignedLessonSlug =
+    let assignedLessonSlug =
       rawLesson === null || rawLesson === ''
         ? null
         : rawLesson !== undefined && ISLAMIC_LESSONS.some((l) => l.slug === String(rawLesson))
         ? String(rawLesson)
         : current.assignedLessonSlug;
+
+    const rawPhrase = req.body?.assignedPhraseId;
+    let assignedPhraseId =
+      rawPhrase === null || rawPhrase === ''
+        ? null
+        : rawPhrase !== undefined
+        ? findRepeatLineById(rawPhrase)?.line.id || null
+        : current.assignedPhraseId;
+
+    if (assignedPhraseId) {
+      const phraseMatch = findRepeatLineById(assignedPhraseId);
+      if (!phraseMatch) {
+        assignedPhraseId = null;
+      } else if (!assignedLessonSlug) {
+        assignedLessonSlug = phraseMatch.lesson.slug;
+      } else if (phraseMatch.lesson.slug !== assignedLessonSlug) {
+        assignedPhraseId = null;
+      }
+    }
 
     const rawQaida = req.body?.assignedQaidaId;
     const assignedQaidaId =
@@ -563,14 +621,15 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
     await pool.query(
       `INSERT INTO student_islamic_settings (
          student_id, daily_ayat_goal, reciter_id, active_surah_number,
-         assigned_surah_number, assigned_lesson_slug, assigned_qaida_id, assigned_note, lock_assignment
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         assigned_surah_number, assigned_lesson_slug, assigned_phrase_id, assigned_qaida_id, assigned_note, lock_assignment
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          daily_ayat_goal = VALUES(daily_ayat_goal),
          reciter_id = VALUES(reciter_id),
          active_surah_number = VALUES(active_surah_number),
          assigned_surah_number = VALUES(assigned_surah_number),
          assigned_lesson_slug = VALUES(assigned_lesson_slug),
+         assigned_phrase_id = VALUES(assigned_phrase_id),
          assigned_qaida_id = VALUES(assigned_qaida_id),
          assigned_note = VALUES(assigned_note),
          lock_assignment = VALUES(lock_assignment)`,
@@ -581,6 +640,7 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
         activeSurahNumber,
         assignedSurahNumber,
         assignedLessonSlug,
+        assignedPhraseId,
         assignedQaidaId,
         assignedNote || null,
         lockAssignment ? 1 : 0,
@@ -628,6 +688,7 @@ router.put('/assignment', requireParentPin, async (req, res, next) => {
       activeSurahNumber,
       assignedSurahNumber,
       assignedLessonSlug,
+      assignedPhraseId,
       assignedQaidaId,
       assignedNote,
       lockAssignment,

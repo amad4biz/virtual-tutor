@@ -36,6 +36,7 @@ export class IslamicService {
     studentId: number;
     assignedSurahNumber?: number | null;
     assignedLessonSlug?: string | null;
+    assignedPhraseId?: string | null;
     assignedQaidaId?: string | null;
     assignedNote?: string;
     dailyAyatGoal?: 1 | 2;

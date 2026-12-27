@@ -90,6 +90,9 @@
             >
               {{ assign.assignedLessonEmoji || '🕌' }}
               {{ assign.assignedLessonTitle }}
+              @if (assign.assignedPhraseLabel) {
+                · {{ assign.assignedPhraseLabel }}
+              }
               {{ assign.assignedLessonCompleted ? ' ✅' : ' →' }}
             </button>
           }
@@ -1420,28 +1423,40 @@
                   <div>
                     <div class="repeat-studio-badges">
                       <span class="badge badge-teal">{{ lesson.emoji }} Repeat &amp; Learn Studio</span>
-                      <span class="badge badge-green">
-                        ✓ {{ practicedRepeatLinesCount() }}/{{ activeRepeatLines().length }} Lines Practiced
-                      </span>
+                      @if (isPhraseFocusedByParent()) {
+                        <span class="badge badge-gold">📌 Assigned by Mom/Dad (Focus 1 at a Time)</span>
+                      } @else {
+                        <span class="badge badge-green">
+                          ✓ {{ practicedRepeatLinesCount() }}/{{ activeRepeatLines().length }} Lines Practiced
+                        </span>
+                      }
                     </div>
-                    <h3 class="repeat-studio-title">Listen, Pause &amp; Repeat Each Line Aloud!</h3>
+                    <h3 class="repeat-studio-title">
+                      {{
+                        isPhraseFocusedByParent()
+                          ? 'Practice Your Assigned Prayer Recitation!'
+                          : 'Listen, Pause & Repeat Each Line Aloud!'
+                      }}
+                    </h3>
                   </div>
 
-                  <div class="repeat-studio-primary-btns">
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      [class.btn-primary]="!isPlayingRepeatStudio()"
-                      [class.btn-danger]="isPlayingRepeatStudio()"
-                      (click)="playAllRepeatLines()"
-                    >
-                      {{ isPlayingRepeatStudio() ? '⏹️ Stop Playback' : '▶️ Play All (Listen & Repeat)' }}
-                    </button>
-                  </div>
+                  @if (!isPhraseFocusedByParent() && activeRepeatLines().length > 1) {
+                    <div class="repeat-studio-primary-btns">
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [class.btn-primary]="!isPlayingRepeatStudio()"
+                        [class.btn-danger]="isPlayingRepeatStudio()"
+                        (click)="playAllRepeatLines()"
+                      >
+                        {{ isPlayingRepeatStudio() ? '⏹️ Stop Playback' : '▶️ Play All (Listen & Repeat)' }}
+                      </button>
+                    </div>
+                  }
                 </div>
 
                 <!-- Optional Regular vs Fajr Azan Switcher -->
-                @if (hasFajrOnlyRepeatLine()) {
+                @if (hasFajrOnlyRepeatLine() && !isPhraseFocusedByParent()) {
                   <div class="repeat-azan-variant-bar" role="group" aria-label="Choose Regular or Fajr Azan">
                     <div class="repeat-ctrl-group">
                       <button
@@ -1690,43 +1705,52 @@
                   </div>
                 }
 
-                <!-- Full Line-by-Line Tap List -->
-                <div class="repeat-lines-grid" role="list" aria-label="All lines to repeat">
-                  @for (ln of activeRepeatLines(); track ln.id; let idx = $index) {
-                    <button
-                      type="button"
-                      role="listitem"
-                      class="repeat-line-row"
-                      [class.active]="idx === selectedRepeatLineIndex()"
-                      [class.practiced]="isRepeatLinePracticed(ln.id)"
-                      (click)="selectRepeatLine(idx, true)"
-                    >
-                      <span class="repeat-line-num">{{ idx + 1 }}</span>
-                      <div class="repeat-line-content">
-                        @if (ln.positionLabel) {
-                          <div class="repeat-line-pos">{{ ln.positionLabel }}</div>
-                        }
-                        @if (repeatLineMode() === 'memory' && !isRepeatLinePeeked(ln.id)) {
-                          <div class="repeat-line-masked">🧠 Tap to practice Line {{ idx + 1 }} — “{{ ln.meaning }}”</div>
-                        } @else {
-                          <div class="repeat-line-ar" dir="rtl">{{ ln.arabic }}</div>
-                          <div class="repeat-line-sub">
-                            @if (repeatLineMode() !== 'arabic') {
-                              <strong>{{ ln.transliteration }}</strong> ·
-                            }
-                            <span>{{ ln.meaning }}</span>
-                          </div>
-                        }
-                      </div>
-                      <div class="repeat-line-right">
-                        <span class="repeat-count-tag">{{ ln.repeatLabel }}</span>
-                        <span class="repeat-check-icon" aria-hidden="true">
-                          {{ isRepeatLinePracticed(ln.id) ? '✅' : '🔊' }}
-                        </span>
-                      </div>
-                    </button>
-                  }
-                </div>
+                <!-- Full Line-by-Line Tap List (hidden in 1-at-a-time parent focus mode) -->
+                @if (!isPhraseFocusedByParent() && activeRepeatLines().length > 1) {
+                  <div class="repeat-lines-grid" role="list" aria-label="All lines to repeat">
+                    @for (ln of activeRepeatLines(); track ln.id; let idx = $index) {
+                      <button
+                        type="button"
+                        role="listitem"
+                        class="repeat-line-row"
+                        [class.active]="idx === selectedRepeatLineIndex()"
+                        [class.practiced]="isRepeatLinePracticed(ln.id)"
+                        (click)="selectRepeatLine(idx, true)"
+                      >
+                        <span class="repeat-line-num">{{ idx + 1 }}</span>
+                        <div class="repeat-line-content">
+                          @if (ln.positionLabel) {
+                            <div class="repeat-line-pos">{{ ln.positionLabel }}</div>
+                          }
+                          @if (repeatLineMode() === 'memory' && !isRepeatLinePeeked(ln.id)) {
+                            <div class="repeat-line-masked">🧠 Tap to practice Line {{ idx + 1 }} — “{{ ln.meaning }}”</div>
+                          } @else {
+                            <div class="repeat-line-ar" dir="rtl">{{ ln.arabic }}</div>
+                            <div class="repeat-line-sub">
+                              @if (repeatLineMode() !== 'arabic') {
+                                <strong>{{ ln.transliteration }}</strong> ·
+                              }
+                              <span>{{ ln.meaning }}</span>
+                            </div>
+                          }
+                        </div>
+                        <div class="repeat-line-right">
+                          <span class="repeat-count-tag">{{ ln.repeatLabel }}</span>
+                          <span class="repeat-check-icon" aria-hidden="true">
+                            {{ isRepeatLinePracticed(ln.id) ? '✅' : '🔊' }}
+                          </span>
+                        </div>
+                      </button>
+                    }
+                  </div>
+                } @else if (isPhraseFocusedByParent() && activeRepeatLine() && isRepeatLinePracticed(activeRepeatLine()!.id)) {
+                  <div class="assigned-complete-callout" role="status">
+                    <strong>🏆 MashaAllah! You practiced your assigned prayer recitation!</strong>
+                    <p class="muted">
+                      Ask Mom or Dad in the Parent Dashboard to assign the next prayer position when you’re ready!
+                    </p>
+                  </div>
+                }
               </section>
             }
 

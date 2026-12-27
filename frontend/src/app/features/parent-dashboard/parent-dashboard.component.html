@@ -728,7 +728,7 @@
                   name="assignedLessonSlug"
                   class="input-control"
                   [ngModel]="assignedLessonSlug()"
-                  (ngModelChange)="assignedLessonSlug.set($event)"
+                  (ngModelChange)="onAssignedLessonChange($event)"
                 >
                   <option value="">— No specific lesson/story (Show all) —</option>
                   @for (l of islamData.lessons; track l.slug) {
@@ -738,6 +738,24 @@
                   }
                 </select>
               </div>
+
+              @if (assignablePhraseOptions().length > 0) {
+                <div>
+                  <label class="field-label" for="assignPhraseSelect">🤲 Focus 1 Prayer Recitation (One at a Time)</label>
+                  <select
+                    id="assignPhraseSelect"
+                    name="assignedPhraseId"
+                    class="input-control"
+                    [ngModel]="assignedPhraseId()"
+                    (ngModelChange)="onAssignedPhraseChange($event)"
+                  >
+                    <option value="">— Show all recitations in this lesson —</option>
+                    @for (opt of assignablePhraseOptions(); track opt.id) {
+                      <option [value]="opt.id">{{ opt.label }}</option>
+                    }
+                  </select>
+                </div>
+              }
 
               <div>
                 <label class="field-label" for="assignDailyGoal">🎯 Daily Hifz Goal</label>

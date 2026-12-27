@@ -729,6 +729,17 @@ test('Parent Islamic assignment summary tracks assigned Surah, Qaida level, less
   assert.equal(summary.assignedQaidaCompleted, true);
   assert.equal(summary.assignedNote, 'Practice 3 times before dinner!');
   assert.equal(summary.lockAssignment, true);
+
+  const phraseOnlySummary = buildAssignmentSummary({
+    settings: {
+      assignedPhraseId: 'salah-tashahhud',
+      lockAssignment: false,
+    },
+  });
+  assert.equal(phraseOnlySummary.hasAssignment, true);
+  assert.equal(phraseOnlySummary.assignedLessonSlug, 'g16-how-to-pray-step-by-step');
+  assert.equal(phraseOnlySummary.assignedPhraseId, 'salah-tashahhud');
+  assert.match(phraseOnlySummary.assignedPhraseLabel, /Tashahhud/i);
 });
 
 test('Arabic Reading (Qaida) curriculum provides 8 progressive letter-joining levels with valid words & quizzes', () => {

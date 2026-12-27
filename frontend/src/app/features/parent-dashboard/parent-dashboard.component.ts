@@ -77,7 +77,23 @@ export class ParentDashboardComponent implements OnInit {
   readonly islamicOverview = signal<IslamicOverviewResponse | null>(null);
   readonly assignedSurahNumber = signal<string>('');
   readonly assignedLessonSlug = signal<string>('');
+  readonly assignedPhraseId = signal<string>('');
   readonly assignedQaidaId = signal<string>('');
+  readonly assignablePhraseOptions = computed(() => {
+    const lessons = this.islamicOverview()?.lessons || [];
+    const selectedSlug = this.assignedLessonSlug().trim();
+    const targetLesson = selectedSlug
+      ? lessons.find((l) => l.slug === selectedSlug)
+      : lessons.find((l) => l.slug === 'g16-how-to-pray-step-by-step');
+    const lines = targetLesson?.repeatLines || [];
+    return lines.map((ln) => ({
+      id: ln.id,
+      lessonSlug: targetLesson!.slug,
+      label: ln.positionLabel
+        ? `${ln.positionLabel} — ${ln.transliteration.slice(0, 38)}${ln.transliteration.length > 38 ? '…' : ''}`
+        : `Line ${ln.step}: ${ln.transliteration}`,
+    }));
+  });
   readonly assignedNote = signal<string>('');
   readonly assignedDailyGoal = signal<1 | 2>(1);
   readonly assignedReciterId = signal<string>('husary_muallim');
@@ -357,6 +373,7 @@ export class ParentDashboardComponent implements OnInit {
           data.settings.assignedSurahNumber ? String(data.settings.assignedSurahNumber) : ''
         );
         this.assignedLessonSlug.set(data.settings.assignedLessonSlug || '');
+        this.assignedPhraseId.set(data.settings.assignedPhraseId || '');
         this.assignedQaidaId.set(data.settings.assignedQaidaId || '');
         this.assignedNote.set(data.settings.assignedNote || '');
         this.assignedDailyGoal.set(data.settings.dailyAyatGoal === 2 ? 2 : 1);
@@ -367,6 +384,27 @@ export class ParentDashboardComponent implements OnInit {
         this.islamicOverview.set(null);
       },
     });
+  }
+
+  onAssignedLessonChange(slug: string): void {
+    this.assignedLessonSlug.set(slug);
+    const currentPhrase = this.assignedPhraseId().trim();
+    if (!currentPhrase) return;
+    const lesson = (this.islamicOverview()?.lessons || []).find((l) => l.slug === slug);
+    const stillValid = Boolean(lesson?.repeatLines?.some((ln) => ln.id === currentPhrase));
+    if (!stillValid) {
+      this.assignedPhraseId.set('');
+    }
+  }
+
+  onAssignedPhraseChange(phraseId: string): void {
+    this.assignedPhraseId.set(phraseId);
+    if (phraseId && !this.assignedLessonSlug().trim()) {
+      const match = this.assignablePhraseOptions().find((opt) => opt.id === phraseId);
+      if (match) {
+        this.assignedLessonSlug.set(match.lessonSlug);
+      }
+    }
   }
 
   saveIslamicAssignment(): void {
@@ -382,6 +420,7 @@ export class ParentDashboardComponent implements OnInit {
         studentId: student.id,
         assignedSurahNumber: surahVal ? Number(surahVal) : null,
         assignedLessonSlug: this.assignedLessonSlug().trim() || null,
+        assignedPhraseId: this.assignedPhraseId().trim() || null,
         assignedQaidaId: this.assignedQaidaId().trim() || null,
         assignedNote: this.assignedNote().trim(),
         dailyAyatGoal: this.assignedDailyGoal(),
@@ -417,6 +456,7 @@ export class ParentDashboardComponent implements OnInit {
   clearIslamicAssignment(): void {
     this.assignedSurahNumber.set('');
     this.assignedLessonSlug.set('');
+    this.assignedPhraseId.set('');
     this.assignedQaidaId.set('');
     this.assignedNote.set('');
     this.lockIslamicAssignment.set(false);

@@ -1133,6 +1133,7 @@ export interface IslamicStudentSettings {
   activeSurahNumber: number;
   assignedSurahNumber?: number | null;
   assignedLessonSlug?: string | null;
+  assignedPhraseId?: string | null;
   assignedQaidaId?: string | null;
   assignedNote?: string;
   lockAssignment?: boolean;
@@ -1150,6 +1151,8 @@ export interface IslamicAssignment {
   assignedLessonTitle: string | null;
   assignedLessonEmoji: string | null;
   assignedLessonCompleted: boolean;
+  assignedPhraseId?: string | null;
+  assignedPhraseLabel?: string | null;
   assignedQaidaId?: string | null;
   assignedQaidaTitle?: string | null;
   assignedQaidaEmoji?: string | null;
