@@ -1027,6 +1027,8 @@ export interface IslamicRepeatLine {
   id: string;
   step: number;
   fajrOnly?: boolean;
+  positionLabel?: string;
+  imageUrl?: string;
   arabic: string;
   transliteration: string;
   meaning: string;

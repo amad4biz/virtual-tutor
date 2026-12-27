@@ -2540,6 +2540,30 @@
   flex-wrap: wrap;
 }
 
+.repeat-posture-thumb {
+  margin: 0.25rem auto 0.15rem;
+  max-width: 240px;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.repeat-posture-thumb img {
+  display: block;
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+}
+
+.repeat-line-pos {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0f766e;
+  margin-bottom: 0.15rem;
+}
+
 .repeat-arabic-big {
   font-family: 'Noto Naskh Arabic', 'Amiri', serif;
   font-size: clamp(1.65rem, 3.6vw, 2.35rem);

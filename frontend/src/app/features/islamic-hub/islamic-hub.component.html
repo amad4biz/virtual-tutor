@@ -1549,11 +1549,24 @@
                   <div class="repeat-spotlight-card">
                     <div class="repeat-spotlight-top">
                       <span class="badge badge-blue">Line {{ selectedRepeatLineIndex() + 1 }} of {{ activeRepeatLines().length }}</span>
+                      @if (line.positionLabel) {
+                        <span class="badge badge-teal">{{ line.positionLabel }}</span>
+                      }
                       <span class="badge badge-gold">{{ line.repeatLabel }}</span>
                       @if (isRepeatLinePracticed(line.id)) {
                         <span class="badge badge-green">⭐ Practiced</span>
                       }
                     </div>
+
+                    @if (line.imageUrl) {
+                      <figure class="repeat-posture-thumb">
+                        <img
+                          [src]="line.imageUrl"
+                          [alt]="line.positionLabel || line.transliteration"
+                          loading="lazy"
+                        />
+                      </figure>
+                    }
 
                     @if (hiddenInMemory) {
                       <div class="repeat-memory-mask">
@@ -1690,6 +1703,9 @@
                     >
                       <span class="repeat-line-num">{{ idx + 1 }}</span>
                       <div class="repeat-line-content">
+                        @if (ln.positionLabel) {
+                          <div class="repeat-line-pos">{{ ln.positionLabel }}</div>
+                        }
                         @if (repeatLineMode() === 'memory' && !isRepeatLinePeeked(ln.id)) {
                           <div class="repeat-line-masked">🧠 Tap to practice Line {{ idx + 1 }} — “{{ ln.meaning }}”</div>
                         } @else {
