@@ -61,6 +61,13 @@
               @if (showProTag('islamic_studies')) { <small aria-label="Pro">👑</small> }
             </a>
           }
+          @if (showNavModule('coding')) {
+            <a class="nav-pill" routerLink="/coding" routerLinkActive="active">
+              <span aria-hidden="true">💻</span>
+              <span>Code</span>
+              @if (showProTag('coding')) { <small aria-label="Pro">👑</small> }
+            </a>
+          }
           @if (showNavModule('rewards')) {
             <a class="nav-pill" routerLink="/rewards" routerLinkActive="active">
               <span aria-hidden="true">🛍️</span>
@@ -271,6 +278,12 @@
         <a class="bottom-tab" routerLink="/islam" routerLinkActive="active">
           <span class="tab-icon" aria-hidden="true">🌙</span>
           <span class="tab-label">Islam</span>
+        </a>
+      }
+      @if (showNavModule('coding')) {
+        <a class="bottom-tab" routerLink="/coding" routerLinkActive="active">
+          <span class="tab-icon" aria-hidden="true">💻</span>
+          <span class="tab-label">Code</span>
         </a>
       }
       @if (showNavModule('rewards')) {

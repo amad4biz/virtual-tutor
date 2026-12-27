@@ -1,0 +1,266 @@
+<section class="coding-shell">
+  <!-- Hero Header -->
+  <header class="card coding-hero">
+    <div class="hero-copy">
+      <span class="badge badge-teal">💻 Code Lab — K–6 Logic &amp; Visual Coding</span>
+      <h1>Let’s Code, {{ activeStudent().name }}!</h1>
+      <p class="muted">
+        Snap blocks together to guide Tutor Balal through star mazes, master loops &amp; smart conditionals, and squash real bugs!
+      </p>
+    </div>
+
+    @if (overview(); as data) {
+      <div class="hero-stats">
+        <div class="stat-chip">
+          <strong>{{ data.stats.completedLevels }}/{{ data.stats.totalLevels }}</strong>
+          <span>Puzzles Solved</span>
+        </div>
+        <div class="stat-chip">
+          <strong>{{ data.stats.parMastered }}</strong>
+          <span>Par Stars ⭐</span>
+        </div>
+        <div class="stat-chip">
+          <strong>{{ data.stats.tracksCompleted }}/4</strong>
+          <span>Tracks Done</span>
+        </div>
+      </div>
+    }
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+  }
+
+  @if (isLoading()) {
+    <div class="card loading-box">🦉 Loading Code Lab puzzles...</div>
+  } @else if (overview()) {
+    <!-- 4-Track Selector -->
+    <div class="track-tabs" role="tablist" aria-label="Coding Tracks">
+      @for (track of tracks(); track track.id) {
+        <button
+          type="button"
+          role="tab"
+          class="track-pill"
+          [class.active]="selectedTrackId() === track.id"
+          [class.completed]="track.completed"
+          (click)="selectTrack(track.id)"
+        >
+          <span class="track-pill-top">
+            <span>{{ track.emoji }} {{ track.title }}</span>
+            <span class="track-count">{{ track.completedCount }}/{{ track.totalLevels }}</span>
+          </span>
+          <small>{{ track.gradeBand }}</small>
+        </button>
+      }
+    </div>
+
+    <!-- Level Selector Pills -->
+    <div class="level-strip" role="tablist" aria-label="Puzzles in Track">
+      @for (lvl of trackLevels(); track lvl.id; let idx = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="level-pill"
+          [class.active]="activeLevel()?.id === lvl.id"
+          [class.completed]="lvl.completed"
+          (click)="selectLevel(lvl)"
+        >
+          <span>{{ lvl.completed ? '✅' : lvl.emoji }} Level {{ idx + 1 }}: {{ lvl.title }}</span>
+        </button>
+      }
+    </div>
+
+    @if (activeLevel(); as level) {
+      <div class="coding-workspace">
+        <!-- LEFT COLUMN: Visual Owl Grid Stage -->
+        <article class="card stage-card">
+          <div class="stage-head">
+            <div>
+              <div class="stage-badges">
+                <span class="badge badge-blue">{{ level.emoji }} {{ level.concept }}</span>
+                <span class="badge badge-gold">🎯 Par: ≤ {{ level.parMoves }} blocks</span>
+                @if (level.completed) {
+                  <span class="badge badge-green">⭐ Solved (Best: {{ level.bestMoves }})</span>
+                }
+              </div>
+              <h2>{{ level.title }}</h2>
+              <p class="muted">{{ level.goalSummary }}</p>
+            </div>
+          </div>
+
+          <!-- Interactive Grid -->
+          <div
+            class="owl-grid"
+            [style.gridTemplateColumns]="'repeat(' + level.cols + ', 1fr)'"
+            role="img"
+            [attr.aria-label]="'Owl coding grid with ' + level.rows + ' rows and ' + level.cols + ' columns'"
+          >
+            @for (r of gridRows(); track r) {
+              @for (c of gridCols(); track c) {
+                <div
+                  class="grid-cell"
+                  [class.wall-cell]="isWall(r, c)"
+                  [class.owl-cell]="owlRow() === r && owlCol() === c"
+                  [class.star-cell]="hasUncollectedStar(r, c)"
+                  [class.collected-cell]="hasCollectedStar(r, c)"
+                >
+                  @if (owlRow() === r && owlCol() === c) {
+                    <span class="owl-sprite" title="Tutor Balal">
+                      🦉<span class="owl-dir-badge">{{ owlDirectionArrow() }}</span>
+                    </span>
+                  } @else if (isWall(r, c)) {
+                    <span class="wall-sprite" aria-hidden="true">🌳</span>
+                  } @else if (hasUncollectedStar(r, c)) {
+                    <span class="star-sprite" aria-hidden="true">⭐</span>
+                  } @else if (hasCollectedStar(r, c)) {
+                    <span class="collected-sprite" aria-hidden="true">✨</span>
+                  }
+                </div>
+              }
+            }
+          </div>
+
+          <div class="stage-legend">
+            <span>🦉 Tutor Balal (facing {{ owlDirectionArrow() }})</span>
+            <span>⭐ Stars: {{ collectedStars().size }}/{{ level.stars.length }}</span>
+            <span>🌳 Tree = Wall</span>
+          </div>
+
+          @if (runStatusMessage()) {
+            <div
+              class="run-status-banner"
+              [class.status-success]="runStatusType() === 'success'"
+              [class.status-oops]="runStatusType() === 'oops'"
+              [class.status-running]="runStatusType() === 'running'"
+              role="status"
+            >
+              <span>{{ runStatusMessage() }}</span>
+              @if (levelWonNow() && nextLevelInCatalog()) {
+                <button type="button" class="btn btn-success btn-sm" (click)="goToNextLevel()">
+                  Next Puzzle →
+                </button>
+              }
+            </div>
+          }
+
+          <div class="concept-tip-bar">
+            💡 <strong>Coding Tip:</strong> {{ level.pseudocodeTip }}
+          </div>
+        </article>
+
+        <!-- RIGHT COLUMN: Block Palette & Program Queue -->
+        <article class="card builder-card">
+          <div class="builder-section">
+            <div class="builder-head">
+              <h3>1️⃣ Tap Blocks to Add</h3>
+              <button
+                type="button"
+                class="btn btn-outline btn-xs"
+                (click)="showHint.set(!showHint())"
+              >
+                💡 {{ showHint() ? 'Hide Hint' : 'Need a Hint?' }}
+              </button>
+            </div>
+
+            @if (showHint()) {
+              <div class="hint-banner">🦉 <strong>Hint:</strong> {{ level.hint }}</div>
+            }
+
+            <div class="block-palette">
+              @for (bType of level.allowedBlocks; track bType) {
+                @let meta = blockMeta(bType);
+                <button
+                  type="button"
+                  class="code-block-btn"
+                  [class.block-loop]="meta.category === 'loop'"
+                  [class.block-logic]="meta.category === 'logic'"
+                  [disabled]="isRunning() || program().length >= 24"
+                  (click)="addBlock(bType)"
+                >
+                  <span aria-hidden="true">{{ meta.emoji }}</span>
+                  <span>{{ meta.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="builder-section">
+            <div class="builder-head">
+              <h3>
+                2️⃣ My Program ({{ program().length }}
+                {{ program().length === 1 ? 'block' : 'blocks' }})
+              </h3>
+              <button
+                type="button"
+                class="btn btn-outline btn-xs"
+                (click)="showPythonCode.set(!showPythonCode())"
+              >
+                🐍 {{ showPythonCode() ? 'Hide Python' : 'Show Python' }}
+              </button>
+            </div>
+
+            @if (program().length === 0) {
+              <div class="empty-program-box">
+                Tap a block above to start building your program!
+              </div>
+            } @else {
+              <div class="program-queue" role="list" aria-label="Program blocks">
+                @for (bType of program(); track $index; let idx = $index) {
+                  @let meta = blockMeta(bType);
+                  <button
+                    type="button"
+                    role="listitem"
+                    class="program-chip"
+                    [class.block-loop]="meta.category === 'loop'"
+                    [class.block-logic]="meta.category === 'logic'"
+                    [class.running-now]="activeProgramIndex() === idx"
+                    [disabled]="isRunning()"
+                    title="Tap to remove block"
+                    (click)="removeBlockAt(idx)"
+                  >
+                    <span class="chip-num">{{ idx + 1 }}</span>
+                    <span>{{ meta.emoji }} {{ meta.shortLabel }}</span>
+                    <span class="chip-remove" aria-hidden="true">×</span>
+                  </button>
+                }
+              </div>
+            }
+
+            @if (showPythonCode()) {
+              <pre class="python-preview" aria-label="Readable Python equivalent"><code>@for (line of pythonLines(); track $index) {{{ line }}
+}@if (pythonLines().length === 0) {# Add blocks to see Python code here!}</code></pre>
+            }
+          </div>
+
+          <div class="run-controls">
+            <button
+              type="button"
+              class="btn btn-lg run-main-btn"
+              [class.btn-primary]="!isRunning()"
+              [class.btn-danger]="isRunning()"
+              (click)="runProgram()"
+            >
+              {{ isRunning() ? '⏹️ Stop' : '▶️ Run Code' }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="isRunning()"
+              (click)="resetBoardOnly()"
+            >
+              🔄 Reset Owl
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              [disabled]="isRunning()"
+              (click)="clearProgram()"
+            >
+              {{ level.starterProgram ? '↩️ Reset Buggy Code' : '🧹 Clear' }}
+            </button>
+          </div>
+        </article>
+      </div>
+    }
+  }
+</section>

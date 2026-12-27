@@ -13,7 +13,9 @@ import {
 import { evaluateFeatureAccess } from '../middleware/featureGate.js';
 import { classifyFamilyEngagement } from '../routes/admin.js';
 import { resolveProfileSwitchPinRequired } from '../routes/auth.js';
+import { canAccessCodingLab } from '../routes/coding.js';
 import { buildAssignmentSummary, canAccessIslamicStudies } from '../routes/islamic.js';
+import { CODING_LEVELS, CODING_TRACKS } from '../data/codingCurriculum.js';
 import {
   createConcurrencyLimiter,
   expandIslamicHonorificsForSpeech,
@@ -1423,4 +1425,29 @@ test('Profile switch Parent PIN lock defaults ON for families, OFF for teachers,
   assert.equal(resolveProfileSwitchPinRequired({ role: 'teacher' }), false);
   assert.equal(resolveProfileSwitchPinRequired({ role: 'teacher', profile_switch_pin_required: 1 }), true);
   assert.equal(resolveProfileSwitchPinRequired({ role: 'owner' }), true);
+});
+
+test('Code Lab defaults OFF globally, enforces per-family opt-in, and validates all 16 K-6 puzzles', () => {
+  const defaults = getDefaultPlatformConfig();
+  assert.equal(defaults.modules.coding.enabled, false);
+  assert.equal(canAccessCodingLab({ role: 'parent', codingEnabled: false }), false);
+  assert.equal(canAccessCodingLab({ role: 'parent', codingEnabled: true }), true);
+  assert.equal(canAccessCodingLab({ role: 'owner', codingEnabled: false }), true);
+  assert.equal(canAccessCodingLab({ role: 'admin', codingEnabled: false }), true);
+
+  assert.equal(CODING_TRACKS.length, 4);
+  assert.equal(CODING_LEVELS.length, 16);
+  for (const lvl of CODING_LEVELS) {
+    assert.ok(lvl.rows >= 4 && lvl.cols >= 4);
+    assert.ok(lvl.start.r >= 0 && lvl.start.r < lvl.rows);
+    assert.ok(lvl.start.c >= 0 && lvl.start.c < lvl.cols);
+    assert.ok(lvl.stars.length >= 1);
+    const wallSet = new Set(lvl.walls.map((w) => `${w.r},${w.c}`));
+    assert.ok(!wallSet.has(`${lvl.start.r},${lvl.start.c}`), `Start on wall in ${lvl.id}`);
+    for (const s of lvl.stars) {
+      assert.ok(s.r >= 0 && s.r < lvl.rows && s.c >= 0 && s.c < lvl.cols);
+      assert.ok(!wallSet.has(`${s.r},${s.c}`), `Star on wall in ${lvl.id}`);
+    }
+    assert.ok(lvl.allowedBlocks.length >= 2 && lvl.parMoves >= 1);
+  }
 });

@@ -57,6 +57,14 @@ export class ParentDashboardComponent implements OnInit {
   readonly familyIslamicEnabled = computed<boolean>(() =>
     Boolean(this.parent()?.islamicStudiesEnabled)
   );
+  readonly showCodingOptInToggle = computed<boolean>(
+    () => this.isAdminOrOwner() || this.platformConfig.isModuleEnabled('coding')
+  );
+  readonly familyCodingEnabled = computed<boolean>(() =>
+    Boolean(this.parent()?.codingEnabled)
+  );
+  readonly isSavingCodingOptIn = signal<boolean>(false);
+  readonly codingOptInNotice = signal<string | null>(null);
   readonly profileSwitchPinRequired = computed<boolean>(() => {
     const p = this.parent();
     if (!p) return true;
@@ -336,6 +344,26 @@ export class ParentDashboardComponent implements OnInit {
         this.isSavingProfilePinPref.set(false);
         this.errorMessage.set(
           err?.error?.error || 'Could not update profile switch lock right now.'
+        );
+      },
+    });
+  }
+
+  toggleFamilyCodingOptIn(enabled: boolean): void {
+    if (this.isSavingCodingOptIn()) return;
+    this.isSavingCodingOptIn.set(true);
+    this.codingOptInNotice.set(null);
+    this.errorMessage.set(null);
+
+    this.authService.updateFamilyPreferences({ codingEnabled: enabled }).subscribe({
+      next: () => {
+        this.isSavingCodingOptIn.set(false);
+        this.codingOptInNotice.set(enabled ? 'Enabled for your family' : 'Hidden for your family');
+      },
+      error: (err) => {
+        this.isSavingCodingOptIn.set(false);
+        this.errorMessage.set(
+          err?.error?.error || 'Could not update Code Lab preference right now.'
         );
       },
     });

@@ -55,6 +55,16 @@ export const MODULE_DEFINITIONS = [
     defaultAccess: 'free',
   },
   {
+    key: 'coding',
+    label: 'Code Lab (Kids Logic & Coding)',
+    category: 'module',
+    route: '/coding',
+    icon: '💻',
+    description: 'K–6 visual block-coding Owl Grid puzzles covering sequencing, loops, smart conditionals, and bug-hunting.',
+    defaultEnabled: false,
+    defaultAccess: 'free',
+  },
+  {
     key: 'rewards',
     label: 'Star Shop, Badges & Prizes',
     category: 'module',

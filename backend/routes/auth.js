@@ -128,6 +128,18 @@ export async function ensureAuthHygieneSchema() {
       );
     }
 
+    const [codingCols] = await pool.query(
+      `SELECT COLUMN_NAME
+       FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'parents' AND COLUMN_NAME = 'coding_enabled'`
+    );
+    if (codingCols.length === 0) {
+      await pool.query(
+        `ALTER TABLE parents
+         ADD COLUMN coding_enabled BOOLEAN NOT NULL DEFAULT FALSE AFTER profile_switch_pin_required`
+      );
+    }
+
     await pool.query(`
       CREATE TABLE IF NOT EXISTS auth_action_tokens (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -222,6 +234,7 @@ function mapParent(row) {
     approvalStatus: row.approval_status || 'approved',
     emailVerified: Boolean(row.email_verified),
     islamicStudiesEnabled: Boolean(row.islamic_studies_enabled),
+    codingEnabled: Boolean(row.coding_enabled),
     profileSwitchPinRequired: resolveProfileSwitchPinRequired(row),
     createdAt: row.created_at,
   };
@@ -361,7 +374,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     invalidateParentAccessCache(parentId);
 
     const [[parentRow]] = await conn.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ?',
+      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, coding_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ?',
       [parentId]
     );
     const [studentRows] = await conn.query(
@@ -434,7 +447,7 @@ router.post('/login', authFormLimiter, async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, rejection_reason, email_verified, islamic_studies_enabled, profile_switch_pin_required, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, rejection_reason, email_verified, islamic_studies_enabled, coding_enabled, profile_switch_pin_required, password_hash, created_at FROM parents WHERE email = ? LIMIT 1',
       [email]
     );
     if (rows.length === 0 || !verifySecret(password, rows[0].password_hash)) {
@@ -493,7 +506,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
   try {
     await ensureAuthHygieneSchema();
     const [rows] = await pool.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, last_login_at, email_verified, islamic_studies_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, last_login_at, email_verified, islamic_studies_enabled, coding_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
     if (rows.length === 0) {
@@ -528,9 +541,10 @@ router.put('/preferences', requireAuth, requireParentPin, async (req, res, next)
   try {
     await ensureAuthHygieneSchema();
     const hasIslamic = req.body?.islamicStudiesEnabled !== undefined;
+    const hasCoding = req.body?.codingEnabled !== undefined;
     const hasProfilePin = req.body?.profileSwitchPinRequired !== undefined;
 
-    if (!hasIslamic && !hasProfilePin) {
+    if (!hasIslamic && !hasCoding && !hasProfilePin) {
       return res.status(400).json({ error: 'No preference updates provided.' });
     }
 
@@ -553,6 +567,12 @@ router.put('/preferences', requireAuth, requireParentPin, async (req, res, next)
       params.push(islamicStudiesEnabled ? 1 : 0);
     }
 
+    if (hasCoding) {
+      const codingEnabled = Boolean(req.body.codingEnabled);
+      updates.push('coding_enabled = ?');
+      params.push(codingEnabled ? 1 : 0);
+    }
+
     if (hasProfilePin) {
       const profileSwitchPinRequired = Boolean(req.body.profileSwitchPinRequired);
       updates.push('profile_switch_pin_required = ?');
@@ -566,7 +586,7 @@ router.put('/preferences', requireAuth, requireParentPin, async (req, res, next)
     );
 
     const [[row]] = await pool.query(
-      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ? LIMIT 1',
+      'SELECT id, email, name, role, classroom_name, approval_status, email_verified, islamic_studies_enabled, coding_enabled, profile_switch_pin_required, created_at FROM parents WHERE id = ? LIMIT 1',
       [req.parent.id]
     );
 

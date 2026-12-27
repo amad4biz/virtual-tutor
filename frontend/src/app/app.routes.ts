@@ -103,6 +103,18 @@ export const routes: Routes = [
     title: 'Islamic Studies & Daily Hifz — Tutor Balal',
   },
   {
+    path: 'coding',
+    loadComponent: () =>
+      import('./features/coding-hub/coding-hub.component').then((m) => m.CodingHubComponent),
+    canActivate: [
+      authGuard,
+      subscriptionGuard,
+      requireChildGuard,
+      featureRouteGuard('coding'),
+    ],
+    title: 'Code Lab — Kids Logic & Coding — Tutor Balal',
+  },
+  {
     path: 'rewards',
     loadComponent: () =>
       import('./features/rewards-hub/rewards-hub.component').then((m) => m.RewardsHubComponent),

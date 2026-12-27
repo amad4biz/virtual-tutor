@@ -24,6 +24,7 @@ import adminRouter from './routes/admin.js';
 import authRouter, { ensureAuthHygieneSchema } from './routes/auth.js';
 import billingRouter, { stripeWebhookHandler } from './routes/billing.js';
 import challengesRouter from './routes/challenges.js';
+import codingRouter from './routes/coding.js';
 import conceptsRouter from './routes/concepts.js';
 import dashboardRouter from './routes/dashboard.js';
 import financeRouter from './routes/finance.js';
@@ -204,6 +205,7 @@ app.use('/api/rewards', requireAuth, requireFeature('rewards'), rewardsRouter);
 app.use('/api/challenges', requireAuth, requireFeature('rewards'), challengesRouter);
 app.use('/api/finance', requireAuth, requireFeature('finance'), financeRouter);
 app.use('/api/islamic', requireAuth, requireFeature('islamic_studies'), islamicRouter);
+app.use('/api/coding', requireAuth, requireFeature('coding'), codingRouter);
 app.use('/api/tts', requireAuth, requireFeature('elevenlabs_voice'), ttsRouter);
 app.use('/api/tutor', requireAuth, requireFeature('ai_mini_lesson'), tutorRouter);
 

@@ -177,6 +177,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if (moduleKey === 'islamic_studies' && !this.parent()?.islamicStudiesEnabled) {
       return false;
     }
+    if (moduleKey === 'coding' && !this.parent()?.codingEnabled) {
+      return false;
+    }
     return this.platformConfig.isModuleEnabled(moduleKey);
   }
 

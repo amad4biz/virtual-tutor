@@ -134,6 +134,7 @@ export class AuthService {
 
   updateFamilyPreferences(payload: {
     islamicStudiesEnabled?: boolean;
+    codingEnabled?: boolean;
     profileSwitchPinRequired?: boolean;
   }): Observable<{ parent: ParentAccount }> {
     return this.http.put<{ parent: ParentAccount }>('/api/auth/preferences', payload).pipe(

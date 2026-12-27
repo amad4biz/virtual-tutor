@@ -1514,6 +1514,32 @@
         </div>
       </div>
 
+      <!-- Optional Code Lab (Kids Logic & Coding) Opt-In -->
+      @if (showCodingOptInToggle()) {
+        <div class="card email-optin-line">
+          <label class="email-optin-label">
+            <input
+              type="checkbox"
+              [checked]="familyCodingEnabled()"
+              [disabled]="isSavingCodingOptIn()"
+              (change)="toggleFamilyCodingOptIn($any($event.target).checked)"
+            />
+            <span>
+              💻 <strong>Optional STEM Module:</strong> Show <strong>Code Lab (Kids Logic &amp; Coding)</strong> (visual Owl Grid puzzles, loops, conditionals &amp; bug-hunting) for my family
+            </span>
+          </label>
+          <div class="email-optin-right">
+            @if (codingOptInNotice()) {
+              <span class="badge badge-green">✅ {{ codingOptInNotice() }}</span>
+            } @else {
+              <span class="badge" [class.badge-teal]="familyCodingEnabled()" [class.badge-blue]="!familyCodingEnabled()">
+                {{ familyCodingEnabled() ? 'ON' : 'OFF (Hidden)' }}
+              </span>
+            }
+          </div>
+        </div>
+      }
+
       <!-- Simple 1-Line Optional Curriculum Opt-In (Islamic Studies) -->
       @if (showIslamicOptInToggle()) {
         <div class="card email-optin-line">

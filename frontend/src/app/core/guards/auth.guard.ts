@@ -99,6 +99,10 @@ export function featureRouteGuard(moduleKey: string): CanActivateFn {
       return router.createUrlTree(['/profiles']);
     }
 
+    if (moduleKey === 'coding' && !authService.parent()?.codingEnabled) {
+      return router.createUrlTree(['/profiles']);
+    }
+
     return forkJoin([
       configService.ensureConfigLoaded(),
       configService.ensureBillingStatus(),

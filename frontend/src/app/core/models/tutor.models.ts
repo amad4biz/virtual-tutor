@@ -11,6 +11,7 @@ export interface ParentAccount {
   approvalStatus?: ApprovalStatus;
   emailVerified?: boolean;
   islamicStudiesEnabled?: boolean;
+  codingEnabled?: boolean;
   profileSwitchPinRequired?: boolean;
   createdAt?: string;
 }
@@ -1207,6 +1208,75 @@ export interface HifzEvaluationResult {
   starsAwarded?: number;
   surahCompletedNow?: boolean;
   nextReviewInDays?: number | null;
+}
+
+export type CodingBlockType =
+  | 'forward'
+  | 'turn_right'
+  | 'turn_left'
+  | 'repeat_2'
+  | 'repeat_3'
+  | 'repeat_4'
+  | 'if_wall_right'
+  | 'if_wall_left';
+
+export type CodingDirection = 'N' | 'E' | 'S' | 'W';
+
+export interface CodingGridPos {
+  r: number;
+  c: number;
+}
+
+export interface CodingTrack {
+  id: string;
+  order: number;
+  emoji: string;
+  title: string;
+  gradeBand: string;
+  minGrade: number;
+  maxGrade: number;
+  summary: string;
+  totalLevels: number;
+  completedCount: number;
+  completed: boolean;
+}
+
+export interface CodingLevel {
+  id: string;
+  trackId: string;
+  order: number;
+  minGrade: number;
+  maxGrade: number;
+  emoji: string;
+  concept: string;
+  title: string;
+  goalSummary: string;
+  hint: string;
+  rows: number;
+  cols: number;
+  start: { r: number; c: number; dir: CodingDirection };
+  stars: CodingGridPos[];
+  walls: CodingGridPos[];
+  allowedBlocks: CodingBlockType[];
+  starterProgram?: CodingBlockType[];
+  parMoves: number;
+  pseudocodeTip: string;
+  completed: boolean;
+  bestMoves: number | null;
+  attempts: number;
+  recommendedForGrade: boolean;
+}
+
+export interface CodingOverviewResponse {
+  student: { id: number; name: string; gradeLevel: number };
+  stats: {
+    completedLevels: number;
+    totalLevels: number;
+    parMastered: number;
+    tracksCompleted: number;
+  };
+  tracks: CodingTrack[];
+  levels: CodingLevel[];
 }
 
 export function formatGradeLabel(gradeLevel: number): string {
