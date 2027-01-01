@@ -424,26 +424,30 @@ export class ReadingCoachComponent implements OnDestroy {
       if (ans[idx] === q.correctChoice) correct++;
     });
 
+    const total = qs.length;
+    const scorePct = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const passed = total > 0 && correct * 100 >= total * 75;
+
     this.quizScore.set(correct);
     this.quizSubmitted.set(true);
 
     const learnerName = this.activeStudent().name;
-    if (correct === qs.length) {
+    if (passed && correct === total) {
       this.celebrationService.celebrateBigWin({
         title: `Great Job, ${learnerName}!`,
-        subtitle: `Perfect ${correct}/${qs.length} on the Story Quiz!`,
+        subtitle: `Perfect ${correct}/${total} on the Story Quiz!`,
         spokenPhrase: `Hoo-hoo! Great job, ${learnerName}! You got every story question right!`,
         emoji: '🏆',
       });
-    } else if (correct >= 1) {
+    } else if (passed) {
       this.celebrationService.celebrateQuickWin(
-        `Awesome Story Detective work, ${learnerName}!`,
-        `Great job, ${learnerName}! You are a super story detective!`
+        `Awesome Story Detective work, ${learnerName}! (${correct}/${total} • ${scorePct}%)`,
+        `Great job, ${learnerName}! You passed the story quiz with ${scorePct} percent!`
       );
     }
 
     this.readingService
-      .completeComprehension(this.activeStudent().id, correct)
+      .completeComprehension(this.activeStudent().id, correct, total)
       .subscribe({
         next: (res) => {
           this.quizStarsEarned.set(res.starsEarned);
@@ -453,6 +457,24 @@ export class ReadingCoachComponent implements OnDestroy {
           // Non-blocking
         },
       });
+  }
+
+  quizScorePct(): number {
+    const total = this.comprehensionQuestions().length;
+    return total > 0 ? Math.round((this.quizScore() / total) * 100) : 0;
+  }
+
+  quizPassed(): boolean {
+    const total = this.comprehensionQuestions().length;
+    return total > 0 && this.quizScore() * 100 >= total * 75;
+  }
+
+  retryCurrentQuiz(): void {
+    this.quizAnswers.set({});
+    this.quizSubmitted.set(false);
+    this.quizScore.set(0);
+    this.quizStarsEarned.set(null);
+    this.quizNewBadges.set([]);
   }
 
   private resetQuiz(): void {

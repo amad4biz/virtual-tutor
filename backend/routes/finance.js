@@ -14,6 +14,7 @@ import {
   getFinancePracticeDrillsByGrade,
 } from '../services/financeProblemGenerator.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
+import { PASSED_SCORE_SQL, evaluateQuizScore } from '../utils/quizScoring.js';
 
 const router = express.Router();
 
@@ -35,7 +36,7 @@ router.get('/lessons', async (req, res, next) => {
               MAX(total_questions) AS total_questions,
               MAX(created_at) AS last_completed_at
        FROM finance_sessions
-       WHERE student_id = ?
+       WHERE student_id = ? AND ${PASSED_SCORE_SQL}
        GROUP BY lesson_slug`,
       [student.id]
     );
@@ -72,7 +73,7 @@ router.get('/lessons', async (req, res, next) => {
               COUNT(DISTINCT lesson_slug) AS uniqueLessons,
               COALESCE(SUM(stars_earned), 0) AS totalStars
        FROM finance_sessions
-       WHERE student_id = ?`,
+       WHERE student_id = ? AND ${PASSED_SCORE_SQL}`,
       [student.id]
     );
 
@@ -181,17 +182,23 @@ router.post('/complete', async (req, res, next) => {
       });
     }
 
-    const defaultQuestions = drill ? drill.questionCount || 10 : lesson.scenarios.length || 3;
+    const defaultQuestions = drill ? drill.questionCount || 10 : lesson.scenarios.length || 4;
     const totalQuestions = Math.max(
       1,
       Math.min(20, Number(req.body.totalQuestions || defaultQuestions))
     );
     const scoreCorrect = Math.max(0, Math.min(totalQuestions, Number(req.body.scoreCorrect || 0)));
+    const { passed, scorePct, requiredScorePct } = evaluateQuizScore({
+      scoreCorrect,
+      totalQuestions,
+    });
 
-    // Award balanced stars: 3-question lessons give 2★/correct + bonus; 10-question drills give 1★/correct + bonus
-    const starsEarned = drill
-      ? Math.max(3, scoreCorrect + (scoreCorrect === totalQuestions ? 3 : 1))
-      : Math.max(2, scoreCorrect * 2 + (scoreCorrect === totalQuestions ? 2 : 1));
+    // Only award completion stars when the student scores at least 75% on the quiz
+    const starsEarned = passed
+      ? drill
+        ? Math.max(3, scoreCorrect + (scoreCorrect === totalQuestions ? 3 : 1))
+        : Math.max(4, scoreCorrect * 2 + (scoreCorrect === totalQuestions ? 2 : 0))
+      : 0;
 
     const [insertRes] = await pool.query(
       `INSERT INTO finance_sessions (
@@ -209,11 +216,9 @@ router.post('/complete', async (req, res, next) => {
       ]
     );
 
-    const { student: updatedStudent, newlyUnlockedBadges } = await awardStarsAndCheckBadges(
-      student.id,
-      starsEarned,
-      []
-    );
+    const rewardResult = passed
+      ? await awardStarsAndCheckBadges(student.id, starsEarned, [])
+      : { student: null, newlyUnlockedBadges: [] };
 
     return res.status(201).json({
       financeSessionId: insertRes.insertId,
@@ -221,9 +226,13 @@ router.post('/complete', async (req, res, next) => {
       lessonTitle: target.title,
       scoreCorrect,
       totalQuestions,
+      scorePct,
+      passed,
+      requiredScorePct,
+      completed: passed,
       starsEarned,
-      student: updatedStudent,
-      newlyUnlockedBadges,
+      student: rewardResult.student,
+      newlyUnlockedBadges: rewardResult.newlyUnlockedBadges,
     });
   } catch (err) {
     return next(err);

@@ -116,12 +116,14 @@ export class ReadingService {
 
   completeComprehension(
     studentId: number,
-    scoreCorrect: number
+    scoreCorrect: number,
+    totalQuestions?: number
   ): Observable<ComprehensionCompleteResponse> {
     return this.http
       .post<ComprehensionCompleteResponse>('/api/reading/comprehension/complete', {
         studentId,
         scoreCorrect,
+        totalQuestions,
       })
       .pipe(
         tap((res) => {

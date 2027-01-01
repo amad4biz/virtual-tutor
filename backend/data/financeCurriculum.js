@@ -8,6 +8,7 @@ import { FINANCE_EXTRA_GRADE_0_1 } from './financeExtra/grade0-1.js';
 import { FINANCE_EXTRA_GRADE_2_3 } from './financeExtra/grade2-3.js';
 import { FINANCE_EXTRA_GRADE_4_5 } from './financeExtra/grade4-5.js';
 import { FINANCE_EXTRA_GRADE_6 } from './financeExtra/grade6.js';
+import { FINANCE_FOURTH_SCENARIOS } from './financeExtra/fourthScenarios.js';
 
 const BASE_FINANCE_LESSONS = [
   // ==================== KINDERGARTEN (Grade 0) ====================
@@ -918,9 +919,19 @@ const ALL_RAW_LESSONS = [
   ...FINANCE_EXTRA_GRADE_6,
 ];
 
-// Order cleanly by gradeLevel (0..6) while preserving declaration order within each grade
+// Order cleanly by gradeLevel (0..6) while preserving declaration order within each grade,
+// and append each lesson's curated 4th scenario so every Money Smarts lesson has 4 scenarios (3/4 = 75% passes).
 export const FINANCE_LESSONS = [0, 1, 2, 3, 4, 5, 6].flatMap((g) =>
-  ALL_RAW_LESSONS.filter((l) => l.gradeLevel === g)
+  ALL_RAW_LESSONS.filter((l) => l.gradeLevel === g).map((lesson) => {
+    const extra = FINANCE_FOURTH_SCENARIOS[lesson.slug];
+    if (!extra || lesson.scenarios.length >= 4) {
+      return lesson;
+    }
+    return {
+      ...lesson,
+      scenarios: [...lesson.scenarios, extra],
+    };
+  })
 );
 
 export function getFinanceLessonsByGrade(gradeLevel) {

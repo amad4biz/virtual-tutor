@@ -104,15 +104,21 @@ export class IslamicService {
     score?: number;
   }): Observable<{
     slug: string;
+    score?: number;
+    passed?: boolean;
+    requiredScorePct?: number;
     completed: boolean;
     starsAwarded: number;
-    reward?: Record<string, unknown>;
+    reward?: Record<string, unknown> | null;
   }> {
     return this.http.post<{
       slug: string;
+      score?: number;
+      passed?: boolean;
+      requiredScorePct?: number;
       completed: boolean;
       starsAwarded: number;
-      reward?: Record<string, unknown>;
+      reward?: Record<string, unknown> | null;
     }>('/api/islamic/lessons/complete', payload);
   }
 
@@ -140,15 +146,21 @@ export class IslamicService {
     score?: number;
   }): Observable<{
     levelId: string;
+    score?: number;
+    passed?: boolean;
+    requiredScorePct?: number;
     mastered: boolean;
     starsAwarded: number;
-    reward?: Record<string, unknown>;
+    reward?: Record<string, unknown> | null;
   }> {
     return this.http.post<{
       levelId: string;
+      score?: number;
+      passed?: boolean;
+      requiredScorePct?: number;
       mastered: boolean;
       starsAwarded: number;
-      reward?: Record<string, unknown>;
+      reward?: Record<string, unknown> | null;
     }>('/api/islamic/qaida/complete', payload);
   }
 

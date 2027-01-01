@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import pool from '../config/mysql.js';
 import { getJwtSecret } from '../middleware/auth.js';
+import { evaluateQuizScore } from '../utils/quizScoring.js';
 
 function safeJsonParse(value, fallback = []) {
   if (value === null || value === undefined) return fallback;
@@ -304,6 +305,13 @@ async function buildChildSection(student, periodDays) {
   const customTotal = customSpellingRows.length;
   const customMastered = customSpellingRows.filter((r) => Number(r.mastered) === 1).length;
 
+  const passedQuests = questRows.filter(
+    (r) => evaluateQuizScore({ scoreCorrect: r.score_correct, totalQuestions: r.total_questions }).passed
+  );
+  const passedFinance = financeRows.filter(
+    (r) => evaluateQuizScore({ scoreCorrect: r.score_correct, totalQuestions: r.total_questions }).passed
+  );
+
   return {
     student: {
       id: student.id,
@@ -326,8 +334,8 @@ async function buildChildSection(student, periodDays) {
       readingAccuracyDelta,
       avgReadingWpm,
       avgMathMastery,
-      questsCount: questRows.length,
-      financeCount: financeRows.length,
+      questsCount: passedQuests.length,
+      financeCount: passedFinance.length,
       newBadges: badgeRows.map((b) => ({ title: b.title, emoji: b.icon_emoji })),
     },
     completedWork: {
@@ -340,11 +348,11 @@ async function buildChildSection(student, periodDays) {
         accuracyPct: Math.round(Number(r.accuracy_pct || 0)),
         wpm: Number(r.wpm || 0),
       })),
-      quests: questRows.slice(0, 5).map((r) => ({
+      quests: passedQuests.slice(0, 5).map((r) => ({
         type: r.quest_type === 'math_fluency' ? 'Math Fluency Sprint' : 'Audio Spelling Bee',
         score: `${r.score_correct}/${r.total_questions}`,
       })),
-      finance: financeRows.slice(0, 5).map((r) => ({
+      finance: passedFinance.slice(0, 5).map((r) => ({
         title: r.lesson_title,
         score: `${r.score_correct}/${r.total_questions}`,
       })),

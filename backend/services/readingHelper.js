@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import pool from '../config/mysql.js';
+import { CURATED_STORIES } from '../database/seedContent.js';
 import {
   getCachedAiResponse,
   hashCacheKey,
@@ -7,6 +8,10 @@ import {
   parseGeminiJson,
   setCachedAiResponse,
 } from './aiCache.js';
+
+const CURATED_QUIZZES_BY_TITLE = new Map(
+  CURATED_STORIES.map((s) => [s.title.trim().toLowerCase(), s.questions])
+);
 
 let cachedClient = null;
 
@@ -339,9 +344,9 @@ export async function defineWordForChild({
 }
 
 /**
- * Generates 2 kid-friendly reading comprehension questions for a passage.
- * Checks MySQL reading_passages first (covers all 28 curated + family AI stories),
- * then uses curated map or Gemini 3.5 Flash Lite for scanned book pages.
+ * Generates 4 kid-friendly reading comprehension questions for a passage.
+ * Checks MySQL reading_passages first (if 4+ questions stored), then curated K-6 story quizzes,
+ * then persistent AI cache, and finally Gemini 3.5 Flash Lite for scanned book pages / fresh quizzes.
  */
 export async function generateComprehensionQuiz({
   passageTitle = '',
@@ -352,7 +357,7 @@ export async function generateComprehensionQuiz({
   studentId = null,
 }) {
   const quizCacheKey = hashCacheKey(
-    'comp_quiz_v1',
+    'comp_quiz_v2_4q',
     Number(gradeLevel ?? 3),
     String(passageTitle || '').trim().toLowerCase(),
     String(passageText || '').trim().slice(0, 600)
@@ -369,16 +374,25 @@ export async function generateComprehensionQuiz({
           typeof rows[0].comprehension_json === 'string'
             ? JSON.parse(rows[0].comprehension_json)
             : rows[0].comprehension_json;
-        if (Array.isArray(stored) && stored.length > 0) {
+        if (Array.isArray(stored) && stored.length >= 4) {
           return {
             passageTitle,
-            questions: stored.slice(0, 2),
+            questions: stored.slice(0, 4),
             source: 'database',
           };
         }
       }
     } catch {
       // Fall through to in-memory curated map or cache
+    }
+
+    const curatedByTitle = CURATED_QUIZZES_BY_TITLE.get(String(passageTitle || '').trim().toLowerCase());
+    if (curatedByTitle && curatedByTitle.length >= 4) {
+      return {
+        passageTitle,
+        questions: curatedByTitle.slice(0, 4),
+        source: 'curated',
+      };
     }
 
     if (STARTER_COMPREHENSION_QUIZZES[passageTitle]) {
@@ -390,11 +404,11 @@ export async function generateComprehensionQuiz({
     }
 
     const cachedQuiz = await getCachedAiResponse(quizCacheKey);
-    if (cachedQuiz && Array.isArray(cachedQuiz.questions) && cachedQuiz.questions.length > 0) {
+    if (cachedQuiz && Array.isArray(cachedQuiz.questions) && cachedQuiz.questions.length >= 4) {
       logAiUsage({ feature: 'comprehension_quiz', model: 'cache', cacheHit: true, parentId, studentId });
       return {
         passageTitle,
-        questions: cachedQuiz.questions.slice(0, 2),
+        questions: cachedQuiz.questions.slice(0, 4),
         source: 'cache',
       };
     }
@@ -407,10 +421,10 @@ export async function generateComprehensionQuiz({
       const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const response = await ai.models.generateContent({
         model,
-        contents: `Create 2 ${fresh ? 'brand-new different-angle' : 'fun'} reading comprehension MCQs for a ${gradeLabel} student based ONLY on "${passageTitle}":\n"""\n${passageText.slice(0, 900)}\n"""`,
+        contents: `Create 4 ${fresh ? 'brand-new different-angle' : 'fun'} reading comprehension MCQs for a ${gradeLabel} student based ONLY on "${passageTitle}":\n"""\n${passageText.slice(0, 900)}\n"""`,
         config: {
           systemInstruction:
-            'You are Tutor Balal, a K-6 reading teacher. Write 2 short MCQs with 4 clear choices each.',
+            'You are Tutor Balal, a K-6 reading teacher. Write exactly 4 short MCQs with 4 clear choices each.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -432,7 +446,7 @@ export async function generateComprehensionQuiz({
             required: ['questions'],
           },
           temperature: fresh ? 0.75 : 0.3,
-          maxOutputTokens: 1000,
+          maxOutputTokens: 1400,
         },
       });
       logAiUsage({
@@ -445,7 +459,7 @@ export async function generateComprehensionQuiz({
       });
       const parsed = parseGeminiJson(response.text);
       if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-        const sliced = parsed.questions.slice(0, 2);
+        const sliced = parsed.questions.slice(0, 4);
         for (const q of sliced) {
           if (Array.isArray(q.choices) && !q.choices.includes(q.correctChoice)) {
             q.choices[0] = q.correctChoice;
@@ -489,6 +503,28 @@ export async function generateComprehensionQuiz({
         ],
         correctChoice: 'Retell what happened in your own words',
         explanation: 'Yes! Retelling the main idea in your own words builds strong reading comprehension.',
+      },
+      {
+        question: 'What should you do when you notice a punctuation mark like a period or question mark while reading aloud?',
+        choices: [
+          'Pause smoothly and let your voice match the sentence',
+          'Speed up without taking a breath',
+          'Skip the next two sentences',
+          'Stop reading the story forever',
+        ],
+        correctChoice: 'Pause smoothly and let your voice match the sentence',
+        explanation: 'Awesome fluency! Pausing at punctuation makes your read-aloud clear and expressive.',
+      },
+      {
+        question: 'Why does rereading a tricky sentence slowly help strong readers?',
+        choices: [
+          'It helps your brain catch important details and new vocabulary',
+          'It makes the story disappear',
+          'It erases the words on the page',
+          'It skips the main idea',
+        ],
+        correctChoice: 'It helps your brain catch important details and new vocabulary',
+        explanation: 'Great habit! Even expert readers slow down and reread tricky parts to understand deeply.',
       },
     ],
     source: 'fallback',
@@ -536,7 +572,7 @@ export async function generateGradeStory({
     model,
     contents: `Write a cheerful kid-safe short story about "${topic}" for ${studentName} (${gradeLabel}).
 Length: ${lengthGuide}. ${phonicsNote}
-Include 2 MCQs (4 choices each) grounded in the story.`,
+Include 4 MCQs (4 choices each) grounded in the story.`,
     config: {
       systemInstruction:
         'You are Tutor Balal, a K-6 children’s author. Write warm, 100% kid-safe stories calibrated strictly to the requested grade.',
@@ -578,7 +614,7 @@ Include 2 MCQs (4 choices each) grounded in the story.`,
   });
 
   const parsed = parseGeminiJson(response.text);
-  const questions = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 2) : [];
+  const questions = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 4) : [];
   for (const q of questions) {
     if (Array.isArray(q.choices) && !q.choices.includes(q.correctChoice)) {
       q.choices[0] = q.correctChoice;

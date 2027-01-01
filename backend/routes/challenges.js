@@ -1,6 +1,7 @@
 import express from 'express';
 import pool from '../config/mysql.js';
 import { resolveOwnedStudent } from '../middleware/auth.js';
+import { PASSED_SCORE_SQL } from '../utils/quizScoring.js';
 
 const router = express.Router();
 
@@ -83,7 +84,7 @@ async function computeChallengeWithProgress(row, student) {
     const [[cntRow]] = await pool.query(
       `SELECT COUNT(*) AS cnt
        FROM skill_quest_runs
-       WHERE student_id = ? AND created_at >= ?`,
+       WHERE student_id = ? AND created_at >= ? AND ${PASSED_SCORE_SQL}`,
       [student.id, row.created_at]
     );
     currentValue = Number(cntRow?.cnt || 0);
@@ -92,7 +93,7 @@ async function computeChallengeWithProgress(row, student) {
     const [[cntRow]] = await pool.query(
       `SELECT COUNT(*) AS cnt
        FROM finance_sessions
-       WHERE student_id = ? AND created_at >= ?`,
+       WHERE student_id = ? AND created_at >= ? AND ${PASSED_SCORE_SQL}`,
       [student.id, row.created_at]
     );
     currentValue = Number(cntRow?.cnt || 0);

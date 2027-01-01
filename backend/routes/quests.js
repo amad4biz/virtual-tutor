@@ -7,6 +7,7 @@ import {
   enrichCustomSpellingWords,
   generateFreshSpellingWords,
 } from '../services/spellingGenerator.js';
+import { evaluateQuizScore } from '../utils/quizScoring.js';
 
 const router = express.Router();
 
@@ -719,8 +720,11 @@ router.post('/complete', async (req, res, next) => {
       }
     }
 
-    const pct = scoreCorrect / totalQuestions;
-    const starsEarned = pct === 1 ? 6 : pct >= 0.8 ? 5 : pct >= 0.6 ? 4 : 3;
+    const { passed, scorePct, requiredScorePct } = evaluateQuizScore({
+      scoreCorrect,
+      totalQuestions,
+    });
+    const starsEarned = passed ? (scorePct === 100 ? 6 : 5) : 0;
 
     const [insertRes] = await pool.query(
       `INSERT INTO skill_quest_runs (
@@ -737,12 +741,15 @@ router.post('/complete', async (req, res, next) => {
       ]
     );
 
-    const extraBadges = ['quest_champion'];
-    if (questType === 'spelling_bee' && scoreCorrect >= 4) {
-      extraBadges.push('spelling_star');
+    let rewardResult = { student: null, newlyUnlockedBadges: [] };
+    if (passed) {
+      const extraBadges = ['quest_champion'];
+      if (questType === 'spelling_bee' && scoreCorrect >= 4) {
+        extraBadges.push('spelling_star');
+      }
+      rewardResult = await awardStarsAndCheckBadges(student.id, starsEarned, extraBadges);
     }
 
-    const rewardResult = await awardStarsAndCheckBadges(student.id, starsEarned, extraBadges);
     const spellingStats =
       questType === 'spelling_bee' ? await getStudentSpellingStats(student.id) : null;
 
@@ -751,6 +758,10 @@ router.post('/complete', async (req, res, next) => {
       questType,
       scoreCorrect,
       totalQuestions,
+      scorePct,
+      passed,
+      requiredScorePct,
+      completed: passed,
       starsEarned,
       newlyMasteredWords,
       spellingStats,

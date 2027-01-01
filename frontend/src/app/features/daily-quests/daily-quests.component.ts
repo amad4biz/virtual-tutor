@@ -77,6 +77,16 @@ export class DailyQuestsComponent implements OnDestroy {
       : this.spellingQuestions().length
   );
 
+  readonly questScorePct = computed(() => {
+    const total = this.totalQuestions();
+    return total > 0 ? Math.round((this.scoreCorrect() / total) * 100) : 0;
+  });
+
+  readonly questPassed = computed(() => {
+    const total = this.totalQuestions();
+    return total > 0 && this.scoreCorrect() * 100 >= total * 75;
+  });
+
   readonly currentMath = computed(() => this.mathQuestions()[this.currentIndex()] || null);
   readonly currentSpelling = computed(() => this.spellingQuestions()[this.currentIndex()] || null);
 
@@ -249,12 +259,15 @@ export class DailyQuestsComponent implements OnDestroy {
     this.savingResult.set(true);
 
     const learnerName = this.activeStudent().name;
-    this.celebrationService.celebrateBigWin({
-      title: `Quest Complete, ${learnerName}!`,
-      subtitle: `You scored ${this.scoreCorrect()} out of ${this.totalQuestions()}!`,
-      spokenPhrase: `Hoo-hoo! Great job, ${learnerName}! You finished your quest!`,
-      emoji: '🏆',
-    });
+    const passed = this.questPassed();
+    if (passed) {
+      this.celebrationService.celebrateBigWin({
+        title: `Quest Complete, ${learnerName}!`,
+        subtitle: `You scored ${this.scoreCorrect()} out of ${this.totalQuestions()} (${this.questScorePct()}%)!`,
+        spokenPhrase: `Hoo-hoo! Great job, ${learnerName}! You passed your quest!`,
+        emoji: '🏆',
+      });
+    }
 
     this.questsService
       .completeQuest({

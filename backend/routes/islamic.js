@@ -25,6 +25,7 @@ import { checkDailyFeatureQuota } from '../services/aiCache.js';
 import { evaluateHifzRecitation } from '../services/hifzEvaluator.js';
 import { getPlatformConfig } from '../services/platformConfig.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
+import { evaluateQuizScore } from '../utils/quizScoring.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -997,23 +998,27 @@ router.post('/qaida/complete', async (req, res, next) => {
       [student.id, levelId]
     );
     const wasDone = Boolean(existing?.mastered);
+    const { passed, scorePct, requiredScorePct } = evaluateQuizScore({ scorePct: score });
 
     await pool.query(
       `INSERT INTO islamic_progress (student_id, item_type, item_key, mastered, practice_count, best_score)
-       VALUES (?, 'qaida', ?, TRUE, 1, ?)
+       VALUES (?, 'qaida', ?, ?, 1, ?)
        ON DUPLICATE KEY UPDATE
-         mastered = TRUE,
+         mastered = GREATEST(mastered, VALUES(mastered)),
          practice_count = practice_count + 1,
          best_score = GREATEST(COALESCE(best_score, 0), VALUES(best_score))`,
-      [student.id, levelId, score]
+      [student.id, levelId, passed ? 1 : 0, scorePct]
     );
 
-    const starsAwarded = wasDone ? 5 : 15;
-    const reward = await awardStarsAndCheckBadges(student.id, starsAwarded);
+    const starsAwarded = passed ? (wasDone ? 5 : 15) : 0;
+    const reward = passed ? await awardStarsAndCheckBadges(student.id, starsAwarded) : null;
 
     return res.json({
       levelId,
-      mastered: true,
+      score: scorePct,
+      passed,
+      requiredScorePct,
+      mastered: wasDone || passed,
       starsAwarded,
       reward,
     });
@@ -1190,23 +1195,27 @@ router.post('/lessons/complete', async (req, res, next) => {
       [student.id, slug]
     );
     const wasDone = Boolean(existing?.mastered);
+    const { passed, scorePct, requiredScorePct } = evaluateQuizScore({ scorePct: score });
 
     await pool.query(
       `INSERT INTO islamic_progress (student_id, item_type, item_key, mastered, practice_count, best_score)
-       VALUES (?, 'lesson', ?, TRUE, 1, ?)
+       VALUES (?, 'lesson', ?, ?, 1, ?)
        ON DUPLICATE KEY UPDATE
-         mastered = TRUE,
+         mastered = GREATEST(mastered, VALUES(mastered)),
          practice_count = practice_count + 1,
          best_score = GREATEST(COALESCE(best_score, 0), VALUES(best_score))`,
-      [student.id, slug, score]
+      [student.id, slug, passed ? 1 : 0, scorePct]
     );
 
-    const starsAwarded = wasDone ? 5 : 20;
-    const reward = await awardStarsAndCheckBadges(student.id, starsAwarded);
+    const starsAwarded = passed ? (wasDone ? 5 : 20) : 0;
+    const reward = passed ? await awardStarsAndCheckBadges(student.id, starsAwarded) : null;
 
     return res.json({
       slug,
-      completed: true,
+      score: scorePct,
+      passed,
+      requiredScorePct,
+      completed: wasDone || passed,
       starsAwarded,
       reward,
     });

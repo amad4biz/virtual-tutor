@@ -5,6 +5,7 @@
  */
 
 import pool from '../config/mysql.js';
+import { CURATED_STORY_EXTRA_QUESTIONS } from '../data/curatedStoryExtraQuestions.js';
 import {
   CONCEPT_PRACTICE_PRESETS,
   CURATED_MATH_CONCEPTS,
@@ -13,7 +14,7 @@ import {
 
 export { CONCEPT_PRACTICE_PRESETS, CURATED_MATH_CONCEPTS };
 
-export const CURATED_STORIES = [
+const RAW_CURATED_STORIES = [
   // ==================== KINDERGARTEN (Grade 0) ====================
   {
     slug: 'k-sunny-pup',
@@ -848,6 +849,18 @@ export const CURATED_STORIES = [
     ],
   },
 ];
+
+// Merge extra grounded questions so every curated K–6 reading story has 4 comprehension questions
+export const CURATED_STORIES = RAW_CURATED_STORIES.map((story) => {
+  const extras = CURATED_STORY_EXTRA_QUESTIONS[story.slug] || [];
+  if (story.questions.length >= 4 || extras.length === 0) {
+    return story;
+  }
+  return {
+    ...story,
+    questions: [...story.questions, ...extras].slice(0, 4),
+  };
+});
 
 /**
  * Idempotently seeds all 28 curated K-6 stories into reading_passages

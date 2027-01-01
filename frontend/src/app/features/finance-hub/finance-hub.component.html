@@ -210,8 +210,10 @@
               <h3>
                 @if (hasNextScenario()) {
                   🎉 Smart Money Thinking, {{ activeStudent().name }}!
+                } @else if (lessonPassed()) {
+                  🏆 Money Smarts Complete, {{ activeStudent().name }}!
                 } @else {
-                  🏆 Money Smarts Lesson Complete, {{ activeStudent().name }}!
+                  💪 Almost There, {{ activeStudent().name }}!
                 }
               </h3>
               <p>{{ currentScenario()!.celebrationExplanation }}</p>
@@ -221,10 +223,23 @@
                   ➡️ Next Scenario ({{ currentScenarioIndex() + 2 }} of {{ lesson.scenarios.length }})
                 </button>
               } @else {
-                @if (starsEarned() !== null) {
-                  <div class="earned-pill">+{{ starsEarned() }} Stars Earned! ⭐</div>
-                } @else if (savingCompletion()) {
-                  <div class="earned-pill">Saving your Money Smarts stars...</div>
+                @if (lessonPassed()) {
+                  <p>
+                    <strong>First-try score: {{ scoreCorrect() }}/{{ lesson.scenarios.length }} ({{ lessonScorePct() }}%)</strong>
+                  </p>
+                  @if (starsEarned() !== null && starsEarned()! > 0) {
+                    <div class="earned-pill">+{{ starsEarned() }} Stars Earned! ⭐</div>
+                  } @else if (savingCompletion()) {
+                    <div class="earned-pill">Saving your Money Smarts stars...</div>
+                  }
+                } @else {
+                  <div class="alert alert-info" role="status">
+                    <span aria-hidden="true">🎯</span>
+                    <span>
+                      You got <strong>{{ scoreCorrect() }}/{{ lesson.scenarios.length }} ({{ lessonScorePct() }}%)</strong> on your first try.
+                      Score at least <strong>75%</strong> to mark this complete and earn stars!
+                    </span>
+                  </div>
                 }
 
                 @if (newlyUnlockedBadges().length > 0) {
@@ -242,7 +257,7 @@
                     [disabled]="loadingFreshScenarios()"
                     (click)="loadFreshScenarios()"
                   >
-                    {{ loadingFreshScenarios() ? 'Loading Fresh Set...' : '🎲 Try 3 Fresh Scenarios' }}
+                    {{ loadingFreshScenarios() ? 'Loading Fresh Set...' : (lessonPassed() ? '🎲 Try Fresh Questions' : '🔄 Try Again (Fresh Questions)') }}
                   </button>
                   <button type="button" class="btn btn-outline btn-lg" (click)="closeLesson()">
                     📚 Back to Money Lessons
@@ -362,7 +377,7 @@
           <div>
             <h2>🌟 {{ gradeLabel(activeStudent().gradeLevel) }} Money Smarts Track</h2>
             <p class="muted">
-              Every lesson has 3 illustrated audio slides and 3 real-world kid scenarios!
+              Every lesson has 3 illustrated audio slides and 4 real-world kid scenarios (score 75%+ to complete)!
             </p>
           </div>
           <span class="badge badge-green" title="Grade level set by parent">
@@ -385,7 +400,7 @@
                         ✅ Done ({{ lesson.bestScore }}/{{ lesson.scenarios.length }})
                       </span>
                     } @else {
-                      <span class="badge badge-gold">🎨 Visual Slides + 3 Scenarios</span>
+                      <span class="badge badge-gold">🎨 Visual Slides + 4 Scenarios</span>
                     }
                   </div>
                 </div>

@@ -16,6 +16,7 @@ import {
 } from '../services/emailScheduler.js';
 import { awardStarsAndCheckBadges, mapStudentRow } from '../services/rewardsEngine.js';
 import { verifySecret } from '../utils/password.js';
+import { PASSED_SCORE_SQL } from '../utils/quizScoring.js';
 
 const router = express.Router();
 
@@ -501,7 +502,7 @@ router.get('/parent/:studentId', async (req, res, next) => {
               COUNT(DISTINCT lesson_slug) AS uniqueLessons,
               COALESCE(SUM(stars_earned), 0) AS financeStars
        FROM finance_sessions
-       WHERE student_id = ?`,
+       WHERE student_id = ? AND ${PASSED_SCORE_SQL}`,
       [studentId]
     );
 

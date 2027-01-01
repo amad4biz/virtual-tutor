@@ -4,6 +4,7 @@ import { ARABIC_READING_LEVEL_MAP } from '../data/arabicReadingLessons.js';
 import { CODING_LEVEL_MAP, CODING_TRACKS } from '../data/codingCurriculum.js';
 import { DAILY_DUAS, ISLAMIC_LESSONS } from '../data/islamicCurriculum.js';
 import { HIFZ_SURAH_MAP } from '../data/quranHifzSurahs.js';
+import { QUIZ_PASS_THRESHOLD_PCT, evaluateQuizScore } from '../utils/quizScoring.js';
 
 const CODING_TRACK_MAP = new Map(CODING_TRACKS.map((t) => [t.id, t]));
 const ISLAMIC_LESSON_MAP = new Map(ISLAMIC_LESSONS.map((l) => [l.slug, l]));
@@ -260,7 +261,7 @@ export function groupActivitiesByDay({
     const isSpelling = row.quest_type === 'spelling_bee';
     const score = Number(row.score_correct || 0);
     const total = Math.max(1, Number(row.total_questions || 5));
-    const pct = Math.round((score / total) * 100);
+    const { passed, scorePct: pct } = evaluateQuizScore({ scoreCorrect: score, totalQuestions: total });
     const missedWords = isSpelling ? extractSpellingMissedWords(row.details_json) : [];
     const stars = Number(row.stars_earned || 0);
     pushActivity(row.created_at, {
@@ -272,10 +273,14 @@ export function groupActivitiesByDay({
       subtitle: isSpelling && missedWords.length === 0 && score === total
         ? 'Spelled every word right!'
         : null,
-      highlightNote: isSpelling ? formatWordListNote('Retry words', missedWords, 4) : null,
-      outcomeLabel: `${score}/${total} (${pct}%)`,
-      outcomeTone: pct >= 80 ? 'green' : pct >= 60 ? 'blue' : 'gold',
-      isCompleted: true,
+      highlightNote: isSpelling
+        ? formatWordListNote('Retry words', missedWords, 4)
+        : !passed
+          ? `Needs ${QUIZ_PASS_THRESHOLD_PCT}%+ to complete`
+          : null,
+      outcomeLabel: passed ? `${score}/${total} (${pct}%)` : `${score}/${total} (${pct}% • Needs ${QUIZ_PASS_THRESHOLD_PCT}%)`,
+      outcomeTone: passed ? (pct >= 90 ? 'green' : 'blue') : 'coral',
+      isCompleted: passed,
       starsEarned: stars,
     });
   }
@@ -283,8 +288,8 @@ export function groupActivitiesByDay({
   // 4. Money Smarts (Personal Finance)
   for (const row of financeRows) {
     const score = Number(row.score_correct || 0);
-    const total = Math.max(1, Number(row.total_questions || 3));
-    const pct = Math.round((score / total) * 100);
+    const total = Math.max(1, Number(row.total_questions || 4));
+    const { passed, scorePct: pct } = evaluateQuizScore({ scoreCorrect: score, totalQuestions: total });
     const stars = Number(row.stars_earned || 0);
     pushActivity(row.created_at, {
       id: `finance-${row.id}`,
@@ -293,10 +298,10 @@ export function groupActivitiesByDay({
       emoji: '💰',
       title: row.lesson_title || row.lesson_slug || 'Money Smarts Lesson',
       subtitle: total >= 8 ? 'Practice Drill' : 'Interactive Lesson',
-      highlightNote: null,
-      outcomeLabel: `${score}/${total}`,
-      outcomeTone: pct >= 80 ? 'green' : 'gold',
-      isCompleted: true,
+      highlightNote: !passed ? `Needs ${QUIZ_PASS_THRESHOLD_PCT}%+ to complete` : null,
+      outcomeLabel: passed ? `${score}/${total} (${pct}%)` : `${score}/${total} (${pct}% • Needs ${QUIZ_PASS_THRESHOLD_PCT}%)`,
+      outcomeTone: passed ? 'green' : 'coral',
+      isCompleted: passed,
       starsEarned: stars,
     });
   }
@@ -356,6 +361,8 @@ export function groupActivitiesByDay({
     }
 
     const scorePart = row.best_score != null ? ` • ${Number(row.best_score)}%` : '';
+    const isQuizType = row.item_type === 'lesson' || row.item_type === 'qaida';
+    const needsRetryNote = !mastered && isQuizType && row.best_score != null;
     pushActivity(ts, {
       id: `islamic-${row.id || `${row.item_type}-${row.item_key}`}`,
       category: 'islamic',
@@ -363,9 +370,17 @@ export function groupActivitiesByDay({
       emoji,
       title,
       subtitle,
-      highlightNote: Number(row.practice_count || 0) > 1 ? `Practiced ${row.practice_count}×` : null,
-      outcomeLabel: mastered ? `Mastered${scorePart}` : 'Practiced',
-      outcomeTone: mastered ? 'teal' : 'blue',
+      highlightNote: needsRetryNote
+        ? `Best score ${row.best_score}% — needs ${QUIZ_PASS_THRESHOLD_PCT}%+ to complete`
+        : Number(row.practice_count || 0) > 1
+          ? `Practiced ${row.practice_count}×`
+          : null,
+      outcomeLabel: mastered
+        ? `Mastered${scorePart}`
+        : needsRetryNote
+          ? `Needs ${QUIZ_PASS_THRESHOLD_PCT}%${scorePart}`
+          : 'Practiced',
+      outcomeTone: mastered ? 'teal' : needsRetryNote ? 'coral' : 'blue',
       isCompleted: mastered,
       starsEarned: null,
     });

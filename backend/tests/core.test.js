@@ -99,6 +99,7 @@ import {
 } from '../services/rewardsEngine.js';
 import { validateAndRepairSlideVisual } from '../services/slideVisualValidator.js';
 import { hashSecret, isHashedSecret, verifySecret } from '../utils/password.js';
+import { QUIZ_PASS_THRESHOLD_PCT, evaluateQuizScore } from '../utils/quizScoring.js';
 
 function makeMockRes() {
   return {
@@ -764,7 +765,7 @@ test('Arabic Reading (Qaida) curriculum provides 8 progressive letter-joining le
         assert.ok(piece.arabic && piece.form && piece.sound);
       }
     }
-    assert.equal(level.quiz.length, 3);
+    assert.equal(level.quiz.length, 4);
     for (const q of level.quiz) {
       assert.ok(q.audioArabic && q.choices.length === 4);
       assert.ok(q.choices.includes(q.correctChoice));
@@ -772,7 +773,7 @@ test('Arabic Reading (Qaida) curriculum provides 8 progressive letter-joining le
   }
 });
 
-test('Inspiring Stories lessons include 8 authentic stories with moral takeaways, slides, and 3-question checks', () => {
+test('Inspiring Stories lessons include 8 authentic stories with moral takeaways, slides, and 4-question checks', () => {
   const stories = ISLAMIC_LESSONS.filter((l) => l.category === 'Inspiring Story');
   assert.equal(stories.length, 8);
   const slugs = new Set();
@@ -784,7 +785,7 @@ test('Inspiring Stories lessons include 8 authentic stories with moral takeaways
     for (const slide of story.slides) {
       assert.ok(slide.title && slide.arabic && slide.transliteration && slide.body);
     }
-    assert.equal(story.questions.length, 3);
+    assert.equal(story.questions.length, 4);
     for (const q of story.questions) {
       assert.ok(q.question && q.choices.length === 4 && q.choices.includes(q.correctChoice));
       assert.ok(q.hint && q.explanation);
@@ -1244,7 +1245,7 @@ test('Money Smarts curriculum provides 35 lessons (5/grade), 35 scenario generat
     seenLessonSlugs.add(lesson.slug);
     lessonsByGrade.set(lesson.gradeLevel, (lessonsByGrade.get(lesson.gradeLevel) || 0) + 1);
     assert.equal(lesson.storyboard.length, 3, `Expected 3 slides for ${lesson.slug}`);
-    assert.equal(lesson.scenarios.length, 3, `Expected 3 scenarios for ${lesson.slug}`);
+    assert.equal(lesson.scenarios.length, 4, `Expected 4 scenarios for ${lesson.slug}`);
     assert.ok(
       SUPPORTED_FINANCE_GENERATOR_SLUGS.includes(lesson.slug),
       `Missing scenario generator for ${lesson.slug}`
@@ -1252,7 +1253,7 @@ test('Money Smarts curriculum provides 35 lessons (5/grade), 35 scenario generat
 
     for (let run = 0; run < 3; run++) {
       const fresh = generateFreshFinanceScenarios(lesson.slug, lesson.gradeLevel);
-      assert.equal(fresh.length, 3, `Expected 3 fresh scenarios for ${lesson.slug}`);
+      assert.equal(fresh.length, 4, `Expected 4 fresh scenarios for ${lesson.slug}`);
       for (const s of fresh) {
         assert.ok(
           s.question && !s.question.includes('NaN') && !s.question.includes('undefined'),
@@ -1333,7 +1334,7 @@ test('teacher role resolution, engagement classification, and student classroomG
   assert.equal(mapped.name, 'Amina');
 });
 
-test('Grades 4, 5, and 6 curated reading passages meet upper-elementary word counts and have 3 valid questions each', () => {
+test('Grades 4, 5, and 6 curated reading passages meet upper-elementary word counts and have 4 valid questions each', () => {
   const minWordsByGrade = { 4: 95, 5: 115, 6: 135 };
   for (const grade of [4, 5, 6]) {
     const stories = CURATED_STORIES.filter((s) => s.gradeLevel === grade);
@@ -1344,7 +1345,7 @@ test('Grades 4, 5, and 6 curated reading passages meet upper-elementary word cou
         wordCount >= minWordsByGrade[grade],
         `Grade ${grade} story "${story.slug}" has ${wordCount} words (expected >= ${minWordsByGrade[grade]})`
       );
-      assert.equal(story.questions.length, 3, `Expected 3 questions for "${story.slug}"`);
+      assert.equal(story.questions.length, 4, `Expected 4 questions for "${story.slug}"`);
       for (const q of story.questions) {
         assert.equal(q.choices.length, 4, `Expected 4 choices in "${story.slug}"`);
         assert.ok(q.choices.includes(q.correctChoice), `correctChoice missing in "${story.slug}"`);
@@ -1399,7 +1400,7 @@ test('Teach Me First curated Islamic mini-lessons cover every step of Salah, 5 D
   }
 });
 
-test('Character-building reading stories provide 8 read-aloud Akhlaq/Adab stories with moral takeaways and 3 questions each', () => {
+test('Character-building reading stories provide 8 read-aloud Akhlaq/Adab stories with moral takeaways and 4 questions each', () => {
   const charStories = ISLAMIC_LESSONS.filter((l) => l.readingStory === true);
   assert.equal(charStories.length, 8);
   for (const story of charStories) {
@@ -1416,7 +1417,7 @@ test('Character-building reading stories provide 8 read-aloud Akhlaq/Adab storie
       .split(/\s+/)
       .filter(Boolean).length;
     assert.ok(totalWords >= 120, `Story ${story.slug} has ${totalWords} words (expected >= 120)`);
-    assert.equal(story.questions.length, 3, `Expected 3 questions in ${story.slug}`);
+    assert.equal(story.questions.length, 4, `Expected 4 questions in ${story.slug}`);
     for (const q of story.questions) {
       assert.equal(q.choices.length, 4);
       assert.ok(q.choices.includes(q.correctChoice));
@@ -1606,4 +1607,85 @@ test('dailyActivityBuilder handles IANA timezones, DST-safe windows, and cross-s
   const spellingItem = yesterday.items.find((i) => i.category === 'quests');
   assert.ok(spellingItem);
   assert.ok(spellingItem.highlightNote.includes('volcano'));
+});
+
+test('evaluateQuizScore enforces 75% threshold cleanly and all K-6 curricula have >= 4 valid quiz questions', () => {
+  assert.equal(QUIZ_PASS_THRESHOLD_PCT, 75);
+
+  // 4-question quizzes: 3/4 (75%) passes, 2/4 (50%) fails
+  assert.deepEqual(evaluateQuizScore({ scoreCorrect: 2, totalQuestions: 4 }), {
+    passed: false,
+    scorePct: 50,
+    requiredScorePct: 75,
+  });
+  assert.deepEqual(evaluateQuizScore({ scoreCorrect: 3, totalQuestions: 4 }), {
+    passed: true,
+    scorePct: 75,
+    requiredScorePct: 75,
+  });
+  // 5-question quests: 3/5 (60%) fails, 4/5 (80%) passes
+  assert.equal(evaluateQuizScore({ scoreCorrect: 3, totalQuestions: 5 }).passed, false);
+  assert.equal(evaluateQuizScore({ scoreCorrect: 4, totalQuestions: 5 }).passed, true);
+  // 6-question lessons: 4/6 (67%) fails, 5/6 (83%) passes
+  assert.equal(evaluateQuizScore({ scoreCorrect: 4, totalQuestions: 6 }).passed, false);
+  assert.equal(evaluateQuizScore({ scoreCorrect: 5, totalQuestions: 6 }).passed, true);
+  // 10-question drills: 7/10 (70%) fails, 8/10 (80%) passes
+  assert.equal(evaluateQuizScore({ scoreCorrect: 7, totalQuestions: 10 }).passed, false);
+  assert.equal(evaluateQuizScore({ scoreCorrect: 8, totalQuestions: 10 }).passed, true);
+  // Percentage mode
+  assert.equal(evaluateQuizScore({ scorePct: 74 }).passed, false);
+  assert.equal(evaluateQuizScore({ scorePct: 75 }).passed, true);
+
+  // Verify every curated reading story (all 28 K-6) and every Islamic lesson (all 25) has >= 4 valid questions
+  assert.equal(CURATED_STORIES.length, 28);
+  for (const s of CURATED_STORIES) {
+    assert.equal(s.questions.length, 4, `Expected 4 questions in story ${s.slug}`);
+    for (const q of s.questions) {
+      assert.equal(q.choices.length, 4);
+      assert.ok(q.choices.includes(q.correctChoice), `Missing correctChoice in story ${s.slug}`);
+    }
+  }
+  for (const l of ISLAMIC_LESSONS) {
+    assert.ok(l.questions.length >= 4, `Expected >= 4 questions in Islamic lesson ${l.slug}`);
+    for (const q of l.questions) {
+      assert.equal(q.choices.length, 4);
+      assert.ok(q.choices.includes(q.correctChoice), `Missing correctChoice in Islamic lesson ${l.slug}`);
+    }
+  }
+
+  // Verify dailyActivityBuilder marks < 75% quiz attempts as NOT completed with Needs 75% label
+  const grouped = groupActivitiesByDay({
+    studentId: 1,
+    days: 7,
+    timeZone: 'UTC',
+    now: new Date('2027-01-01T18:00:00.000Z'),
+    questRows: [
+      {
+        id: 90,
+        quest_type: 'math_fluency',
+        score_correct: 3,
+        total_questions: 5,
+        stars_earned: 0,
+        created_at: '2027-01-01T15:00:00.000Z',
+      },
+    ],
+    financeRows: [
+      {
+        id: 91,
+        lesson_slug: 'k-coins-and-dollars',
+        lesson_title: 'Meet Coins & Dollar Bills',
+        score_correct: 2,
+        total_questions: 4,
+        stars_earned: 0,
+        created_at: '2027-01-01T16:00:00.000Z',
+      },
+    ],
+  });
+  const today = grouped.days[0];
+  assert.equal(today.totalActivities, 2);
+  assert.equal(today.completedActivities, 0);
+  assert.equal(today.items[0].isCompleted, false);
+  assert.ok(today.items[0].outcomeLabel.includes('Needs 75%'));
+  assert.equal(today.items[1].isCompleted, false);
+  assert.ok(today.items[1].outcomeLabel.includes('Needs 75%'));
 });

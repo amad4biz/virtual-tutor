@@ -124,6 +124,13 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly qaidaQuestionIndex = signal<number>(0);
   readonly qaidaSelectedChoice = signal<string | null>(null);
   readonly qaidaCorrectCount = signal<number>(0);
+  readonly qaidaQuizResult = signal<{
+    score: number;
+    correct: number;
+    total: number;
+    passed: boolean;
+    starsAwarded: number;
+  } | null>(null);
   readonly isSavingQaida = signal<boolean>(false);
   readonly qaidaEvaluation = signal<HifzEvaluationResult | null>(null);
   readonly isCheckingQaidaWord = signal<boolean>(false);
@@ -146,6 +153,13 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   readonly lessonQuestionIndex = signal<number>(0);
   readonly lessonSelectedChoice = signal<string | null>(null);
   readonly lessonCorrectCount = signal<number>(0);
+  readonly lessonQuizResult = signal<{
+    score: number;
+    correct: number;
+    total: number;
+    passed: boolean;
+    starsAwarded: number;
+  } | null>(null);
   readonly showLessonHint = signal<boolean>(false);
   readonly isSavingLesson = signal<boolean>(false);
 
@@ -1686,6 +1700,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.qaidaQuestionIndex.set(0);
     this.qaidaSelectedChoice.set(null);
     this.qaidaCorrectCount.set(0);
+    this.qaidaQuizResult.set(null);
     this.qaidaEvaluation.set(null);
     this.qaidaMicError.set(null);
   }
@@ -1823,6 +1838,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.qaidaQuestionIndex.set(0);
     this.qaidaSelectedChoice.set(null);
     this.qaidaCorrectCount.set(0);
+    this.qaidaQuizResult.set(null);
     const firstQ = level.quiz[0];
     if (firstQ?.audioArabic) {
       this.speakArabic(firstQ.audioArabic, firstQ.correctChoice);
@@ -1832,6 +1848,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
   exitQaidaQuiz(): void {
     this.inQaidaQuiz.set(false);
     this.qaidaSelectedChoice.set(null);
+    this.qaidaQuizResult.set(null);
   }
 
   chooseQaidaAnswer(choice: string): void {
@@ -1860,18 +1877,25 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     }
 
     const studentId = this.activeStudent().id;
-    const score = Math.round((this.qaidaCorrectCount() / level.quiz.length) * 100);
+    const correctCount = this.qaidaCorrectCount();
+    const totalCount = level.quiz.length;
+    const score = Math.round((correctCount / totalCount) * 100);
     this.isSavingQaida.set(true);
     this.islamicService.completeQaidaLevel({ studentId, levelId: level.id, score }).subscribe({
       next: (res) => {
         this.isSavingQaida.set(false);
-        this.inQaidaQuiz.set(false);
+        const passed = res.passed ?? correctCount * 100 >= totalCount * 75;
         this.dashboardService.loadStudents().subscribe();
         this.overview.update((curr) => {
           if (!curr || !curr.qaida) return curr;
           const updated = curr.qaida.map((q) =>
             q.id === level.id
-              ? { ...q, mastered: true, practiceCount: q.practiceCount + 1, bestScore: Math.max(q.bestScore || 0, score) }
+              ? {
+                  ...q,
+                  mastered: res.mastered,
+                  practiceCount: q.practiceCount + 1,
+                  bestScore: Math.max(q.bestScore || 0, score),
+                }
               : q
           );
           return {
@@ -1882,7 +1906,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
                   ...curr.assignment,
                   assignedQaidaCompleted:
                     curr.assignment.assignedQaidaId === level.id
-                      ? true
+                      ? Boolean(res.mastered)
                       : curr.assignment.assignedQaidaCompleted,
                 }
               : curr.assignment,
@@ -1892,11 +1916,24 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
             },
           };
         });
-        this.celebrationService.celebrateBigWin({
-          title: `MashaAllah, ${this.activeStudent().name}!`,
-          subtitle: `You completed ${level.badge}: ${level.title} (+${res.starsAwarded} ⭐)!`,
-          spokenPhrase: `MashaAllah ${this.activeStudent().name}! You are reading Arabic words like a pro!`,
-        });
+
+        if (passed) {
+          this.inQaidaQuiz.set(false);
+          this.qaidaQuizResult.set(null);
+          this.celebrationService.celebrateBigWin({
+            title: `MashaAllah, ${this.activeStudent().name}!`,
+            subtitle: `You passed ${level.badge}: ${level.title} (${correctCount}/${totalCount} • +${res.starsAwarded} ⭐)!`,
+            spokenPhrase: `MashaAllah ${this.activeStudent().name}! You are reading Arabic words like a pro!`,
+          });
+        } else {
+          this.qaidaQuizResult.set({
+            score,
+            correct: correctCount,
+            total: totalCount,
+            passed: false,
+            starsAwarded: 0,
+          });
+        }
       },
       error: () => {
         this.isSavingQaida.set(false);
@@ -1937,6 +1974,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.lessonQuestionIndex.set(0);
     this.lessonSelectedChoice.set(null);
     this.lessonCorrectCount.set(0);
+    this.lessonQuizResult.set(null);
     this.showLessonHint.set(false);
   }
 
@@ -1963,6 +2001,7 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.voiceService.stop();
     this.stopArabicAudio();
     this.inLessonQuiz.set(false);
+    this.lessonQuizResult.set(null);
   }
 
   // =========================================================================
@@ -2636,6 +2675,11 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     this.stopStoryRecording(false);
     this.voiceService.stop();
     this.stopArabicAudio();
+    this.lessonQuestionIndex.set(0);
+    this.lessonSelectedChoice.set(null);
+    this.lessonCorrectCount.set(0);
+    this.showLessonHint.set(false);
+    this.lessonQuizResult.set(null);
     this.inLessonQuiz.set(true);
   }
 
@@ -2708,32 +2752,55 @@ export class IslamicHubComponent implements OnInit, OnDestroy {
     }
 
     const studentId = this.activeStudent().id;
-    const score = Math.round((this.lessonCorrectCount() / lesson.questions.length) * 100);
+    const correctCount = this.lessonCorrectCount();
+    const totalCount = lesson.questions.length;
+    const score = Math.round((correctCount / totalCount) * 100);
     this.isSavingLesson.set(true);
     this.islamicService.completeLesson({ studentId, slug: lesson.slug, score }).subscribe({
       next: (res) => {
         this.isSavingLesson.set(false);
+        const passed = res.passed ?? correctCount * 100 >= totalCount * 75;
         this.dashboardService.loadStudents().subscribe();
         this.overview.update((curr) => {
           if (!curr) return curr;
           const updated = curr.lessons.map((l) =>
-            l.slug === lesson.slug ? { ...l, completed: true } : l
+            l.slug === lesson.slug ? { ...l, completed: res.completed } : l
           );
           return {
             ...curr,
             lessons: updated,
+            assignment: curr.assignment
+              ? {
+                  ...curr.assignment,
+                  assignedLessonCompleted:
+                    curr.assignment.assignedLessonSlug === lesson.slug
+                      ? Boolean(res.completed)
+                      : curr.assignment.assignedLessonCompleted,
+                }
+              : curr.assignment,
             stats: {
               ...curr.stats,
               lessonsCompleted: updated.filter((l) => l.completed).length,
             },
           };
         });
-        this.inLessonQuiz.set(false);
-        this.celebrationService.celebrateBigWin({
-          title: `MashaAllah, ${this.activeStudent().name}!`,
-          subtitle: `You finished "${lesson.title}" (+${res.starsAwarded} ⭐)!`,
-          spokenPhrase: `MashaAllah ${this.activeStudent().name}! Great job finishing your Islamic Studies lesson!`,
-        });
+        if (passed) {
+          this.inLessonQuiz.set(false);
+          this.lessonQuizResult.set(null);
+          this.celebrationService.celebrateBigWin({
+            title: `MashaAllah, ${this.activeStudent().name}!`,
+            subtitle: `You passed "${lesson.title}" (${correctCount}/${totalCount} • +${res.starsAwarded} ⭐)!`,
+            spokenPhrase: `MashaAllah ${this.activeStudent().name}! Great job finishing your Islamic Studies lesson!`,
+          });
+        } else {
+          this.lessonQuizResult.set({
+            score,
+            correct: correctCount,
+            total: totalCount,
+            passed: false,
+            starsAwarded: 0,
+          });
+        }
       },
       error: () => {
         this.isSavingLesson.set(false);

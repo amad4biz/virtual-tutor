@@ -92,18 +92,29 @@
       </article>
     </div>
   } @else if (questFinished()) {
-    <!-- Quest Celebration Summary -->
+    <!-- Quest Summary (Completed >= 75% vs. Retry Needed) -->
     <div class="card finish-card">
-      <div class="finish-emoji" aria-hidden="true">🎉🏆⭐</div>
-      <h1>Quest Complete, {{ activeStudent().name }}!</h1>
-      <p class="finish-score">
-        You scored <strong>{{ scoreCorrect() }} out of {{ totalQuestions() }}</strong>!
-      </p>
+      @if (questPassed()) {
+        <div class="finish-emoji" aria-hidden="true">🎉🏆⭐</div>
+        <h1>Quest Complete, {{ activeStudent().name }}!</h1>
+        <p class="finish-score">
+          You scored <strong>{{ scoreCorrect() }} out of {{ totalQuestions() }} ({{ questScorePct() }}%)</strong>!
+        </p>
 
-      @if (starsEarned() !== null) {
-        <div class="earned-pill">+{{ starsEarned() }} Stars Earned! ⭐</div>
-      } @else if (savingResult()) {
-        <p class="muted">Saving your stars &amp; checking badges...</p>
+        @if (starsEarned() !== null && starsEarned()! > 0) {
+          <div class="earned-pill">+{{ starsEarned() }} Stars Earned! ⭐</div>
+        } @else if (savingResult()) {
+          <p class="muted">Saving your stars &amp; checking badges...</p>
+        }
+      } @else {
+        <div class="finish-emoji" aria-hidden="true">💪🦉🎯</div>
+        <h1>Keep Going, {{ activeStudent().name }}!</h1>
+        <p class="finish-score">
+          You scored <strong>{{ scoreCorrect() }} out of {{ totalQuestions() }} ({{ questScorePct() }}%)</strong>.
+        </p>
+        <p class="muted">
+          Score at least <strong>75% (4 out of 5)</strong> to mark this quest complete and earn quest stars!
+        </p>
       }
 
       @if (activeQuestType() === 'spelling_bee' && newlyMasteredWords() > 0) {
@@ -124,7 +135,7 @@
 
       <div class="finish-actions">
         <button type="button" class="btn btn-primary btn-lg" (click)="startQuest(activeQuestType()!)">
-          🔄 Play Another Round
+          {{ questPassed() ? '🔄 Play Another Round' : '🔄 Try Again to Score 75%+' }}
         </button>
         <a class="btn btn-gold btn-lg" routerLink="/rewards">🛍️ Visit Star Shop</a>
         <button type="button" class="btn btn-outline btn-lg" (click)="exitToMenu()">

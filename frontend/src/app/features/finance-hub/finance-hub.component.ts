@@ -86,8 +86,11 @@ export class FinanceHubComponent implements OnDestroy {
   readonly isCorrect = signal<boolean>(false);
   readonly showHint = signal<boolean>(false);
   readonly showMoneyHelper = signal<boolean>(false);
+  readonly hadWrongAttemptOnCurrent = signal<boolean>(false);
   readonly scoreCorrect = signal<number>(0);
   readonly lessonFinished = signal<boolean>(false);
+  readonly lessonPassed = signal<boolean>(false);
+  readonly lessonScorePct = signal<number>(0);
   readonly savingCompletion = signal<boolean>(false);
   readonly loadingFreshScenarios = signal<boolean>(false);
   readonly starsEarned = signal<number | null>(null);
@@ -208,8 +211,11 @@ export class FinanceHubComponent implements OnDestroy {
     this.isCorrect.set(false);
     this.showHint.set(false);
     this.showMoneyHelper.set(false);
+    this.hadWrongAttemptOnCurrent.set(false);
     this.scoreCorrect.set(0);
     this.lessonFinished.set(false);
+    this.lessonPassed.set(false);
+    this.lessonScorePct.set(0);
     this.starsEarned.set(null);
     this.newlyUnlockedBadges.set([]);
   }
@@ -342,7 +348,9 @@ export class FinanceHubComponent implements OnDestroy {
 
     if (choice === scenario.correctChoice) {
       this.isCorrect.set(true);
-      this.scoreCorrect.update((n) => n + 1);
+      if (!this.hadWrongAttemptOnCurrent()) {
+        this.scoreCorrect.update((n) => n + 1);
+      }
 
       if (!this.hasNextScenario()) {
         this.finishLesson(lesson);
@@ -352,6 +360,7 @@ export class FinanceHubComponent implements OnDestroy {
         );
       }
     } else {
+      this.hadWrongAttemptOnCurrent.set(true);
       this.showHint.set(true);
     }
   }
@@ -362,6 +371,7 @@ export class FinanceHubComponent implements OnDestroy {
     this.selectedChoice.set(null);
     this.isAnswered.set(false);
     this.isCorrect.set(false);
+    this.hadWrongAttemptOnCurrent.set(false);
     this.showHint.set(false);
     this.voiceService.stop();
   }
@@ -386,9 +396,12 @@ export class FinanceHubComponent implements OnDestroy {
         this.selectedChoice.set(null);
         this.isAnswered.set(false);
         this.isCorrect.set(false);
+        this.hadWrongAttemptOnCurrent.set(false);
         this.showHint.set(false);
         this.scoreCorrect.set(0);
         this.lessonFinished.set(false);
+        this.lessonPassed.set(false);
+        this.lessonScorePct.set(0);
         this.starsEarned.set(null);
         this.newlyUnlockedBadges.set([]);
       },
@@ -399,27 +412,42 @@ export class FinanceHubComponent implements OnDestroy {
   }
 
   private finishLesson(lesson: FinanceLesson): void {
+    const total = lesson.scenarios.length;
+    const correct = this.scoreCorrect();
+    const scorePct = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const passed = total > 0 && correct * 100 >= total * 75;
+
     this.lessonFinished.set(true);
+    this.lessonPassed.set(passed);
+    this.lessonScorePct.set(scorePct);
     this.savingCompletion.set(true);
 
     const learnerName = this.activeStudent().name;
-    this.celebrationService.celebrateBigWin({
-      title: `Money Smarts Star, ${learnerName}!`,
-      subtitle: `You completed "${lesson.title}"!`,
-      spokenPhrase: `Hoo-hoo! Way to go, ${learnerName}! You finished your Money Smarts lesson like a young financial pro!`,
-      emoji: '💰',
-    });
+    if (passed) {
+      this.celebrationService.celebrateBigWin({
+        title: `Money Smarts Star, ${learnerName}!`,
+        subtitle: `You scored ${correct}/${total} (${scorePct}%) on "${lesson.title}"!`,
+        spokenPhrase: `Hoo-hoo! Way to go, ${learnerName}! You passed your Money Smarts lesson with ${scorePct} percent!`,
+        emoji: '💰',
+      });
+    }
 
     this.financeService
       .completeLesson({
         studentId: this.activeStudent().id,
         lessonSlug: lesson.slug,
-        scoreCorrect: this.scoreCorrect(),
-        totalQuestions: lesson.scenarios.length,
+        scoreCorrect: correct,
+        totalQuestions: total,
       })
       .subscribe({
         next: (res) => {
           this.savingCompletion.set(false);
+          if (res.passed !== undefined) {
+            this.lessonPassed.set(Boolean(res.passed));
+          }
+          if (res.scorePct !== undefined) {
+            this.lessonScorePct.set(res.scorePct);
+          }
           this.starsEarned.set(res.starsEarned);
           this.newlyUnlockedBadges.set(res.newlyUnlockedBadges || []);
           this.loadLessons(this.activeStudent().id);

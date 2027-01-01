@@ -652,19 +652,45 @@ const FINANCE_GENERATORS = {
   ...FINANCE_GENERATORS_GRADE_6,
 };
 
-export function generateFreshFinanceScenarios(lessonSlug, gradeLevel = 3) {
-  const fn = FINANCE_GENERATORS[lessonSlug];
-  if (fn) {
-    return fn();
-  }
+export function generateFreshFinanceScenarios(lessonSlug, gradeLevel = 3, count = 4) {
+  const targetCount = Math.max(1, Math.min(10, Number(count || 4)));
   const g = Math.max(0, Math.min(6, Number(gradeLevel ?? 3)));
-  if (g === 0) return FINANCE_GENERATORS['k-coins-and-dollars']();
-  if (g === 1) return FINANCE_GENERATORS['g1-counting-pennies-nickels-dimes']();
-  if (g === 2) return FINANCE_GENERATORS['g2-quarters-and-one-dollar']();
-  if (g === 3) return FINANCE_GENERATORS['g3-three-money-jars']();
-  if (g === 4) return FINANCE_GENERATORS['g4-lemonade-stand-profit']();
-  if (g === 5) return FINANCE_GENERATORS['g5-discounts-unit-prices']();
-  return FINANCE_GENERATORS['g6-compound-interest-superpower']();
+  const fallbackSlug =
+    g === 0
+      ? 'k-coins-and-dollars'
+      : g === 1
+        ? 'g1-counting-pennies-nickels-dimes'
+        : g === 2
+          ? 'g2-quarters-and-one-dollar'
+          : g === 3
+            ? 'g3-three-money-jars'
+            : g === 4
+              ? 'g4-lemonade-stand-profit'
+              : g === 5
+                ? 'g5-discounts-unit-prices'
+                : 'g6-compound-interest-superpower';
+
+  const fn = FINANCE_GENERATORS[lessonSlug] || FINANCE_GENERATORS[fallbackSlug];
+  const collected = [];
+  const seenQuestions = new Set();
+
+  for (let round = 0; round < 12 && collected.length < targetCount; round++) {
+    const batch = fn();
+    for (const item of batch) {
+      if (collected.length >= targetCount) break;
+      if (!seenQuestions.has(item.question)) {
+        seenQuestions.add(item.question);
+        collected.push(item);
+      }
+    }
+  }
+
+  while (collected.length < targetCount) {
+    const batch = fn();
+    collected.push(batch[collected.length % batch.length]);
+  }
+
+  return collected.slice(0, targetCount);
 }
 
 export const SUPPORTED_FINANCE_GENERATOR_SLUGS = Object.keys(FINANCE_GENERATORS);

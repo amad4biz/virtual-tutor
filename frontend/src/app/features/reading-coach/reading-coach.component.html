@@ -422,12 +422,24 @@
         </button>
       } @else {
         <div class="quiz-result-banner">
-          <strong>
-            🎉 You got {{ quizScore() }}/{{ comprehensionQuestions().length }} right!
-            @if (quizStarsEarned()) {
-              +{{ quizStarsEarned() }} Bonus Stars! ⭐
-            }
-          </strong>
+          @if (quizPassed()) {
+            <strong>
+              🎉 Quiz Passed! You got {{ quizScore() }}/{{ comprehensionQuestions().length }} ({{ quizScorePct() }}%)!
+              @if (quizStarsEarned() && quizStarsEarned()! > 0) {
+                +{{ quizStarsEarned() }} Bonus Stars! ⭐
+              }
+            </strong>
+          } @else {
+            <strong>
+              💪 Almost there! You got {{ quizScore() }}/{{ comprehensionQuestions().length }} ({{ quizScorePct() }}%).
+              Score at least 75% to pass the Story Quiz and earn stars!
+            </strong>
+            <div style="margin-top:10px;">
+              <button type="button" class="btn btn-primary btn-sm" (click)="retryCurrentQuiz()">
+                🔄 Try Quiz Again
+              </button>
+            </div>
+          }
           @if (quizNewBadges().length > 0) {
             <div class="badge-unlock-strip">
               @for (b of quizNewBadges(); track b.badgeKey) {

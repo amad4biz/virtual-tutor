@@ -1058,7 +1058,7 @@
                   [class.btn-outline]="inQaidaQuiz()"
                   (click)="inQaidaQuiz() ? exitQaidaQuiz() : startQaidaQuiz()"
                 >
-                  {{ inQaidaQuiz() ? '← Back to Word Blender' : '🎯 Take 3-Question Check (+15 ⭐)' }}
+                  {{ inQaidaQuiz() ? '← Back to Word Blender' : '🎯 Take 4-Question Check (+15 ⭐)' }}
                 </button>
               </div>
             </div>
@@ -1068,6 +1068,23 @@
             </div>
 
             @if (inQaidaQuiz()) {
+              @if (qaidaQuizResult(); as qRes) {
+                <div class="qaida-quiz-box">
+                  <span class="badge badge-gold">💪 Almost There!</span>
+                  <h3>You scored {{ qRes.correct }}/{{ qRes.total }} ({{ qRes.score }}%)</h3>
+                  <p class="muted">
+                    Score at least <strong>75% (3 out of 4)</strong> to master {{ level.badge }} and earn stars!
+                  </p>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                    <button type="button" class="btn btn-primary" (click)="startQaidaQuiz()">
+                      🔄 Try Quiz Again
+                    </button>
+                    <button type="button" class="btn btn-outline" (click)="exitQaidaQuiz()">
+                      ← Practice Words
+                    </button>
+                  </div>
+                </div>
+              } @else {
               @let q = level.quiz[qaidaQuestionIndex()];
               <div class="qaida-quiz-box">
                 <div class="qaida-quiz-top">
@@ -1126,11 +1143,12 @@
                       [disabled]="isSavingQaida()"
                       (click)="nextQaidaQuestion()"
                     >
-                      {{ qaidaQuestionIndex() + 1 < level.quiz.length ? 'Next Question →' : '🎉 Finish Level & Claim Stars!' }}
+                      {{ qaidaQuestionIndex() + 1 < level.quiz.length ? 'Next Question →' : '✅ Finish Check' }}
                     </button>
                   </div>
                 }
               </div>
+              }
             } @else {
               @if (activeQaidaWord(); as word) {
               <!-- Word Selector Chips -->
@@ -1264,7 +1282,7 @@
                     </button>
                   } @else {
                     <button type="button" class="btn btn-success btn-sm" (click)="startQaidaQuiz()">
-                      🎯 Ready for the 3-Question Check! →
+                      🎯 Ready for the 4-Question Check! →
                     </button>
                   }
                 </div>
@@ -2105,8 +2123,25 @@
 
           <!-- Interactive Quiz Card (Appears cleanly below the Book Box, matching Reading Coach) -->
           @if (inLessonQuiz()) {
-            @let q = lesson.questions[lessonQuestionIndex()];
             <article class="card lesson-player-card">
+              @if (lessonQuizResult(); as lRes) {
+                <div class="lesson-quiz">
+                  <span class="badge badge-gold">💪 Almost There!</span>
+                  <h2>You scored {{ lRes.correct }}/{{ lRes.total }} ({{ lRes.score }}%)</h2>
+                  <p class="muted">
+                    Score at least <strong>75%</strong> to mark “{{ lesson.title }}” complete and earn stars!
+                  </p>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                    <button type="button" class="btn btn-primary" (click)="startLessonQuizNow()">
+                      🔄 Try Quiz Again
+                    </button>
+                    <button type="button" class="btn btn-outline" (click)="closeLesson()">
+                      📖 Review Lesson
+                    </button>
+                  </div>
+                </div>
+              } @else {
+              @let q = lesson.questions[lessonQuestionIndex()];
               <div class="lesson-quiz">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-wrap:wrap;">
                   <span class="badge badge-gold">
@@ -2157,11 +2192,12 @@
                       [disabled]="isSavingLesson()"
                       (click)="nextLessonQuestion()"
                     >
-                      {{ lessonQuestionIndex() + 1 < lesson.questions.length ? 'Next Question →' : '🎉 Finish & Claim +20 Stars!' }}
+                      {{ lessonQuestionIndex() + 1 < lesson.questions.length ? 'Next Question →' : '✅ Finish Quiz' }}
                     </button>
                   </div>
                 }
               </div>
+              }
             </article>
           }
 

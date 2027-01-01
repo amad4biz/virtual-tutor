@@ -193,6 +193,10 @@ export interface QuestCompleteResponse {
   questType: 'math_fluency' | 'spelling_bee';
   scoreCorrect: number;
   totalQuestions: number;
+  scorePct?: number;
+  passed?: boolean;
+  requiredScorePct?: number;
+  completed?: boolean;
   starsEarned: number;
   newlyMasteredWords?: number;
   spellingStats?: SpellingStatsResponse | null;
@@ -224,6 +228,12 @@ export interface ComprehensionQuizResponse {
 }
 
 export interface ComprehensionCompleteResponse {
+  passed?: boolean;
+  scoreCorrect?: number;
+  totalQuestions?: number;
+  scorePct?: number;
+  requiredScorePct?: number;
+  completed?: boolean;
   starsEarned: number;
   student: StudentProfile | null;
   newlyUnlockedBadges: BadgeSummary[];
@@ -528,6 +538,10 @@ export interface FinanceCompleteResponse {
   lessonTitle: string;
   scoreCorrect: number;
   totalQuestions: number;
+  scorePct?: number;
+  passed?: boolean;
+  requiredScorePct?: number;
+  completed?: boolean;
   starsEarned: number;
   student: StudentProfile | null;
   newlyUnlockedBadges: BadgeSummary[];

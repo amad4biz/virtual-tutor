@@ -1,4 +1,5 @@
 import pool from '../config/mysql.js';
+import { PASSED_SCORE_SQL } from '../utils/quizScoring.js';
 
 export const SHOP_CATALOG = [
   // ===========================================================================
@@ -1037,13 +1038,19 @@ export async function awardStarsAndCheckBadges(studentId, starsToAdd = 0, extraB
       [studentId]
     ),
     pool.query('SELECT COUNT(*) AS cnt FROM reading_sessions WHERE student_id = ?', [studentId]),
-    pool.query('SELECT COUNT(*) AS cnt FROM skill_quest_runs WHERE student_id = ?', [studentId]),
     pool.query(
-      `SELECT COUNT(*) AS cnt FROM skill_quest_runs
-       WHERE student_id = ? AND quest_type = 'spelling_bee' AND score_correct >= 4`,
+      `SELECT COUNT(*) AS cnt FROM skill_quest_runs WHERE student_id = ? AND ${PASSED_SCORE_SQL}`,
       [studentId]
     ),
-    pool.query('SELECT COUNT(*) AS cnt FROM finance_sessions WHERE student_id = ?', [studentId]),
+    pool.query(
+      `SELECT COUNT(*) AS cnt FROM skill_quest_runs
+       WHERE student_id = ? AND quest_type = 'spelling_bee' AND ${PASSED_SCORE_SQL}`,
+      [studentId]
+    ),
+    pool.query(
+      `SELECT COUNT(*) AS cnt FROM finance_sessions WHERE student_id = ? AND ${PASSED_SCORE_SQL}`,
+      [studentId]
+    ),
     pool.query('SELECT item_key FROM student_unlocked_items WHERE student_id = ?', [studentId]),
   ]);
 

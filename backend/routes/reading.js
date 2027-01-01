@@ -15,6 +15,7 @@ import {
 } from '../services/readingHelper.js';
 import { awardStarsAndCheckBadges } from '../services/rewardsEngine.js';
 import { extractBookPageText } from '../services/storybookOcr.js';
+import { evaluateQuizScore } from '../utils/quizScoring.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -436,10 +437,27 @@ router.post('/comprehension/complete', requireAuth, requireFeature('reading'), a
   try {
     const student = await resolveOwnedStudent(req.body.studentId, req.parent.id);
     const scoreCorrect = Math.max(0, Number(req.body.scoreCorrect || 0));
-    const starsEarned = scoreCorrect >= 2 ? 3 : 2;
+    const totalQuestions = Math.max(
+      1,
+      Math.min(20, Number(req.body.totalQuestions || Math.max(4, scoreCorrect)))
+    );
+    const { passed, scorePct, requiredScorePct } = evaluateQuizScore({
+      scoreCorrect,
+      totalQuestions,
+    });
+    const starsEarned = passed ? 3 : 0;
 
-    const rewardResult = await awardStarsAndCheckBadges(student.id, starsEarned, ['story_detective']);
+    const rewardResult = passed
+      ? await awardStarsAndCheckBadges(student.id, starsEarned, ['story_detective'])
+      : { student: null, newlyUnlockedBadges: [] };
+
     return res.json({
+      passed,
+      scoreCorrect,
+      totalQuestions,
+      scorePct,
+      requiredScorePct,
+      completed: passed,
       starsEarned,
       student: rewardResult.student,
       newlyUnlockedBadges: rewardResult.newlyUnlockedBadges,
