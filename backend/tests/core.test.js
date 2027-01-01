@@ -84,6 +84,12 @@ import {
   signUnsubscribeToken,
   verifyUnsubscribeToken,
 } from '../services/parentReportBuilder.js';
+import {
+  buildDateWindowKeys,
+  formatDateKeyInTimeZone,
+  groupActivitiesByDay,
+  sanitizeTimeZone,
+} from '../services/dailyActivityBuilder.js';
 import { buildWordBreakdown, isIslamicHonorificToken } from '../services/readingEvaluator.js';
 import {
   BADGE_CATALOG,
@@ -1450,4 +1456,154 @@ test('Code Lab defaults OFF globally, enforces per-family opt-in, and validates 
     }
     assert.ok(lvl.allowedBlocks.length >= 2 && lvl.parMoves >= 1);
   }
+});
+
+test('dailyActivityBuilder handles IANA timezones, DST-safe windows, and cross-subject grouping', () => {
+  assert.equal(sanitizeTimeZone('America/New_York'), 'America/New_York');
+  assert.equal(sanitizeTimeZone('Invalid/Zone'), 'UTC');
+  assert.equal(sanitizeTimeZone(''), 'UTC');
+
+  // 01:30 UTC on Jan 2 is 8:30 PM on Jan 1 in America/New_York (UTC-5)
+  assert.equal(formatDateKeyInTimeZone('2027-01-02T01:30:00.000Z', 'America/New_York'), '2027-01-01');
+  assert.equal(formatDateKeyInTimeZone('2027-01-02T01:30:00.000Z', 'UTC'), '2027-01-02');
+
+  const now = new Date('2027-01-02T01:45:00.000Z'); // Still Jan 1 at 8:45 PM EST
+  const windowKeys = buildDateWindowKeys(7, 'America/New_York', now);
+  assert.equal(windowKeys.length, 7);
+  assert.equal(windowKeys[0], '2027-01-01');
+  assert.equal(windowKeys[1], '2026-12-31');
+  assert.equal(windowKeys[6], '2026-12-26');
+
+  const grouped = groupActivitiesByDay({
+    studentId: 1,
+    days: 7,
+    timeZone: 'America/New_York',
+    now,
+    mathRows: [
+      {
+        id: 10,
+        concept_tag: 'grade3_multiplication_arrays',
+        concept_title: 'Multiplication Arrays',
+        detected_problem_summary: '3 x 4 arrays',
+        hints_used: 1,
+        is_completed: 1,
+        stars_earned: 5,
+        created_at: '2027-01-02T01:10:00.000Z',
+        completed_at: '2027-01-02T01:15:00.000Z',
+      },
+    ],
+    readingRows: [
+      {
+        id: 20,
+        passage_title: 'The Lantern in the Maple Tree',
+        accuracy_pct: 93.33,
+        wpm: 84,
+        focus_phonics_rule: 'Silent E',
+        word_breakdown_json: JSON.stringify([
+          { expectedWord: 'maple', spokenWord: 'map', status: 'mispronounced' },
+          { expectedWord: 'branch', spokenWord: '', status: 'skipped' },
+          { expectedWord: 'gate', spokenWord: 'gate', status: 'correct' },
+        ]),
+        stars_earned: 6,
+        created_at: '2027-01-02T01:30:00.000Z',
+      },
+    ],
+    questRows: [
+      {
+        id: 30,
+        quest_type: 'spelling_bee',
+        score_correct: 4,
+        total_questions: 5,
+        stars_earned: 5,
+        details_json: JSON.stringify([
+          { word: 'volcano', correct: false },
+          { word: 'island', correct: true },
+        ]),
+        created_at: '2026-12-31T20:00:00.000Z', // Dec 31 3:00 PM EST (Yesterday)
+      },
+    ],
+    financeRows: [
+      {
+        id: 40,
+        lesson_slug: 'g3-needs-wants',
+        lesson_title: 'Needs vs. Wants',
+        score_correct: 3,
+        total_questions: 3,
+        stars_earned: 8,
+        created_at: '2026-12-31T21:00:00.000Z',
+      },
+    ],
+    codingRows: [
+      {
+        id: 50,
+        level_id: 'seq-1-straight-hop',
+        completed: 1,
+        best_moves: 2,
+        attempts: 1,
+        stars_earned: 20,
+        updated_at: '2027-01-02T00:30:00.000Z', // Jan 1 7:30 PM EST
+      },
+    ],
+    islamicRows: [
+      {
+        id: 60,
+        item_type: 'letter',
+        item_key: 'alif',
+        mastered: 1,
+        practice_count: 2,
+        updated_at: '2027-01-01T18:00:00.000Z', // Jan 1 1:00 PM EST
+      },
+    ],
+    hifzRows: [
+      {
+        id: 70,
+        surah_number: 108,
+        ayah_number: 1,
+        memorized: 1,
+        repetitions: 3,
+        review_count: 0,
+        memorized_at: '2027-01-01T17:00:00.000Z',
+        last_reviewed_at: '2027-01-01T17:00:00.000Z',
+      },
+    ],
+    badgeRows: [
+      {
+        badge_key: 'bookworm',
+        title: 'Bookworm',
+        icon_emoji: '📚',
+        earned_at: '2027-01-02T01:31:00.000Z',
+      },
+    ],
+  });
+
+  assert.equal(grouped.todayKey, '2027-01-01');
+  assert.equal(grouped.activeDaysCount, 2);
+  assert.equal(grouped.totalActivitiesInPeriod, 7);
+  assert.equal(grouped.lastActiveDateKey, '2027-01-01');
+
+  const today = grouped.days[0];
+  assert.equal(today.isToday, true);
+  assert.equal(today.totalActivities, 5);
+  assert.equal(today.starsEarned, 31); // 5 math + 6 reading + 20 coding
+  assert.equal(today.subjectCounts.math, 1);
+  assert.equal(today.subjectCounts.reading, 1);
+  assert.equal(today.subjectCounts.coding, 1);
+  assert.equal(today.subjectCounts.islamic, 2);
+  assert.equal(today.badgesEarned.length, 1);
+  assert.equal(today.badgesEarned[0].title, 'Bookworm');
+
+  // Reverse chronological within day: Reading (01:30Z) should come before Math (01:15Z)
+  assert.equal(today.items[0].category, 'reading');
+  assert.ok(today.items[0].highlightNote.includes('maple'));
+  assert.ok(today.items[0].highlightNote.includes('branch'));
+  assert.equal(today.items[1].category, 'math');
+  assert.equal(today.items[1].highlightNote, 'Used 1 hint');
+
+  const yesterday = grouped.days[1];
+  assert.equal(yesterday.isYesterday, true);
+  assert.equal(yesterday.totalActivities, 2);
+  assert.equal(yesterday.starsEarned, 13); // 5 spelling + 8 finance
+  const spellingItem = yesterday.items.find((i) => i.category === 'quests');
+  assert.ok(spellingItem);
+  assert.ok(spellingItem.highlightNote.includes('volcano'));
 });

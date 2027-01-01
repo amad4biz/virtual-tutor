@@ -9,13 +9,16 @@ import {
   ChallengePrizeOption,
   EmailUpdateFrequency,
   FamilyChallenge,
+  FamilyTodaySummaryResponse,
   IslamicOverviewResponse,
   ParentDashboardAnalytics,
   PhonicsGapItem,
   ReadingCheckMode,
   SpellingStatsResponse,
+  StudentDailyActivityResponse,
   formatGradeLabel,
 } from '../../core/models/tutor.models';
+import { DailyActivityCardComponent } from './daily-activity-card/daily-activity-card.component';
 import { AuthService } from '../../core/services/auth.service';
 import { BillingService } from '../../core/services/billing.service';
 import { ChallengesService } from '../../core/services/challenges.service';
@@ -27,7 +30,7 @@ import { QuestsService } from '../../core/services/quests.service';
 @Component({
   selector: 'app-parent-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, DailyActivityCardComponent],
   templateUrl: './parent-dashboard.component.html',
   styleUrl: './parent-dashboard.component.css',
 })
@@ -146,6 +149,12 @@ export class ParentDashboardComponent implements OnInit {
   readonly analytics = signal<ParentDashboardAnalytics | null>(null);
   readonly isLoadingAnalytics = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+
+  // Daily Activity Log & Family Today pulse state
+  readonly dailyActivity = signal<StudentDailyActivityResponse | null>(null);
+  readonly isLoadingDailyActivity = signal<boolean>(false);
+  readonly dailyActivityRange = signal<7 | 14 | 30>(14);
+  readonly familyToday = signal<FamilyTodaySummaryResponse | null>(null);
 
   // Adaptive Spelling Mastery & Weekly School Word List state
   readonly spellingStats = signal<SpellingStatsResponse | null>(null);
@@ -289,12 +298,14 @@ export class ParentDashboardComponent implements OnInit {
           this.emailPrefsLoaded = true;
           this.loadEmailPreferences();
           this.loadBillingStatus();
+          this.loadFamilyToday();
         }
         if (current?.id > 0) {
           const loadKey = `${current.id}:${current.gradeLevel}:${current.starsTotal}:${current.currentStreakDays}`;
           if (loadKey !== this.lastDashboardLoadKey) {
             this.lastDashboardLoadKey = loadKey;
             this.loadAnalytics(current.id);
+            this.loadDailyActivity(current.id, this.dailyActivityRange());
             this.loadSpellingStats(current.id);
             if (this.showIslamicAssignCard()) {
               this.loadIslamicOverview(current.id);
@@ -303,12 +314,15 @@ export class ParentDashboardComponent implements OnInit {
         } else {
           this.lastDashboardLoadKey = '';
           this.analytics.set(null);
+          this.dailyActivity.set(null);
           this.spellingStats.set(null);
           this.islamicOverview.set(null);
         }
       } else {
         this.lastDashboardLoadKey = '';
         this.emailPrefsLoaded = false;
+        this.dailyActivity.set(null);
+        this.familyToday.set(null);
       }
     });
   }
@@ -513,6 +527,8 @@ export class ParentDashboardComponent implements OnInit {
           this.markingAyatKey.set(null);
           this.dashboardService.loadStudents().subscribe();
           this.loadIslamicOverview(student.id);
+          this.loadDailyActivity(student.id, this.dailyActivityRange());
+          this.loadFamilyToday();
           this.islamicAssignNotice.set(
             res.surahCompletedNow
               ? `🏆 MashaAllah! Marked Ayat ${ayahNumber} memorized — ${student.name} completed the Surah (+${res.starsAwarded} ⭐)!`
@@ -790,6 +806,43 @@ export class ParentDashboardComponent implements OnInit {
         );
       },
     });
+  }
+
+  loadDailyActivity(studentId: number, days: 7 | 14 | 30 = this.dailyActivityRange()): void {
+    this.isLoadingDailyActivity.set(true);
+    this.dashboardService.getStudentDailyActivity(studentId, days).subscribe({
+      next: (data) => {
+        if (this.activeStudent().id === studentId) {
+          this.dailyActivity.set(data);
+        }
+        this.isLoadingDailyActivity.set(false);
+      },
+      error: () => {
+        this.isLoadingDailyActivity.set(false);
+      },
+    });
+  }
+
+  onDailyRangeChange(days: 7 | 14 | 30): void {
+    this.dailyActivityRange.set(days);
+    const current = this.activeStudent();
+    if (current?.id > 0) {
+      this.loadDailyActivity(current.id, days);
+    }
+  }
+
+  loadFamilyToday(): void {
+    this.dashboardService.getFamilyTodaySummary().subscribe({
+      next: (summary) => this.familyToday.set(summary),
+      error: () => {},
+    });
+  }
+
+  todayCountForChild(studentId: number): number | null {
+    const summary = this.familyToday();
+    if (!summary) return null;
+    const entry = summary.byStudentId[String(studentId)];
+    return entry ? entry.activitiesToday : 0;
   }
 
   addChild(): void {

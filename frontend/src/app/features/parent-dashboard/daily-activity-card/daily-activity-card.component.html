@@ -1,0 +1,323 @@
+<article class="card daily-activity-card" aria-label="Daily learning activity log">
+  <div class="daily-header">
+    <div class="daily-title-group">
+      <div class="daily-title-row">
+        <h2>📅 What {{ studentName() }} Did (Daily Log)</h2>
+        @if (data(); as d) {
+          <span class="badge badge-teal">
+            {{ d.activeDaysCount }}/{{ d.periodDays }} active {{ d.activeDaysCount === 1 ? 'day' : 'days' }}
+          </span>
+        }
+      </div>
+      <p class="muted">
+        Pick any day to see every completed lesson, reading score, tricky words, and stars earned.
+      </p>
+    </div>
+
+    <div class="daily-controls">
+      <div class="segmented-control" role="group" aria-label="View mode">
+        <button
+          type="button"
+          class="seg-btn"
+          [class.active]="viewMode() === 'day'"
+          (click)="setViewMode('day')"
+        >
+          📆 By Day
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          [class.active]="viewMode() === 'all'"
+          (click)="setViewMode('all')"
+        >
+          📋 All Days
+        </button>
+      </div>
+
+      <div class="segmented-control" role="group" aria-label="Date range">
+        @for (range of rangeOptions; track range) {
+          <button
+            type="button"
+            class="seg-btn"
+            [class.active]="selectedDays() === range"
+            [disabled]="loading()"
+            (click)="selectRange(range)"
+          >
+            {{ range }}d
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (data(); as payload) {
+    @if (viewMode() === 'day') {
+      <!-- Interactive Day Ribbon (Today leftmost -> older days to the right) -->
+      <div
+        class="day-ribbon"
+        [class.compact-seven]="payload.days.length <= 7"
+        role="tablist"
+        aria-label="Select a day"
+      >
+        @for (day of payload.days; track day.dateKey) {
+          <button
+            type="button"
+            role="tab"
+            class="day-pill"
+            [class.selected]="selectedDay()?.dateKey === day.dateKey"
+            [class.has-activity]="day.totalActivities > 0"
+            [class.is-today]="day.isToday"
+            [attr.aria-selected]="selectedDay()?.dateKey === day.dateKey"
+            (click)="selectDay(day.dateKey)"
+          >
+            <span class="day-pill-wk">{{ shortWeekdayLabel(day) }}</span>
+            <span class="day-pill-date">{{ shortMonthDay(day.dateKey) }}</span>
+            @if (day.totalActivities > 0) {
+              <span class="day-pill-count">✓ {{ day.totalActivities }}</span>
+            } @else {
+              <span class="day-pill-empty">—</span>
+            }
+          </button>
+        }
+      </div>
+
+      @if (selectedDay(); as activeDay) {
+        <!-- Selected Day Summary Strip -->
+        <div class="day-summary-strip" [class.summary-active]="activeDay.totalActivities > 0">
+          <div class="day-summary-main">
+            <h3>{{ fullDayHeading(activeDay) }}</h3>
+            @if (activeDay.totalActivities > 0) {
+              <p class="day-summary-stats">
+                <strong>{{ activeDay.totalActivities }}</strong>
+                {{ activeDay.totalActivities === 1 ? 'activity' : 'activities' }}
+                @if (activeDay.starsEarned > 0) {
+                  <span> • <strong>⭐ +{{ activeDay.starsEarned }}</strong> stars</span>
+                }
+              </p>
+            } @else {
+              <p class="muted">No activities logged on this day.</p>
+            }
+          </div>
+
+          @if (availableSubjectsForDay().length > 0) {
+            <div class="day-subject-pills">
+              @for (sub of availableSubjectsForDay(); track sub.key) {
+                <span class="subject-mini-pill">
+                  {{ sub.emoji }} {{ sub.count }} {{ sub.label }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+
+        @if (activeDay.badgesEarned.length > 0) {
+          <div class="day-badges-strip">
+            <span class="day-badges-label">🏆 Unlocked this day:</span>
+            @for (b of activeDay.badgesEarned; track b.badgeKey) {
+              <span class="day-badge-chip">{{ b.iconEmoji }} {{ b.title }}</span>
+            }
+          </div>
+        }
+
+        @if (availableSubjectsForDay().length > 1) {
+          <div class="subject-filter-bar" role="group" aria-label="Filter by subject">
+            <button
+              type="button"
+              class="filter-chip"
+              [class.active]="selectedCategory() === 'all'"
+              (click)="selectCategory('all')"
+            >
+              All ({{ activeDay.totalActivities }})
+            </button>
+            @for (sub of availableSubjectsForDay(); track sub.key) {
+              <button
+                type="button"
+                class="filter-chip"
+                [class.active]="selectedCategory() === sub.key"
+                (click)="selectCategory(sub.key)"
+              >
+                {{ sub.emoji }} {{ sub.label }} ({{ sub.count }})
+              </button>
+            }
+          </div>
+        }
+
+        @if (filteredSelectedDayItems().length === 0) {
+          <div class="daily-empty-box">
+            @if (activeDay.isToday) {
+              <p>
+                <strong>No activities logged yet today</strong> for {{ studentName() }}.
+              </p>
+            } @else {
+              <p>
+                <strong>Rest day!</strong> {{ studentName() }} didn’t log any sessions on {{ fullDayHeading(activeDay) }}.
+              </p>
+            }
+
+            @if (lastActiveDay(); as lastDay) {
+              @if (lastDay.dateKey !== activeDay.dateKey) {
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  (click)="jumpToLastActiveDay()"
+                >
+                  📅 Jump to Last Active Day ({{ fullDayHeading(lastDay) }} • {{ lastDay.totalActivities }}
+                  {{ lastDay.totalActivities === 1 ? 'activity' : 'activities' }})
+                </button>
+              }
+            } @else {
+              <small class="muted">
+                No sessions recorded in the past {{ payload.periodDays }} days yet. A quick 5-minute Daily Quest or Read-Aloud story will appear right here!
+              </small>
+            }
+          </div>
+        } @else {
+          <ul class="daily-items-list">
+            @for (item of filteredSelectedDayItems(); track item.id) {
+              <li class="daily-item-row" [attr.data-category]="item.category">
+                <div class="daily-item-icon" [class]="'cat-' + item.category" aria-hidden="true">
+                  {{ item.emoji }}
+                </div>
+
+                <div class="daily-item-body">
+                  <div class="daily-item-top">
+                    <span class="daily-item-cat">{{ item.categoryLabel }}</span>
+                    <span class="daily-item-time">{{ item.timestamp | date: 'shortTime' }}</span>
+                  </div>
+                  <strong class="daily-item-title">{{ item.title }}</strong>
+                  @if (item.subtitle) {
+                    <p class="daily-item-sub">{{ item.subtitle }}</p>
+                  }
+                  @if (item.highlightNote) {
+                    <span class="daily-item-highlight">💡 {{ item.highlightNote }}</span>
+                  }
+                </div>
+
+                <div class="daily-item-meta">
+                  <span class="badge" [class]="'badge-' + item.outcomeTone">
+                    {{ item.outcomeLabel }}
+                  </span>
+                  @if (item.starsEarned !== null && item.starsEarned > 0) {
+                    <span class="daily-stars-pill">⭐ +{{ item.starsEarned }}</span>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    } @else {
+      <!-- All Days Timeline View -->
+      <div class="timeline-rollup-bar">
+        <span>
+          Last <strong>{{ payload.periodDays }} days</strong>:
+          <strong>{{ payload.totalActivitiesInPeriod }}</strong>
+          {{ payload.totalActivitiesInPeriod === 1 ? 'activity' : 'activities' }}
+          across <strong>{{ payload.activeDaysCount }}</strong> active
+          {{ payload.activeDaysCount === 1 ? 'day' : 'days' }}
+        </span>
+        @if (payload.totalStarsInPeriod > 0) {
+          <span class="badge badge-gold">⭐ +{{ payload.totalStarsInPeriod }} stars</span>
+        }
+      </div>
+
+      @if (availableSubjectsForPeriod().length > 1) {
+        <div class="subject-filter-bar" role="group" aria-label="Filter timeline by subject">
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="selectedCategory() === 'all'"
+            (click)="selectCategory('all')"
+          >
+            All ({{ payload.totalActivitiesInPeriod }})
+          </button>
+          @for (sub of availableSubjectsForPeriod(); track sub.key) {
+            <button
+              type="button"
+              class="filter-chip"
+              [class.active]="selectedCategory() === sub.key"
+              (click)="selectCategory(sub.key)"
+            >
+              {{ sub.emoji }} {{ sub.label }} ({{ sub.count }})
+            </button>
+          }
+        </div>
+      }
+
+      @if (activeDaysForTimeline().length === 0) {
+        <div class="daily-empty-box">
+          <p>
+            <strong>No learning sessions logged in the last {{ payload.periodDays }} days</strong> for {{ studentName() }}.
+          </p>
+          <small class="muted">
+            Once {{ studentName() }} completes a Math problem, Read-Aloud story, Daily Quest, Money Smarts lesson, Code Lab puzzle, or Islamic Studies session, each day’s breakdown will appear here automatically.
+          </small>
+        </div>
+      } @else {
+        <div class="timeline-days-stack">
+          @for (group of activeDaysForTimeline(); track group.day.dateKey) {
+            <section class="timeline-day-group">
+              <header class="timeline-day-header">
+                <h3>{{ fullDayHeading(group.day) }}</h3>
+                <div class="timeline-day-badges">
+                  <span class="badge badge-blue">
+                    {{ group.items.length }} {{ group.items.length === 1 ? 'activity' : 'activities' }}
+                  </span>
+                  @if (group.day.starsEarned > 0 && selectedCategory() === 'all') {
+                    <span class="badge badge-gold">⭐ +{{ group.day.starsEarned }}</span>
+                  }
+                </div>
+              </header>
+
+              @if (group.day.badgesEarned.length > 0 && selectedCategory() === 'all') {
+                <div class="day-badges-strip">
+                  <span class="day-badges-label">🏆 Badges:</span>
+                  @for (b of group.day.badgesEarned; track b.badgeKey) {
+                    <span class="day-badge-chip">{{ b.iconEmoji }} {{ b.title }}</span>
+                  }
+                </div>
+              }
+
+              <ul class="daily-items-list">
+                @for (item of group.items; track item.id) {
+                  <li class="daily-item-row" [attr.data-category]="item.category">
+                    <div class="daily-item-icon" [class]="'cat-' + item.category" aria-hidden="true">
+                      {{ item.emoji }}
+                    </div>
+
+                    <div class="daily-item-body">
+                      <div class="daily-item-top">
+                        <span class="daily-item-cat">{{ item.categoryLabel }}</span>
+                        <span class="daily-item-time">{{ item.timestamp | date: 'shortTime' }}</span>
+                      </div>
+                      <strong class="daily-item-title">{{ item.title }}</strong>
+                      @if (item.subtitle) {
+                        <p class="daily-item-sub">{{ item.subtitle }}</p>
+                      }
+                      @if (item.highlightNote) {
+                        <span class="daily-item-highlight">💡 {{ item.highlightNote }}</span>
+                      }
+                    </div>
+
+                    <div class="daily-item-meta">
+                      <span class="badge" [class]="'badge-' + item.outcomeTone">
+                        {{ item.outcomeLabel }}
+                      </span>
+                      @if (item.starsEarned !== null && item.starsEarned > 0) {
+                        <span class="daily-stars-pill">⭐ +{{ item.starsEarned }}</span>
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+      }
+    }
+  } @else if (loading()) {
+    <div class="daily-loading">
+      Loading {{ studentName() }}’s daily activity log...
+    </div>
+  }
+</article>

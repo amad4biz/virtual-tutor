@@ -531,6 +531,12 @@
                 • ⭐ {{ child.starsTotal }}
               </small>
             </span>
+            @let todayCount = todayCountForChild(child.id);
+            @if (todayCount !== null) {
+              <span class="chip-today-pill" [class.chip-today-active]="todayCount > 0">
+                {{ todayCount > 0 ? '✅ ' + todayCount + ' today' : '0 today' }}
+              </span>
+            }
           </button>
         }
       </div>
@@ -616,6 +622,16 @@
         <span aria-hidden="true">⚠️</span>
         <span>{{ errorMessage() }}</span>
       </div>
+    }
+
+    @if (activeStudent().id > 0) {
+      <app-daily-activity-card
+        [studentName]="activeStudent().name"
+        [data]="dailyActivity()"
+        [loading]="isLoadingDailyActivity()"
+        [selectedDays]="dailyActivityRange()"
+        (daysRangeChange)="onDailyRangeChange($event)"
+      />
     }
 
     @if (isLoadingAnalytics() && !analytics()) {
@@ -1237,101 +1253,25 @@
         </article>
       </div>
 
-      <!-- Recent Activity Feed -->
-      <div class="analytics-grid">
-        <article class="card">
-          <h2>📝 Recent Math Sessions</h2>
-          @if (analytics()!.recentActivity.math.length === 0) {
-            <p class="muted activity-empty">No recent math sessions yet.</p>
-          } @else {
-            <ul class="activity-list">
-              @for (item of analytics()!.recentActivity.math; track item.id) {
-                <li class="activity-row">
-                  <div>
-                    <strong>{{ item.conceptTitle }}</strong>
-                    <p class="muted">{{ item.summary }}</p>
-                    <small class="muted">{{ item.createdAt | date: 'short' }}</small>
-                  </div>
-                  <span
-                    class="badge"
-                    [class.badge-green]="item.isCompleted"
-                    [class.badge-gold]="!item.isCompleted"
-                  >
-                    {{ item.isCompleted ? '⭐ +' + item.starsEarned : 'In Progress' }}
-                  </span>
-                </li>
-              }
-            </ul>
-          }
-        </article>
-
-        <article class="card">
-          <h2>📚 Recent Read-Aloud Sessions</h2>
-          @if (analytics()!.recentActivity.reading.length === 0) {
-            <p class="muted activity-empty">No recent read-aloud check-ins yet.</p>
-          } @else {
-            <ul class="activity-list">
-              @for (item of analytics()!.recentActivity.reading; track item.id) {
-                <li class="activity-row">
-                  <div>
-                    <strong>{{ item.passageTitle }}</strong>
-                    <p class="muted">Focus: {{ item.focusPhonicsRule }}</p>
-                    <small class="muted">{{ item.createdAt | date: 'short' }}</small>
-                  </div>
-                  <span class="badge badge-teal">
-                    {{ item.accuracyPct }}% • {{ item.wpm }} WPM
-                  </span>
-                </li>
-              }
-            </ul>
-          }
-        </article>
-      </div>
-
-      <!-- Earned Badges & Recent Daily Quests -->
-      <div class="analytics-grid">
-        <article class="card">
-          <div class="panel-header">
-            <h2>🏆 Earned Badges</h2>
-            <span class="badge badge-gold">{{ analytics()!.earnedBadges?.length || 0 }} unlocked</span>
+      <!-- Earned Badges -->
+      <article class="card">
+        <div class="panel-header">
+          <h2>🏆 Earned Badges</h2>
+          <span class="badge badge-gold">{{ analytics()!.earnedBadges?.length || 0 }} unlocked</span>
+        </div>
+        @if (!analytics()!.earnedBadges || analytics()!.earnedBadges!.length === 0) {
+          <p class="muted">Badges unlock automatically as {{ analytics()!.student.name }} completes math, reading, and daily quests!</p>
+        } @else {
+          <div class="parent-badges-wrap">
+            @for (b of analytics()!.earnedBadges!; track b.badgeKey) {
+              <span class="parent-badge-pill">
+                <span>{{ b.iconEmoji }}</span>
+                <span>{{ b.title }}</span>
+              </span>
+            }
           </div>
-          @if (!analytics()!.earnedBadges || analytics()!.earnedBadges!.length === 0) {
-            <p class="muted">Badges unlock automatically as {{ analytics()!.student.name }} completes math, reading, and daily quests!</p>
-          } @else {
-            <div class="parent-badges-wrap">
-              @for (b of analytics()!.earnedBadges!; track b.badgeKey) {
-                <span class="parent-badge-pill">
-                  <span>{{ b.iconEmoji }}</span>
-                  <span>{{ b.title }}</span>
-                </span>
-              }
-            </div>
-          }
-        </article>
-
-        <article class="card">
-          <div class="panel-header">
-            <h2>⚡ Recent Daily Skill Quests</h2>
-            <span class="badge badge-blue">{{ analytics()!.recentActivity.quests?.length || 0 }} runs</span>
-          </div>
-          @if (!analytics()!.recentActivity.quests || analytics()!.recentActivity.quests!.length === 0) {
-            <p class="muted">No 5-minute Math Fluency or Spelling Bee quests completed yet.</p>
-          } @else {
-            <ul class="activity-list">
-              @for (q of analytics()!.recentActivity.quests!; track q.id) {
-                <li class="activity-row">
-                  <div>
-                    <strong>{{ q.questType === 'math_fluency' ? '🧮 Math Fluency Sprint' : '🐝 Audio Spelling Bee' }}</strong>
-                    <p class="muted">Score: {{ q.scoreCorrect }}/{{ q.totalQuestions }}</p>
-                    <small class="muted">{{ q.createdAt | date: 'short' }}</small>
-                  </div>
-                  <span class="badge badge-gold">⭐ +{{ q.starsEarned }}</span>
-                </li>
-              }
-            </ul>
-          }
-        </article>
-      </div>
+        }
+      </article>
 
       <!-- Adaptive Spelling Mastery & Weekly School Word List -->
       <article class="card spelling-parent-card">

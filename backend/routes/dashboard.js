@@ -5,6 +5,10 @@ import { checkPinLockout, clearPinFailures, recordPinFailure } from '../middlewa
 import { getAiUsageSummary } from '../services/aiCache.js';
 import { getSubscriptionStatus } from '../services/billingService.js';
 import {
+  buildFamilyTodaySummary,
+  buildStudentDailyActivity,
+} from '../services/dailyActivityBuilder.js';
+import {
   generateParentEmailPreview,
   getParentEmailPreferences,
   saveParentEmailPreferences,
@@ -596,6 +600,41 @@ router.get('/parent/:studentId', async (req, res, next) => {
         earnedAt: row.earned_at,
       })),
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/dashboard/family-today?tz=America/New_York
+ * Returns today's activity & star counts per child so parents see at a glance who practiced today.
+ */
+router.get('/family-today', async (req, res, next) => {
+  try {
+    const summary = await buildFamilyTodaySummary({
+      parentId: req.parent.id,
+      timeZone: req.query.tz,
+    });
+    return res.json(summary);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/dashboard/parent/:studentId/daily-activity?days=14&tz=America/New_York
+ * Returns a day-by-day breakdown of all child activities in the parent's local timezone.
+ */
+router.get('/parent/:studentId/daily-activity', async (req, res, next) => {
+  try {
+    const studentRow = await resolveOwnedStudent(req.params.studentId, req.parent.id);
+    const days = Number(req.query.days || 14);
+    const data = await buildStudentDailyActivity({
+      studentId: studentRow.id,
+      days,
+      timeZone: req.query.tz,
+    });
+    return res.json(data);
   } catch (err) {
     return next(err);
   }

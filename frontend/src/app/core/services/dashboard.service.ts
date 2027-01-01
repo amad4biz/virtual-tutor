@@ -5,11 +5,13 @@ import {
   BulkCreateStudentItem,
   CompleteSessionResponse,
   CreateStudentPayload,
+  FamilyTodaySummaryResponse,
   ParentDashboardAnalytics,
   ParentEmailPreferences,
   ParentEmailPreferencesResponse,
   ParentEmailPreviewResponse,
   ParentEmailSendResponse,
+  StudentDailyActivityResponse,
   StudentProfile,
 } from '../models/tutor.models';
 
@@ -222,6 +224,34 @@ export class DashboardService {
 
   getParentAnalytics(studentId: number): Observable<ParentDashboardAnalytics> {
     return this.http.get<ParentDashboardAnalytics>(`/api/dashboard/parent/${studentId}`);
+  }
+
+  getStudentDailyActivity(
+    studentId: number,
+    days: 7 | 14 | 30 = 14
+  ): Observable<StudentDailyActivityResponse> {
+    const tz = this.resolveBrowserTimeZone();
+    return this.http.get<StudentDailyActivityResponse>(
+      `/api/dashboard/parent/${studentId}/daily-activity`,
+      { params: { days: String(days), tz } }
+    );
+  }
+
+  getFamilyTodaySummary(): Observable<FamilyTodaySummaryResponse> {
+    const tz = this.resolveBrowserTimeZone();
+    return this.http.get<FamilyTodaySummaryResponse>('/api/dashboard/family-today', {
+      params: { tz },
+    });
+  }
+
+  private resolveBrowserTimeZone(): string {
+    try {
+      return typeof Intl !== 'undefined'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+        : 'UTC';
+    } catch {
+      return 'UTC';
+    }
   }
 
   updatePhonicsStatus(

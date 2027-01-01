@@ -691,6 +691,73 @@ export interface ParentDashboardAnalytics {
   earnedBadges?: BadgeSummary[];
 }
 
+export type DailyActivityCategory =
+  | 'math'
+  | 'reading'
+  | 'quests'
+  | 'finance'
+  | 'coding'
+  | 'islamic';
+
+export type DailyActivityTone = 'green' | 'teal' | 'blue' | 'gold' | 'coral';
+
+export interface DailyActivityItem {
+  id: string;
+  category: DailyActivityCategory;
+  categoryLabel: string;
+  emoji: string;
+  title: string;
+  subtitle: string | null;
+  highlightNote: string | null;
+  outcomeLabel: string;
+  outcomeTone: DailyActivityTone;
+  isCompleted: boolean;
+  starsEarned: number | null;
+  timestamp: string;
+}
+
+export interface DailyActivityBadge {
+  badgeKey: string;
+  title: string;
+  iconEmoji: string;
+  earnedAt: string;
+}
+
+export interface DailyActivityDay {
+  dateKey: string;
+  isToday: boolean;
+  isYesterday: boolean;
+  totalActivities: number;
+  completedActivities: number;
+  starsEarned: number;
+  subjectCounts: Record<DailyActivityCategory, number>;
+  badgesEarned: DailyActivityBadge[];
+  items: DailyActivityItem[];
+}
+
+export interface StudentDailyActivityResponse {
+  studentId: number;
+  timeZone: string;
+  periodDays: number;
+  todayKey: string;
+  activeDaysCount: number;
+  totalActivitiesInPeriod: number;
+  totalStarsInPeriod: number;
+  lastActiveDateKey: string | null;
+  days: DailyActivityDay[];
+}
+
+export interface FamilyTodayStudentStats {
+  activitiesToday: number;
+  starsToday: number;
+}
+
+export interface FamilyTodaySummaryResponse {
+  todayKey: string;
+  timeZone: string;
+  byStudentId: Record<string, FamilyTodayStudentStats>;
+}
+
 export type EmailUpdateFrequency = 'off' | 'daily' | 'weekly';
 
 export interface ParentEmailPreferences {
